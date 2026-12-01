@@ -1,7 +1,8 @@
 import { cookies } from 'next/headers';
+import { KzSidebar } from '@/components/kleza/KzSidebar';
 import { CommandPalette } from '@/components/shell/CommandPalette';
-import { Sidebar } from '@/components/shell/Sidebar';
 import { Topbar } from '@/components/shell/Topbar';
+import '@/components/kleza/kleza.css';
 import { Icon } from '@/components/ui/Icon';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
 import { getActiveDomain } from '@/lib/domain';
@@ -14,9 +15,11 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="flex min-h-screen">
       {/* Mounted once for the whole shell; it listens for Ctrl/Cmd+K itself. */}
       <CommandPalette />
-      {/* No width here: the rail sets its own so it can collapse to icons. */}
-      <aside className="sticky top-0 hidden h-screen shrink-0 border-r border-hairline bg-surface lg:block">
-        <Sidebar username={session?.u ?? 'user'} />
+      {/* The Claude Design sidebar, the same one the imported screens use.
+          `.kz` scopes its stylesheet; the original tools on this layout are
+          reached with Ctrl/Cmd+K. */}
+      <aside className="kz sticky top-0 hidden h-screen w-[264px] shrink-0 lg:block">
+        <KzSidebar username={session?.u} className="h-full overflow-y-auto" />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">

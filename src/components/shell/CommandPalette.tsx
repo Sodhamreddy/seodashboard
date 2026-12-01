@@ -2,7 +2,8 @@
 
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon } from '@/components/ui/Icon';
+import { KZ_NAV } from '@/components/kleza/nav';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { cx } from '@/components/ui/primitives';
 import { NAV_ITEMS, type NavItem } from '@/lib/nav';
 
@@ -21,6 +22,36 @@ import { NAV_ITEMS, type NavItem } from '@/lib/nav';
  */
 
 export const OPEN_PALETTE_EVENT = 'sitepilot:open-palette';
+
+/** Icons for the Claude Design screens, from this app's icon set. */
+const KZ_ICON: Record<string, IconName> = {
+  'Main.dc.html': 'home',
+  'GMB.dc.html': 'target',
+  'Analytics.dc.html': 'bars',
+  'GoogleAds.dc.html': 'send',
+  'Yelp.dc.html': 'bell',
+  'Social.dc.html': 'chartArea',
+  'SERP.dc.html': 'search',
+  'AIVisibility.dc.html': 'eye',
+  'AISERP.dc.html': 'sparkles',
+  'Analyst.dc.html': 'sparkles',
+  'Reports.dc.html': 'doc',
+  'Admin.dc.html': 'layers',
+  'Import.dc.html': 'upload',
+};
+
+/** The sidebar's screens come first: they are the app's main navigation. */
+const KZ_ITEMS: NavItem[] = KZ_NAV.flatMap((group) =>
+  group.items.map((item) => ({
+    href: item.href,
+    label: item.label,
+    icon: KZ_ICON[item.board] ?? 'layers',
+    group: group.label,
+    blurb: `${group.label} · Kleza Reports`,
+    tone: 'blue' as const,
+    mode: 'seed' as const,
+  })),
+);
 
 /** Settings is a real destination but deliberately not in NAV_ITEMS. */
 const EXTRA: NavItem[] = [
@@ -53,7 +84,7 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
 
-  const all = useMemo(() => [...NAV_ITEMS, ...EXTRA], []);
+  const all = useMemo(() => [...KZ_ITEMS, ...NAV_ITEMS, ...EXTRA], []);
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();

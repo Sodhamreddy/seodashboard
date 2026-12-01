@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
+import { HOME_PATH } from '@/lib/home';
 import { publicUrl } from '@/lib/public-url';
 
 /**
@@ -31,7 +32,7 @@ export async function middleware(request: NextRequest) {
   const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (session && pathname === '/login') {
-    return NextResponse.redirect(publicUrl(request, '/dashboard'));
+    return NextResponse.redirect(publicUrl(request, HOME_PATH));
   }
 
   if (isPublic || session) return NextResponse.next();

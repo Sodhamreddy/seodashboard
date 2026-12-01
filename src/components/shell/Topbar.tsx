@@ -7,7 +7,7 @@ import { Badge, cx } from '@/components/ui/primitives';
 import { MODE_LABEL, navItemFor } from '@/lib/nav';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
 import { DomainSwitcher } from './DomainSwitcher';
-import { Sidebar } from './Sidebar';
+import { KzSidebar } from '@/components/kleza/KzSidebar';
 
 type ThemeChoice = 'light' | 'dark' | 'system';
 
@@ -199,7 +199,14 @@ export function Topbar({ domain, username }: { domain: string; username: string 
             drawerOpen ? 'translate-x-0' : '-translate-x-full',
           )}
         >
-          <Sidebar onNavigate={() => setDrawerOpen(false)} username={username} collapsible={false} />
+          <div className="kz h-full">
+            <KzSidebar
+              onNavigate={() => setDrawerOpen(false)}
+              username={username}
+              className="h-full overflow-y-auto"
+              style={{ maxWidth: 'none' }}
+            />
+          </div>
         </div>
       </div>
     </>

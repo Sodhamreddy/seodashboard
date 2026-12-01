@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { publicOrigin, publicUrl } from '@/lib/public-url';
 import { SESSION_COOKIE, createSessionToken, sessionCookieOptions } from '@/lib/auth';
 import { authCredentials, authReadiness } from '@/lib/env';
+import { HOME_PATH } from '@/lib/home';
 
 export const runtime = 'nodejs';
 
@@ -21,7 +22,7 @@ function safeRedirectUrl(next: string, request: Request) {
   // localhost:7002/dashboard. The same-origin check below still holds, because
   // both sides of the comparison now use that public origin.
   const base = new URL(publicOrigin(request));
-  const fallback = new URL('/dashboard', base);
+  const fallback = new URL(HOME_PATH, base);
 
   if (!next || !next.startsWith('/')) return fallback;
 

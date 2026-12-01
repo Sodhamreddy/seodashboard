@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Field, Input, Note } from '@/components/ui/primitives';
+import { HOME_PATH } from '@/lib/home';
 
 export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
   const router = useRouter();
@@ -35,7 +36,7 @@ export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
       }
 
       const next = searchParams.get('next');
-      router.replace(next && next.startsWith('/') ? next : '/dashboard');
+      router.replace(next && next.startsWith('/') ? next : HOME_PATH);
       router.refresh();
     } catch {
       setError('Network error — could not reach the server.');
