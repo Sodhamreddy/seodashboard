@@ -1,0 +1,57 @@
+/*
+ * The printable client report (/client-report). Layered on kleza.css: the
+ * cards, tables, pills and charts are the design's own; these rules only add
+ * the page frame, the cover band and what changes on paper.
+ */
+
+.kz.rpt-root {background:#F6F7F9;min-height:100vh}
+
+/* Screen-only toolbar. */
+.kz .rpt-bar {position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #E2E8F0;padding:10px 20px}
+.kz .rpt-bar-l {display:flex;gap:12px;align-items:center;flex-wrap:wrap;min-width:0}
+/* AutoPrint's button is styled with Tailwind utilities, which the .kz resets
+   undo; restyle it as the design's primary button. */
+.kz .rpt-print button {display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:9px;border:1px solid #1D4ED8;background:#1D4ED8;color:#fff;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.kz .rpt-print button:hover {background:#1E40AF}
+.kz .rpt-print button:disabled {opacity:.6;cursor:default}
+
+.kz .rpt-sheet {max-width:1000px;margin:24px auto 64px;padding:0 20px;display:flex;flex-direction:column;gap:16px}
+.kz.rpt-embed .rpt-sheet {margin-top:16px}
+
+/* Cover band, as on the design's PDF preview. */
+.kz .rpt-cover {background:#0F172A;color:#fff;border-radius:14px;padding:28px 32px;display:flex;flex-direction:column;gap:26px}
+.kz .rpt-brand {display:flex;gap:10px;align-items:center;font-size:13px;color:#CBD5E1}
+.kz .rpt-brand b {color:#fff;font-size:14px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
+.kz .rpt-logo {width:28px;height:28px;border-radius:8px;background:#fff;color:#0F172A;display:grid;place-items:center;font-weight:700;font-size:13px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
+.kz .rpt-eyebrow {font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
+.kz .rpt-cover h1 {margin:8px 0 6px;font-size:30px;color:#fff;letter-spacing:-.02em}
+.kz .rpt-period {font-size:14px;color:#CBD5E1}
+.kz .rpt-meta {display:grid;gap:14px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin:0;border-top:1px solid #1E293B;padding-top:18px}
+.kz .rpt-meta dt {font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#94A3B8}
+.kz .rpt-meta dd {margin:3px 0 0;font-size:13.5px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+
+/* "Not connected" lines: a reason, never a number. */
+.kz .rpt-nc {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0;font-size:13.5px;color:#475569}
+.kz .rpt-nc + .rpt-nc {margin-top:8px}
+.kz .rpt-stack {display:flex;flex-direction:column;gap:14px}
+.kz .rpt-recs {margin:0;padding-left:20px;font-size:14px;line-height:1.65;color:#1E293B}
+
+.kz .rpt-sources {list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.kz .rpt-sources li {display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;border:1px solid #EEF2F6;border-radius:9px;padding:8px 10px}
+.kz .rpt-imprint {font-size:12px;color:#64748B;text-align:center;margin:4px 0 0}
+
+@media print {
+  .kz .rpt-bar {display:none !important}
+  .kz.rpt-root {background:#fff;min-height:0}
+  .kz .rpt-sheet {max-width:none;margin:0;padding:0;gap:12px}
+  .kz .card,
+  .kz .k {box-shadow:none}
+  .kz .card,
+  .kz .k,
+  .kz .rpt-cover,
+  .kz .rpt-sources li {break-inside:avoid}
+  .kz .card-h {break-after:avoid}
+  /* Fills carry meaning here (the cover band, badges, bars), so print them. */
+  .kz.rpt-root,
+  .kz.rpt-root * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

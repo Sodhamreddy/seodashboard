@@ -168,7 +168,7 @@ async function fetchLiveAdsReport(
       runGaql(
         customerId,
         `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type,
-                campaign.start_date, campaign.end_date,
+                campaign.start_date_time, campaign.end_date_time,
                 campaign_budget.amount_micros,
                 metrics.cost_micros, metrics.impressions, metrics.clicks,
                 metrics.conversions, metrics.conversions_value,
@@ -238,7 +238,12 @@ async function fetchLiveAdsReport(
        * inflating the account budget with campaigns that only ran in an
        * earlier month, which the range query happily returns.
        */
-      const activeDays = activeDaysThisMonth(row.campaign?.startDate, row.campaign?.endDate);
+      // Since API v23 these are `start_date_time`/`end_date_time`
+      // ("2026-01-15 00:00:00"); the budget maths wants the date part.
+      const activeDays = activeDaysThisMonth(
+        row.campaign?.startDateTime?.slice(0, 10),
+        row.campaign?.endDateTime?.slice(0, 10),
+      );
       const activeThisMonth = status !== 'paused' && activeDays > 0;
 
       const campaign: Campaign = {

@@ -1,0 +1,128 @@
+/**
+ * Report history: one entry per "Generate report" click on Reports & History.
+ *
+ * An entry stores what to report — client, month, comparison month and the
+ * chosen sections — not the figures. Opening it renders /client-report from the
+ * providers again for exactly those months, so a saved report never carries a
+ * number the dashboard would not show, and a month that GA4 has since
+ * finalised reads as GA4 now reports it.
+ *
+ * Server-only (it reaches the `.data/` store). Client components import its
+ * types with `import type` and receive the section list as props.
+ */
+import { join } from 'node:path';
+import { readJson, writeJson } from '@/lib/store';
+import { monthOf, monthOptions, shiftMonth, type Period } from './period';
+
+/* ── Sections ────────────────────────────────────────────────────────── */
+
+export const REPORT_SECTIONS = [
+  { key: 'summary', label: 'Executive summary', hint: 'The month in brief, wins and concerns' },
+  { key: 'kpis', label: 'KPIs', hint: 'Headline figures against the comparison month' },
+  { key: 'metrics', label: 'All metrics', hint: 'Every live metric in one table' },
+  { key: 'traffic', label: 'Website traffic', hint: 'GA4 users and sessions' },
+  { key: 'channels', label: 'Channels', hint: 'GA4 sessions by channel' },
+  { key: 'ads', label: 'Google Ads', hint: 'Clicks, spend, conversions, campaigns' },
+  { key: 'rankings', label: 'Rankings', hint: 'Average Google position and keywords' },
+  { key: 'ai', label: 'AI visibility', hint: 'Latest Gemini citation check' },
+  { key: 'recs', label: 'Recommendations', hint: 'Next steps that follow from the figures' },
+] as const;
+
+export type ReportSectionKey = (typeof REPORT_SECTIONS)[number]['key'];
+export type ReportSectionDef = { key: ReportSectionKey; label: string; hint: string };
+
+export const ALL_SECTION_KEYS: ReportSectionKey[] = REPORT_SECTIONS.map((section) => section.key);
+
+export function isSectionKey(value: string): value is ReportSectionKey {
+  return (ALL_SECTION_KEYS as string[]).includes(value);
+}
+
+/**
+ * Sections named in a URL (`summary,kpis`) or a list, in the report's own
+ * order; unknown names are dropped. Nothing valid means every section.
+ */
+export function parseSections(value: string | string[] | null | undefined): ReportSectionKey[] {
+  const raw = (Array.isArray(value) ? value : [value ?? ''])
+    .flatMap((part) => part.split(','))
+    .map((part) => part.trim())
+    .filter(isSectionKey);
+  const wanted = new Set(raw);
+  return wanted.size ? ALL_SECTION_KEYS.filter((key) => wanted.has(key)) : [...ALL_SECTION_KEYS];
+}
+
+/* ── Entries ─────────────────────────────────────────────────────────── */
+
+export type ReportEntry = {
+  id: string;
+  domain: string;
+  clientName: string;
+  /** `2026-10` */
+  month: string;
+  /** `2026-09` */
+  compare: string;
+  sections: ReportSectionKey[];
+  /** ISO timestamp. */
+  createdAt: string;
+};
+
+const HISTORY_PATH = join('reports', 'history.json');
+
+/** A long agency history stays cheap to read; the oldest entries drop off. */
+const MAX_ENTRIES = 1000;
+
+const ID = /^r_[a-z0-9]{6,32}$/;
+
+function newId() {
+  return `r_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+}
+
+/** Every saved report, newest first. */
+export async function listReports(): Promise<ReportEntry[]> {
+  const entries = await readJson<ReportEntry[]>(HISTORY_PATH, []);
+  return (Array.isArray(entries) ? entries : []).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getReport(id: string): Promise<ReportEntry | null> {
+  if (!ID.test(id)) return null;
+  const entries = await listReports();
+  return entries.find((entry) => entry.id === id) ?? null;
+}
+
+/** Callers validate first (roster domain, month keys, sections). */
+export async function createReport(input: Omit<ReportEntry, 'id' | 'createdAt'>): Promise<ReportEntry> {
+  const entry: ReportEntry = { ...input, id: newId(), createdAt: new Date().toISOString() };
+  const entries = await listReports();
+  await writeJson(HISTORY_PATH, [entry, ...entries].slice(0, MAX_ENTRIES));
+  return entry;
+}
+
+/** The newest saved report per client domain. */
+export function latestByDomain(entries: ReportEntry[]): Record<string, ReportEntry> {
+  const latest: Record<string, ReportEntry> = {};
+  for (const entry of entries) {
+    if (!latest[entry.domain] || entry.createdAt > latest[entry.domain].createdAt) latest[entry.domain] = entry;
+  }
+  return latest;
+}
+
+/* ── URLs and periods ────────────────────────────────────────────────── */
+
+/** `/client-report?id=…`, the link a saved report is opened by. */
+export function reportUrl(entry: Pick<ReportEntry, 'id'>, print = false) {
+  return `/client-report?id=${encodeURIComponent(entry.id)}${print ? '&print=1' : ''}`;
+}
+
+/**
+ * The period a saved report was made for. Built from its own month keys rather
+ * than through `resolvePeriod`, which only accepts the last twelve months: a
+ * report saved a year ago must still open on the months it was saved with,
+ * not silently on the latest one.
+ */
+export function periodForEntry(entry: Pick<ReportEntry, 'month' | 'compare'>): Period {
+  return {
+    month: monthOf(entry.month),
+    compare: monthOf(entry.compare),
+    trail: [2, 1, 0].map((offset) => monthOf(shiftMonth(entry.month, offset))),
+    options: monthOptions(),
+  };
+}

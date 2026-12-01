@@ -22,7 +22,10 @@
 
 import { getGoogleAccessToken } from './googleAuth';
 
-const GOOGLE_ADS_API_VERSION = process.env.GOOGLE_ADS_API_VERSION?.trim() || 'v22';
+// v22 was retired in late 2026: Google answers it with UNSUPPORTED_VERSION,
+// which the report turned into seeded data. v26 was the newest served on
+// 2026-12-01 (v27 → 404); re-run the probe above when this one is deprecated.
+const GOOGLE_ADS_API_VERSION = process.env.GOOGLE_ADS_API_VERSION?.trim() || 'v26';
 
 /** One row from a `searchStream` response. Field names are camelCase — see note below. */
 export type GaqlRow = Record<string, any>;
@@ -124,7 +127,20 @@ export async function runGaql(customerId: string, query: string): Promise<GaqlRo
   if (!response.ok) {
     let message = text;
     try {
-      message = JSON.parse(text)?.error?.message ?? text;
+      /*
+       * searchStream reports errors as an ARRAY of `{ error }` objects, so
+       * reading `.error` off the top level found nothing and the raw body was
+       * truncated before the part that names the cause. Pull the specific
+       * error codes and messages out of the failure details instead.
+       */
+      const parsed = JSON.parse(text);
+      const error = (Array.isArray(parsed) ? parsed[0] : parsed)?.error;
+      type Detail = { errors?: { errorCode?: Record<string, string>; message?: string }[] };
+      const specific = ((error?.details ?? []) as Detail[])
+        .flatMap((detail) => detail.errors ?? [])
+        .map((e) => `${Object.entries(e.errorCode ?? {}).map(([k, v]) => `${k}=${v}`).join(', ')}${e.message ? ` — ${e.message}` : ''}`)
+        .filter(Boolean);
+      message = specific.length ? specific.join('; ') : (error?.message ?? text);
     } catch {
       /* not JSON — use the raw body */
     }
