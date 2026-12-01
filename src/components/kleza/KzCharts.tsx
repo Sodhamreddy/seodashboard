@@ -5,11 +5,8 @@
  *
  * No hooks, so server pages render them directly.
  */
-import type { Tone } from '@/lib/kleza/metrics';
-
 export const KZ_COLORS = ['#2563EB', '#C2410C', '#0F766E', '#6D28D9', '#A16207', '#BE185D'];
 const PREV_COLOR = '#A3B1C6';
-const TONE_COLOR: Record<Tone, string> = { good: '#15803D', bad: '#B91C1C', flat: '#2563EB' };
 
 /** A round axis maximum: 1, 2, 2.5 or 5 × 10ⁿ at or above `value`. */
 function niceMax(value: number) {
@@ -21,78 +18,6 @@ function niceMax(value: number) {
 
 const tick = (value: number) =>
   value >= 1000 ? value.toLocaleString('en-US', { maximumFractionDigits: 0 }) : String(Number(value.toFixed(2)));
-
-/* ── Trend line with an arrowhead ──────────────────────────────────── */
-
-/**
- * The KPI card's small trend line. It ends in an arrowhead pointing the way the
- * last step moved, green when that is good for this metric and red when it is
- * not — so a falling CPC reads green and falling traffic reads red.
- */
-export function KzSpark({
-  values,
-  tone,
-  width = 72,
-  height = 26,
-  label,
-}: {
-  values: (number | null)[];
-  tone: Tone;
-  width?: number;
-  height?: number;
-  label?: string;
-}) {
-  const points = values.map((v, i) => ({ v, i })).filter((p): p is { v: number; i: number } => p.v != null);
-  if (points.length === 0) return null;
-  const color = TONE_COLOR[tone];
-  const pad = 4;
-  const min = Math.min(...points.map((p) => p.v));
-  const max = Math.max(...points.map((p) => p.v));
-  const span = max - min || 1;
-  const n = Math.max(1, values.length - 1);
-  const xy = points.map((p) => ({
-    x: pad + (p.i / n) * (width - pad * 2 - 4),
-    y: max === min ? height / 2 : pad + (1 - (p.v - min) / span) * (height - pad * 2),
-  }));
-
-  const end = xy[xy.length - 1];
-  const before = xy[xy.length - 2] ?? { x: end.x - 10, y: end.y };
-  const dx = end.x - before.x;
-  const dy = end.y - before.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const ux = dx / length;
-  const uy = dy / length;
-  // Tip pushed slightly past the last point so the line runs into the arrow.
-  const tip = { x: end.x + ux * 3, y: end.y + uy * 3 };
-  const size = 6.5;
-  const base = { x: tip.x - ux * size, y: tip.y - uy * size };
-  const wing = { x: -uy * size * 0.62, y: ux * size * 0.62 };
-  const arrow = `${tip.x.toFixed(1)},${tip.y.toFixed(1)} ${(base.x + wing.x).toFixed(1)},${(base.y + wing.y).toFixed(1)} ${(base.x - wing.x).toFixed(1)},${(base.y - wing.y).toFixed(1)}`;
-
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      role={label ? 'img' : undefined}
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      style={{ overflow: 'visible' }}
-    >
-      {xy.length > 1 && (
-        <polyline
-          points={xy.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}
-          fill="none"
-          stroke={color}
-          strokeWidth="2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      )}
-      {xy.length > 1 ? <polygon points={arrow} fill={color} /> : <circle cx={end.x} cy={end.y} r="3" fill={color} />}
-    </svg>
-  );
-}
 
 /* ── Legend ────────────────────────────────────────────────────────── */
 

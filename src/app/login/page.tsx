@@ -4,10 +4,13 @@ import { Suspense } from 'react';
 import { Icon } from '@/components/ui/Icon';
 import { Note } from '@/components/ui/primitives';
 import { authReadiness } from '@/lib/env';
-import { NAV_ITEMS } from '@/lib/nav';
+import { KZ_NAV } from '@/components/kleza/nav';
 import { LoginForm } from './LoginForm';
 
 export const metadata: Metadata = { title: 'Sign in' };
+
+/** The sidebar's screens, listed on the sign-in panel. */
+const SCREENS = KZ_NAV.flatMap((group) => group.items);
 
 /**
  * Rendered per request, never prerendered.
@@ -68,19 +71,23 @@ export default function LoginPage() {
           </div>
 
           <h1 className="mt-14 max-w-lg text-[2.1rem] font-semibold leading-[1.15] tracking-[-0.02em]">
-            {NAV_ITEMS.length - 1} SEO and paid-media tools
+            {SCREENS.length} client reporting screens
             <span className="block text-white/70">behind one login.</span>
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-white/75">
-            On-page analysis runs against the live page. Traffic, rankings, backlinks and paid media
-            come from the connected Google accounts, scoped per client.
+            Traffic, paid media, rankings and AI search for every client, month against month,
+            from the connected Google accounts — with a printable report and an AI analyst.
           </p>
 
           <ul className="mt-10 grid max-w-lg gap-x-7 gap-y-3 sm:grid-cols-2">
-            {NAV_ITEMS.filter((item) => item.href !== '/dashboard').map((item) => (
+            {SCREENS.map((item) => (
               <li key={item.href} className="flex items-center gap-2.5 text-xs text-white/85">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md bg-white/12">
-                  <Icon name={item.icon} size={13} />
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    {item.paths.map((d) => (
+                      <path key={d} d={d} />
+                    ))}
+                  </svg>
                 </span>
                 {item.label}
               </li>
@@ -115,7 +122,7 @@ export default function LoginPage() {
               <div>
                 <p className="text-base font-semibold leading-tight text-ink">SitePilot</p>
                 <p className="text-2xs text-ink-muted">
-                  {NAV_ITEMS.length - 1} SEO and paid-media tools
+                  {SCREENS.length} client reporting screens
                 </p>
               </div>
             </div>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AutoPrint } from '@/app/report/AutoPrint';
+import { AutoPrint } from './AutoPrint';
 import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';

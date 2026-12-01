@@ -5,7 +5,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { change, fmt, fmtPrev, type Metric } from '@/lib/kleza/metrics';
-import { KzSpark } from './KzCharts';
 
 /** "▼ 8.7%" on a red or green ground, as the canvas's `.bd` badge. */
 export function KzBadge({ metric }: { metric: Metric }) {
@@ -53,19 +52,16 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
         <span>
           {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
         </span>
-        <span className="k-trend">
-          <KzSpark values={metric.series} tone={delta?.tone ?? 'flat'} />
-          {delta && <KzDirection direction={delta.direction} tone={delta.tone} />}
-        </span>
+        {delta && <KzDirection direction={delta.direction} tone={delta.tone} />}
       </div>
     </div>
   );
 }
 
 /**
- * "↑ Up" / "↓ Down" under the trend line: which way the number moved, coloured
- * by whether that is good for this metric — so a falling Google position or
- * bounce rate reads as a green "↓ Down".
+ * "↑ Up" / "↓ Down": which way the number moved against the comparison,
+ * coloured by whether that is good for this metric — so a falling Google
+ * position or bounce rate reads as a green "↓ Down".
  */
 export function KzDirection({ direction, tone }: { direction: 'up' | 'down' | 'flat'; tone: 'good' | 'bad' | 'flat' }) {
   const path = direction === 'up' ? 'M12 19V5M5 12l7-7 7 7' : direction === 'down' ? 'M12 5v14M19 12l-7 7-7-7' : 'M5 12h14M13 6l6 6-6 6';

@@ -225,8 +225,7 @@
 
 .kz .app {min-height: max(900px, 100vh)}
 
-/* KPI card: the trend line with an explicit ↑ Up / ↓ Down under it. Colour
-   comes from .good / .bad / .flat above. */
-.kz .k-trend {display:inline-flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
+/* KPI card: ↑ Up / ↓ Down against the comparison. Colour comes from
+   .good / .bad / .flat above. */
 .kz .k-dir {display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;line-height:1;white-space:nowrap}
 .kz .k-dir.flat {color:#475569}
