@@ -136,24 +136,20 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
   const liveClients = rows.filter((row) => row.status !== 'No data').length;
   const needsReview = rows.filter((row) => row.status === 'Needs review').length;
   const aiRows = rows.filter((row) => row.ai.status === 'live');
-  const aiCited = aiRows.reduce((sum, row) => sum + row.ai.cited, 0);
-  const aiChecked = aiRows.reduce((sum, row) => sum + row.ai.checked, 0);
-  const reportsThisMonth = history.filter((entry) => entry.month === month.key).length;
 
   /* ── Clients ─────────────────────────────────────────────────────── */
   const clientsPanel = (
     <>
+      {/* Four headline cards; the rest lives under Agency metrics. */}
       <div className="kstrip">
-        <CountCard label="Clients with live data" value={`${liveClients} of ${rows.length}`} foot={`${needsReview} need review`} />
         <TotalCard total={total.users} compareShort={compare.short} />
         <TotalCard total={total.clicks} compareShort={compare.short} />
         <TotalCard total={total.spend} compareShort={compare.short} />
         <CountCard
-          label="AI answers citing clients"
-          value={aiRows.length ? `${aiCited} of ${aiChecked}` : '—'}
-          foot={aiRows.length ? `${aiRows.length} of ${rows.length} clients checked` : 'No AI checks have run'}
+          label="Need review"
+          value={String(needsReview)}
+          foot={`of ${rows.length} clients · ${liveClients} with live data`}
         />
-        <CountCard label={`Reports for ${month.short}`} value={String(reportsThisMonth)} foot={`${history.length} saved in total`} />
       </div>
       <ClientsTable rows={rows} query={query} monthLabel={month.label} />
     </>

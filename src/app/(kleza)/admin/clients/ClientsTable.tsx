@@ -62,22 +62,40 @@ const shortDate = (iso: string) =>
 const monthShort = (key: string) =>
   new Date(`${key}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-/** "—" for a figure that is not there, saying why on hover. */
+/** "—" for a figure that is not there; the reason is on hover. */
 function NoFigure({ metric, monthLabel }: { metric: Pick<Metric, 'status' | 'note' | 'source'>; monthLabel: string }) {
-  if (metric.status !== 'live') {
-    return (
-      <span title={metric.note} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-        <span className="muted">—</span>
-        <span className="pill gray">Not connected</span>
-      </span>
-    );
-  }
+  const why =
+    metric.status !== 'live' ? `${metric.source} not connected — ${metric.note ?? ''}` : `${metric.source} has no figure for ${monthLabel}.`;
   return (
-    <span className="muted" title={`${metric.source} has no figure for ${monthLabel}.`}>
+    <span className="ct-none" title={why}>
       —
     </span>
   );
 }
+
+/** A figure with its change on the line below. */
+function Figure({ metric, sub }: { metric: Metric; sub?: string }) {
+  return (
+    <span className="ct-fig">
+      <b>{fmt(metric)}</b>
+      <span>
+        {sub && <span className="muted">{sub} · </span>}
+        <KzChange metric={metric} />
+      </span>
+    </span>
+  );
+}
+
+const DOT: Record<ClientStatus, string> = { 'On track': 'dotg', 'Needs review': 'dotr', 'No data': 'dotb' };
+
+const initials = (name: string) =>
+  name
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase();
 
 export function ClientsTable({
   rows,
@@ -126,81 +144,78 @@ export function ClientsTable({
     router.push(href);
   }
 
+  const counts = useMemo(() => {
+    const out: Record<'All' | ClientStatus, number> = { All: rows.length, 'Needs review': 0, 'On track': 0, 'No data': 0 };
+    for (const row of rows) out[row.status] += 1;
+    return out;
+  }, [rows]);
+
   return (
     <section className="card">
-      <div className="card-h">
-        <div>
-          <h3>Clients</h3>
-          <div className="card-sub">{monthLabel} figures for every client in the roster · “—” means no figure, never zero</div>
+      <div className="ct-bar">
+        <h3 style={{ margin: 0 }}>Clients</h3>
+        <div className="chip-row" role="tablist" aria-label="Filter by status">
+          {(['All', 'Needs review', 'On track', 'No data'] as const)
+            .filter((option) => option === 'All' || counts[option] > 0)
+            .map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="tab"
+                aria-selected={status === option}
+                className={status === option ? 'chip-b on' : 'chip-b'}
+                onClick={() => {
+                  setStatus(option);
+                  setPage(0);
+                }}
+              >
+                {option} <span style={{ opacity: 0.7 }}>{counts[option]}</span>
+              </button>
+            ))}
         </div>
-      </div>
-
-      <div className="filters">
-        <label className="fld">
-          <span>Search clients</span>
+        <div className="ct-tools">
           <input
             type="search"
-            placeholder="Name or website"
+            aria-label="Search clients"
+            placeholder="Search clients"
             value={q}
             onChange={(event) => {
               setQ(event.target.value);
               setPage(0);
             }}
           />
-        </label>
-        <label className="fld">
-          <span>Status</span>
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as 'All' | ClientStatus);
-              setPage(0);
-            }}
-          >
-            <option>All</option>
-            <option>On track</option>
-            <option>Needs review</option>
-            <option>No data</option>
-          </select>
-        </label>
-        <label className="fld">
-          <span>Sort by</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+          <select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
             {SORTS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                Sort: {option.label}
               </option>
             ))}
           </select>
-        </label>
-        <span className="foot-note" style={{ alignSelf: 'center' }}>
-          {filtered.length} of {rows.length} {rows.length === 1 ? 'client' : 'clients'}
-        </span>
-        {error && (
-          <span className="bad" role="alert" style={{ alignSelf: 'center', fontSize: 13 }}>
-            {error}
-          </span>
-        )}
+        </div>
       </div>
+      {error && (
+        <p className="bad" role="alert" style={{ margin: '0 0 10px', fontSize: 13 }}>
+          {error}
+        </p>
+      )}
 
       <div className="tbl-wrap">
-        <table className="tbl" style={{ minWidth: 1120 }}>
+        <table className="tbl ct" style={{ minWidth: 880 }}>
           <thead>
             <tr>
               <th>Client</th>
               <th className="num">Website users</th>
-              <th>Google Ads</th>
+              <th className="num">Google Ads</th>
               <th className="num">Avg. position</th>
-              <th>AI visibility</th>
-              <th>Status</th>
+              <th className="num">AI answers</th>
               <th>Last report</th>
-              <th>Actions</th>
+              <th aria-label="Actions" />
             </tr>
           </thead>
           <tbody>
             {view.length === 0 && (
               <tr>
-                <td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>
+                <td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 24 }}>
                   No client matches these filters.
                 </td>
               </tr>
@@ -208,44 +223,54 @@ export function ClientsTable({
             {view.map((row) => (
               <tr key={row.id} aria-busy={busy === row.domain}>
                 <td>
-                  <b>{row.name}</b>
-                  <div className="muted" style={{ fontSize: 12 }}>
-                    {row.domain}
+                  <div className="ct-client">
+                    <span className="ct-av" aria-hidden="true">
+                      {initials(row.name)}
+                    </span>
+                    <span style={{ minWidth: 0 }}>
+                      <b>{row.name}</b>
+                      <span className="ct-sub" title={row.statusReason}>
+                        <span className={DOT[row.status]} style={{ marginTop: 0, width: 7, height: 7 }} />
+                        {row.status}
+                        <span className="muted">· {row.domain}</span>
+                      </span>
+                    </span>
                   </div>
                 </td>
                 <td className="num">
                   {row.users.status === 'live' && row.users.value != null ? (
-                    <>
-                      <b>{fmt(row.users)}</b> <KzChange metric={row.users} />
-                    </>
+                    <Figure metric={row.users} />
                   ) : (
                     <NoFigure metric={row.users} monthLabel={monthLabel} />
                   )}
                 </td>
-                <td>
+                <td className="num">
                   {row.clicks.status === 'live' && row.clicks.value != null ? (
-                    <>
-                      <b>{fmt(row.clicks)}</b> clicks · {fmt(row.spend)} <KzChange metric={row.clicks} />
-                    </>
+                    <Figure metric={row.clicks} sub={`${fmt(row.spend)} spend`} />
                   ) : (
                     <NoFigure metric={row.clicks} monthLabel={monthLabel} />
                   )}
                 </td>
-                <td className="num">
+                <td
+                  className="num"
+                  title={
+                    row.position.status === 'live'
+                      ? `${row.position.source} · vs ${row.position.prevLabel?.toLowerCase() ?? 'previous check'}`
+                      : undefined
+                  }
+                >
                   {row.position.status === 'live' && row.position.value != null ? (
-                    <span title={`${row.position.source} · compared with the ${row.position.prevLabel?.toLowerCase() ?? 'previous check'}`}>
-                      <b>{fmt(row.position)}</b> <KzChange metric={row.position} />
-                    </span>
+                    <Figure metric={row.position} />
                   ) : (
                     <NoFigure metric={row.position} monthLabel={monthLabel} />
                   )}
                 </td>
-                <td>
+                <td className="num">
                   {row.ai.status === 'live' ? (
-                    <span title={`Latest Gemini check${row.ai.at ? `, ${shortDate(row.ai.at)}` : ''}`}>
+                    <span className="ct-fig" title={`Latest Gemini check${row.ai.at ? `, ${shortDate(row.ai.at)}` : ''}`}>
                       <b>
-                        {row.ai.cited} of {row.ai.checked}
-                      </b>{' '}
+                        {row.ai.cited}/{row.ai.checked}
+                      </b>
                       <span className="muted">cited</span>
                     </span>
                   ) : (
@@ -253,49 +278,52 @@ export function ClientsTable({
                   )}
                 </td>
                 <td>
-                  <span className={STATUS_PILL[row.status]} title={row.statusReason}>
-                    {row.status}
-                  </span>
-                </td>
-                <td>
                   {row.lastReport ? (
-                    <>
-                      <a href={`/client-report?id=${encodeURIComponent(row.lastReport.id)}`} target="_blank" rel="noopener">
-                        {shortDate(row.lastReport.createdAt)}
-                      </a>
-                      <div className="muted" style={{ fontSize: 12 }}>
-                        for {monthShort(row.lastReport.month)}
-                      </div>
-                    </>
+                    <a
+                      href={`/client-report?id=${encodeURIComponent(row.lastReport.id)}`}
+                      target="_blank"
+                      rel="noopener"
+                      title={`For ${monthShort(row.lastReport.month)}`}
+                    >
+                      {shortDate(row.lastReport.createdAt)}
+                    </a>
                   ) : (
-                    <span className="muted">None yet</span>
+                    <span className="ct-none">—</span>
                   )}
                 </td>
                 <td>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="ct-actions">
                     <button
                       type="button"
                       className="btn sm"
                       disabled={!!busy}
                       onClick={() => openAs(row.domain, `/client/overview?${query}`)}
                     >
-                      View
+                      {busy === row.domain ? 'Opening…' : 'Open'}
                     </button>
                     <a
-                      className="btn sm"
+                      className="ct-icon"
                       href={`/client-report?client=${encodeURIComponent(row.domain)}&${query}`}
                       target="_blank"
                       rel="noopener"
+                      aria-label={`${row.name} report`}
+                      title="Report"
                     >
-                      Report
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M8 13h8M8 17h8" />
+                      </svg>
                     </a>
                     <button
                       type="button"
-                      className="btn sm"
+                      className="ct-icon"
                       disabled={!!busy}
                       onClick={() => openAs(row.domain, `/workspace/analyst?${query}`)}
+                      aria-label={`Ask AI about ${row.name}`}
+                      title="Ask AI"
                     >
-                      Ask AI
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+                      </svg>
                     </button>
                   </div>
                 </td>
@@ -305,17 +333,24 @@ export function ClientsTable({
         </table>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end', marginTop: 12 }}>
-        <button type="button" className="btn sm" onClick={() => setPage(Math.max(0, current - 1))} disabled={current === 0}>
-          Previous
-        </button>
-        <span className="foot-note">
-          Page {current + 1} of {pages}
-        </span>
-        <button type="button" className="btn sm" onClick={() => setPage(Math.min(pages - 1, current + 1))} disabled={current >= pages - 1}>
-          Next
-        </button>
-      </div>
+      {pages > 1 && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end', marginTop: 12 }}>
+          <button type="button" className="btn sm" onClick={() => setPage(Math.max(0, current - 1))} disabled={current === 0}>
+            Previous
+          </button>
+          <span className="foot-note">
+            Page {current + 1} of {pages}
+          </span>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => setPage(Math.min(pages - 1, current + 1))}
+            disabled={current >= pages - 1}
+          >
+            Next
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -237,3 +237,22 @@
 .kz .kz-busy-card {display:inline-flex;align-items:center;gap:12px;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px 18px;font-weight:600;font-size:14px;box-shadow:0 10px 30px rgba(15,23,42,.12)}
 .kz .kz-spin {width:18px;height:18px;border-radius:50%;border:2.5px solid #DBEAFE;border-top-color:#1D4ED8;animation:kz-spin .8s linear infinite}
 @keyframes kz-spin {to{transform:rotate(360deg)}}
+
+/* All clients: one toolbar row, compact rows, quiet empties. */
+.kz .ct-bar {display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:14px}
+.kz .ct-tools {display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+.kz .ct-tools input {min-height:36px;width:200px}
+.kz .ct-tools select {min-height:36px;font-size:13px}
+.kz .tbl.ct td {padding:12px}
+.kz .tbl.ct tbody tr:hover td {background:#FAFBFD}
+.kz .ct-client {display:flex;gap:11px;align-items:center}
+.kz .ct-av {width:34px;height:34px;flex:none;border-radius:9px;background:#EFF4FF;color:#1D4ED8;display:grid;place-items:center;font-weight:700;font-size:12.5px}
+.kz .ct-client b {display:block;font-size:14px}
+.kz .ct-sub {display:flex;gap:6px;align-items:center;font-size:12px;color:#475569;white-space:nowrap}
+.kz .ct-fig {display:inline-flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.2}
+.kz .ct-fig > span {font-size:12px}
+.kz .ct-fig .chg {font-size:12px}
+.kz .ct-none {color:#94A3B8;cursor:help}
+.kz .ct-actions {display:flex;gap:4px;align-items:center;justify-content:flex-end;white-space:nowrap}
+.kz .ct-icon {display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:#475569;cursor:pointer}
+.kz .ct-icon:hover {background:#F1F5F9;color:#0F172A}

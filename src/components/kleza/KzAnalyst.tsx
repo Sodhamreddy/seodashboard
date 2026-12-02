@@ -11,6 +11,7 @@
  * screen can use it with its own full-page layout.
  */
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react';
+import type { AgentResult } from '@/lib/kleza/agent';
 import type { Answer, AnalystPack } from '@/lib/kleza/analyst';
 import { KzChat } from './KzChat';
 
@@ -24,7 +25,29 @@ type Msg =
   | { role: 'greet' }
   | { role: 'user'; text: string }
   | { role: 'ai'; key: string }
-  | { role: 'none'; text?: string };
+  | { role: 'none'; text?: string }
+  | { role: 'thinking'; text: string }
+  | { role: 'llm'; result: AgentResult };
+
+/** "GA4 + Google Ads, Jan 2025 – Nov 2026 · campaigns Nov 2026" */
+function describeQueries(queries: AgentResult['queries']) {
+  const parts = queries.map((q) => {
+    const input = q.input as Record<string, string>;
+    switch (q.tool) {
+      case 'get_monthly_metrics':
+        return `GA4 + Google Ads ${input.from_month} – ${input.to_month}`;
+      case 'get_month_detail':
+        return `${String(input.detail).replace('_', ' ')} ${input.month}`;
+      case 'get_rankings':
+        return 'rankings';
+      case 'get_ai_visibility':
+        return 'AI checks';
+      default:
+        return q.tool;
+    }
+  });
+  return [...new Set(parts)].join(' · ');
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Recognition = any;
@@ -49,7 +72,7 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
     setMsgs([{ role: 'greet' }]);
   }, [pack?.client, pack?.month]);
 
-  const say = useCallback((answer: Answer) => {
+  const say = useCallback((answer: Pick<Answer, 'summary' | 'recs'>) => {
     try {
       if (!window.speechSynthesis) {
         setVoiceErr('Spoken answers are not supported in this browser.');
@@ -94,10 +117,57 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
     [say],
   );
 
+  const msgsRef = useRef(msgs);
+  msgsRef.current = msgs;
+
+  /** A free question, answered by Claude querying the client's data. */
+  const askLlm = useCallback(
+    async (text: string) => {
+      const pack = packRef.current;
+      // The conversation so far, as plain text, for follow-up questions.
+      const history = msgsRef.current.flatMap((msg): { role: 'user' | 'assistant'; content: string }[] => {
+        if (msg.role === 'user') return [{ role: 'user' as const, content: msg.text }];
+        if (msg.role === 'llm') return [{ role: 'assistant' as const, content: msg.result.answer.summary }];
+        if (msg.role === 'ai') {
+          const a = pack?.answers[msg.key];
+          return a ? [{ role: 'assistant' as const, content: a.summary }] : [];
+        }
+        return [];
+      });
+      // The API wants turns to start with the user and alternate.
+      while (history.length && history[0].role !== 'user') history.shift();
+      setMsgs((current) => [...current, { role: 'user', text }, { role: 'thinking', text: `Querying ${pack?.client ?? 'the client'}’s data…` }]);
+      setDraft('');
+      setOpen(true);
+      setVoiceErr('');
+      try {
+        const response = await fetch('/api/kleza/ask', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ question: text, history, client: pack?.domain }),
+        });
+        const body = (await response.json().catch(() => null)) as (AgentResult & { error?: string }) | null;
+        if (!response.ok || !body?.answer) throw new Error(body?.error ?? 'The analyst could not answer.');
+        setMsgs((current) => [...current.filter((m) => m.role !== 'thinking'), { role: 'llm', result: body }]);
+        if (speakRef.current) say({ summary: body.answer.summary, recs: body.answer.insights });
+      } catch (cause) {
+        setMsgs((current) => [
+          ...current.filter((m) => m.role !== 'thinking'),
+          { role: 'none', text: cause instanceof Error ? cause.message : 'The analyst could not answer.' },
+        ]);
+      }
+    },
+    [say],
+  );
+
   const send = useCallback(
     (textArg?: string) => {
       const text = String(textArg ?? draft).trim();
       if (!text) return;
+      if (packRef.current?.llm) {
+        void askLlm(text);
+        return;
+      }
       const lower = ` ${text.toLowerCase()} `;
       const hit = packRef.current?.routes.find(([, words]) => words.some((word) => lower.includes(word)));
       if (hit) ask(hit[0], text);
@@ -106,7 +176,7 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
         setDraft('');
       }
     },
-    [ask, draft],
+    [ask, askLlm, draft],
   );
 
   const voice = useCallback(() => {
@@ -182,6 +252,21 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
     if (msg.role === 'greet') return { isGreet: true };
     if (msg.role === 'user') return { isUser: true, text: msg.text };
     if (msg.role === 'none') return { isNone: true, text: msg.text };
+    if (msg.role === 'thinking') return { isThinking: true, text: msg.text };
+    if (msg.role === 'llm') {
+      const a = msg.result.answer;
+      return {
+        isAi: true,
+        summary: a.summary,
+        bullets: a.insights,
+        table: a.table && a.table.columns.length ? a.table : null,
+        chart: a.chart && a.chart.labels.length && a.chart.series.length ? a.chart : null,
+        followups: a.followups.map((q) => ({ q, go: () => send(q) })),
+        source: `Claude · ${describeQueries(msg.result.queries) || 'no data queried'}`,
+        speak: () => say({ summary: a.summary, recs: a.insights }),
+        save: () => setSaved((n) => n + 1),
+      };
+    }
     const a = answers[msg.key];
     if (!a) return { isNone: true };
     return {

@@ -684,3 +684,63 @@ export function activeDaysThisMonth(startDate?: string, endDate?: string) {
   const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
   return Number.isFinite(days) ? Math.max(0, days) : 0;
 }
+
+/* ── Month by month over a range ─────────────────────────────────────── */
+
+export type AdsMonthRow = {
+  /** `2026-11` */
+  month: string;
+  impressions: number;
+  clicks: number;
+  spend: number;
+  conversions: number;
+};
+
+/**
+ * Account totals for every month in a range, in one GAQL query. Live data
+ * only: without a configured live account it says why instead of seeding.
+ */
+export async function getAdsMonthly(
+  domainInput: string,
+  from: string,
+  to: string,
+): Promise<{ ok: true; rows: AdsMonthRow[] } | { ok: false; note: string }> {
+  const domain = domainInput.replace(/^www\./, '').toLowerCase();
+  if ((process.env.ADS_PROVIDER ?? '').toLowerCase() !== 'google') {
+    return { ok: false, note: 'Google Ads is not set to live (ADS_PROVIDER=google).' };
+  }
+  const ids = await providerIdsFor(domain);
+  if (!ids.adsCustomerId) {
+    return { ok: false, note: missingIdReason('Google Ads', ids, 'Google Ads customer ID') };
+  }
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  if (!date.test(from) || !date.test(to)) return { ok: false, note: 'Dates must be YYYY-MM-DD.' };
+
+  try {
+    const rows = await runGaql(
+      ids.adsCustomerId,
+      `SELECT segments.month, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions
+       FROM customer
+       WHERE segments.date BETWEEN '${from}' AND '${to}'`,
+    );
+    const byMonth = new Map<string, AdsMonthRow>();
+    for (const row of rows) {
+      const month = String(row.segments?.month ?? '').slice(0, 7);
+      if (!month) continue;
+      const entry = byMonth.get(month) ?? { month, impressions: 0, clicks: 0, spend: 0, conversions: 0 };
+      entry.impressions += Number(row.metrics?.impressions ?? 0);
+      entry.clicks += Number(row.metrics?.clicks ?? 0);
+      entry.spend += microsToUnits(row.metrics?.costMicros);
+      entry.conversions += Number(row.metrics?.conversions ?? 0);
+      byMonth.set(month, entry);
+    }
+    return {
+      ok: true,
+      rows: [...byMonth.values()]
+        .map((r) => ({ ...r, spend: Number(r.spend.toFixed(2)), conversions: Number(r.conversions.toFixed(2)) }))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+    };
+  } catch (error) {
+    return { ok: false, note: error instanceof Error ? error.message.slice(0, 300) : 'Google Ads request failed.' };
+  }
+}

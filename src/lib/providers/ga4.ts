@@ -460,3 +460,109 @@ export function ga4FailureReason(failure: Ga4Failure) {
 export function isGa4Failure<T extends object>(value: T | Ga4Failure): value is Ga4Failure {
   return 'kind' in value;
 }
+
+/* ── Month by month over a range ─────────────────────────────────────── */
+
+export type Ga4MonthRow = {
+  /** `2026-11` */
+  month: string;
+  users: number;
+  newUsers: number;
+  sessions: number;
+  pageviews: number;
+  /** 0–100 per app convention. */
+  bounceRate: number;
+  avgSessionSeconds: number;
+  /** Sessions per default channel group. */
+  channels: Record<string, number>;
+};
+
+/**
+ * Totals and channel sessions for every month in a range — what a "this year
+ * against last year" question needs, without one full report per month.
+ */
+export async function getGa4Monthly(
+  domain: string,
+  from: string,
+  to: string,
+): Promise<Ga4MonthRow[] | Ga4Failure> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return { kind: 'not-connected' };
+  const resolution = await resolveGa4Property(domain);
+  if (isFailure(resolution)) return resolution;
+  const propertyId = resolution.property.id;
+
+  /*
+   * Three months per request. Wider windows with the yearMonth × channel
+   * breakdown stalled past the 25 s timeout on GA4's side (6 and 12 months
+   * both timed out for a live property) while any 3-month window answered in
+   * 2–3 s — so a long range is fetched as 3-month chunks, two at a time
+   * (four concurrent requests, under GA4's per-property limit).
+   */
+  const chunks: { startDate: string; endDate: string }[] = [];
+  for (let cursor = from; cursor <= to; ) {
+    const start = new Date(`${cursor}T00:00:00Z`);
+    const end = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 3, 0));
+    const endIso = end.toISOString().slice(0, 10);
+    chunks.push({ startDate: cursor, endDate: endIso < to ? endIso : to });
+    cursor = new Date(end.getTime() + 86_400_000).toISOString().slice(0, 10);
+  }
+
+  try {
+    const results: [RunReportRow[], RunReportRow[]][] = [];
+    for (let i = 0; i < chunks.length; i += 2) {
+      results.push(
+        ...(await Promise.all(
+          chunks.slice(i, i + 2).map((range) =>
+            Promise.all([
+              runReport(propertyId, accessToken, {
+                dateRanges: [range],
+                dimensions: [{ name: 'yearMonth' }],
+                metrics: [
+                  { name: 'totalUsers' },
+                  { name: 'newUsers' },
+                  { name: 'sessions' },
+                  { name: 'screenPageViews' },
+                  { name: 'bounceRate' },
+                  { name: 'averageSessionDuration' },
+                ],
+                orderBys: [{ dimension: { dimensionName: 'yearMonth' } }],
+                limit: 100,
+              }),
+              runReport(propertyId, accessToken, {
+                dateRanges: [range],
+                dimensions: [{ name: 'yearMonth' }, { name: 'sessionDefaultChannelGroup' }],
+                metrics: [{ name: 'sessions' }],
+                limit: 1000,
+              }),
+            ]),
+          ),
+        )),
+      );
+    }
+    const totals = results.flatMap(([rows]) => rows);
+    const channels = results.flatMap(([, rows]) => rows);
+    const key = (yearMonth: string) => `${yearMonth.slice(0, 4)}-${yearMonth.slice(4, 6)}`;
+    const rows = new Map<string, Ga4MonthRow>();
+    for (const row of totals) {
+      const month = key(dim(row, 0));
+      rows.set(month, {
+        month,
+        users: num(row, 0),
+        newUsers: num(row, 1),
+        sessions: num(row, 2),
+        pageviews: num(row, 3),
+        bounceRate: Number((num(row, 4) * 100).toFixed(1)),
+        avgSessionSeconds: Number(num(row, 5).toFixed(0)),
+        channels: {},
+      });
+    }
+    for (const row of channels) {
+      const entry = rows.get(key(dim(row, 0)));
+      if (entry) entry.channels[dim(row, 1) || '(other)'] = num(row, 0);
+    }
+    return [...rows.values()].sort((a, b) => a.month.localeCompare(b.month));
+  } catch (error) {
+    return isFailure(error) ? error : { kind: 'error', detail: String(error).slice(0, 200) };
+  }
+}

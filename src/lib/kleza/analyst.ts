@@ -30,6 +30,10 @@ export type Answer = {
 
 export type AnalystPack = {
   client: string;
+  /** The client's domain, so free questions go to the right client. */
+  domain: string;
+  /** Free questions go to Claude (ANTHROPIC_API_KEY is set). */
+  llm: boolean;
   month: string;
   curShort: string;
   prevShort: string;
@@ -259,6 +263,8 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
 
   return {
     client: data.ctx.name,
+    domain: data.ctx.domain,
+    llm: Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_AUTH_TOKEN?.trim()),
     month: M,
     curShort: period.month.short,
     prevShort: period.compare.short,

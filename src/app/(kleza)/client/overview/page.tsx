@@ -170,28 +170,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
       </div>
 
       <div className="glance">
-        <div className="gl">
-          <div className="gl-h" style={{ color: '#166534' }}>
-            <span className="dotg" />
-            What improved
-          </div>
-          <ul className="ins-l">
-            {(data.brief.good.length ? data.brief.good : ['Nothing improved this month']).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
-        <div className="gl">
-          <div className="gl-h" style={{ color: '#991B1B' }}>
-            <span className="dotr" />
-            What declined
-          </div>
-          <ul className="ins-l">
-            {(data.brief.watch.length ? data.brief.watch : ['Nothing declined this month']).map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </div>
+        {/* What improved / declined is already the brief's Working well / Watch. */}
         <div className="gl">
           <div className="gl-h" style={{ color: '#1E40AF' }}>
             <span className="dotb" />

@@ -76,12 +76,36 @@ export function KzDirection({ direction, tone }: { direction: 'up' | 'down' | 'f
   );
 }
 
+/**
+ * The KPI cards. Metrics whose source is not connected do not get a card of
+ * their own — a row of "Not connected" cards is noise — but one quiet line
+ * under the strip, with each reason on hover.
+ */
 export function KzKpiStrip({ metrics, compareShort }: { metrics: Metric[]; compareShort: string }) {
+  const live = metrics.filter((metric) => metric.status === 'live');
+  const missing = metrics.filter((metric) => metric.status !== 'live');
   return (
-    <div className="kstrip">
-      {metrics.map((metric) => (
-        <KzKpi key={metric.key} metric={metric} compareShort={compareShort} />
-      ))}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {live.length > 0 && (
+        <div className="kstrip">
+          {live.map((metric) => (
+            <KzKpi key={metric.key} metric={metric} compareShort={compareShort} />
+          ))}
+        </div>
+      )}
+      {missing.length > 0 && (
+        <p className="foot-note" style={{ margin: 0 }}>
+          <span className="pill gray" style={{ marginRight: 6 }}>
+            Not connected
+          </span>
+          {missing.map((metric, i) => (
+            <span key={metric.key} title={metric.note} style={{ cursor: 'help' }}>
+              {i > 0 ? ' · ' : ''}
+              {metric.label}
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }

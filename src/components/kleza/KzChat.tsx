@@ -5,6 +5,7 @@
  * client's real figures (lib/kleza/analyst.ts).
  */
 import { Fragment } from 'react';
+import { KzBarChart, KzLineChart } from './KzCharts';
 
 /**
  * The floating "Ask AI" button and its drawer.
@@ -143,12 +144,60 @@ export function KzMessages({ V }: { V: any }) {
           </>
         ) : null}
         {" "}
+        {m?.isThinking ? (
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 14, padding: '12px 14px', fontSize: 14, color: '#334155' }}>
+            <span className="kz-spin" aria-hidden="true" />
+            {m?.text}
+          </div>
+        ) : null}
         {m?.isAi ? (
           <>
             <div style={{ background: "#fff", border: "1px solid #C7D7FE", borderRadius: "14px 14px 14px 4px", padding: "14px 16px", display: "flex", flexDirection: "column", gap: "9px", minWidth: "0" }}>
               {" "}
               <div className="ai-h">Summary</div>
               <div style={{ fontSize: "14px", lineHeight: "1.6" }}>{m?.summary}</div>
+              {m?.chart ? (
+                <div style={{ marginTop: 4 }}>
+                  <div className="ai-h">{m.chart.title}</div>
+                  {m.chart.type === 'bar' ? (
+                    <KzBarChart label={m.chart.title} categories={m.chart.labels} series={m.chart.series} />
+                  ) : (
+                    <KzLineChart label={m.chart.title} labels={m.chart.labels} series={m.chart.series} />
+                  )}
+                </div>
+              ) : null}
+              {m?.table ? (
+                <div className="tbl-wrap">
+                  <table className="tbl" style={{ minWidth: 0, fontSize: 13 }}>
+                    <thead>
+                      <tr>
+                        {m.table.columns.map((c: string, ci: number) => (
+                          <th key={ci} className={ci > 0 ? 'num' : undefined}>{c}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {m.table.rows.map((r: string[], ri: number) => (
+                        <tr key={ri}>
+                          {r.map((cell: string, ci: number) => (
+                            <td key={ci} className={ci > 0 ? 'num' : undefined}>{ci === 0 ? cell : <b>{cell}</b>}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : null}
+              {m?.bullets?.length ? (
+                <>
+                  <div className="ai-h">Insights</div>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }}>
+                    {m.bullets.map((b: string, bi: number) => (
+                      <li key={bi}>{b}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
               {" "}
               {m?.hasRows ? (
                 <>
@@ -249,6 +298,15 @@ export function KzMessages({ V }: { V: any }) {
                 </>
               ) : null}
               {" "}
+              {m?.followups?.length ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {m.followups.map((f: { q: string; go: () => void }, fi: number) => (
+                    <button key={fi} type="button" className="chip-b" onClick={f.go}>
+                      {f.q}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", borderTop: "1px dashed #CBD5E1", paddingTop: "9px" }}>
                 <button className="btn sm" onClick={m?.speak}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
