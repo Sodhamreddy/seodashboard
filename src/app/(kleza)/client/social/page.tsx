@@ -1,20 +1,200 @@
 import type { Metadata } from 'next';
-import { KzUnconnectedScreen } from '@/components/kleza/KzUnconnectedScreen';
+import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
+import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
+import { KzClientBar } from '@/components/kleza/KzClientBar';
+import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
+import { buildBrief, loadClientContext, loadSocial, periodMonths, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
+import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { PagePicker } from './PagePicker';
+import { PostsTable } from './PostsTable';
 
 export const metadata: Metadata = { title: 'Social Media · Kleza Reports' };
 export const dynamic = 'force-dynamic';
 
-export default function SocialPage({
+const n = (value: number | null | undefined) => (value == null ? '—' : value.toLocaleString('en-US'));
+
+/**
+ * Social Media: the client's Facebook Page and its linked Instagram Business
+ * account, month against month, from the Meta Graph API (lib/providers/meta).
+ */
+export default async function SocialPage({
   searchParams,
 }: {
   searchParams?: { month?: string | string[]; compare?: string | string[] };
 }) {
-  return (
-    <KzUnconnectedScreen
-      title="Social Media"
-      source="Social media"
-      shows="engagements, reach, engagement rate, follower growth and post performance across Facebook, Instagram, X and LinkedIn"
-      searchParams={searchParams}
+  const period = resolvePeriod(searchParams);
+  const ctx = await loadClientContext();
+  warmOtherClients(ctx, period);
+  const social = await loadSocial(ctx.domain, periodMonths(period));
+  const { month, compare } = period;
+  const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
+
+  const bar = (
+    <KzClientBar
+      clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
+      domain={ctx.domain}
+      name={ctx.name}
+      live={social.status === 'live'}
+      month={month}
+      compare={compare}
+      options={period.options}
     />
+  );
+
+  if (social.status !== 'live' || !social.page) {
+    return (
+      <>
+        {bar}
+        <KzScreen
+          title="Social Media"
+          subtitle="Facebook and Instagram, month against month"
+          notes={[{ source: 'Social', text: social.note }]}
+          panels={[
+            <div key="nc" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <KzNotConnected title="Social media is not connected for this client">{social.note}</KzNotConnected>
+              {social.pages.length > 0 && <PagePicker clientId={ctx.client?.id ?? null} clientName={ctx.name} pages={social.pages} />}
+            </div>,
+          ]}
+        />
+        <KzAnalystDrawer tab="Social Media" query={query} />
+      </>
+    );
+  }
+
+  const page = social.page;
+  const sm = socialMetrics(social, period);
+  const kpis = [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits];
+  const cur = social.byKey[month.key];
+  const labels = period.trail.map((m) => m.short);
+  const at = (pick: (r: NonNullable<typeof cur>) => number | null) => period.trail.map((m) => {
+    const r = social.byKey[m.key];
+    return r ? pick(r) : null;
+  });
+  const brief = buildBrief(kpis, period);
+
+  const summary = (
+    <>
+      <KzKpiStrip metrics={kpis} compareShort={compare.short} />
+      <div className="split">
+        <KzChipCard
+          title="Social trend"
+          sub={`${period.trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`}
+          chips={['Engagements', 'Views', ...(page.instagram ? ['Instagram reach'] : [])]}
+          panels={[
+            <KzLineChart
+              key="e"
+              label="Engagements by platform"
+              labels={labels}
+              series={[
+                { name: 'Facebook post engagements', values: at((r) => r.facebook.engagements) },
+                ...(page.instagram ? [{ name: 'Instagram interactions', values: at((r) => r.instagram?.interactions ?? null) }] : []),
+              ]}
+            />,
+            <KzLineChart
+              key="v"
+              label="Views by platform"
+              labels={labels}
+              series={[
+                { name: 'Facebook views', values: at((r) => r.facebook.views) },
+                ...(page.instagram ? [{ name: 'Instagram views', values: at((r) => r.instagram?.views ?? null) }] : []),
+              ]}
+            />,
+            ...(page.instagram
+              ? [<KzLineChart key="r" label="Instagram reach" labels={labels} series={[{ name: 'Instagram reach', values: at((r) => r.instagram?.reach ?? null) }]} />]
+              : []),
+          ]}
+        />
+        <aside className="ins" aria-label="This month on social">
+          <div className="ins-h">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
+            </svg>
+            This month on social
+            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+              Auto draft
+            </span>
+          </div>
+          <p>{brief.text}</p>
+          {cur && cur.posts.length > 0 && (
+            <>
+              <div className="ins-k">Top post</div>
+              <ul className="ins-l">
+                <li>
+                  <span className="dotb" />
+                  <span>
+                    {cur.posts[0].platform} · {cur.posts[0].date.slice(5).replace('-', '/')} · {n(cur.posts[0].engagement)} engagements —{' '}
+                    {cur.posts[0].text.slice(0, 80) || cur.posts[0].type}
+                  </span>
+                </li>
+              </ul>
+            </>
+          )}
+          <div className="ins-a">
+            <KzAskButton answer="social" />
+          </div>
+        </aside>
+      </div>
+      {cur && (
+        <div className="grid g2">
+          <KzCard title={`Facebook · ${page.name}`} sub={`${month.label} · ${n(cur.facebook.followers)} followers`}>
+            <KzHBars
+              rows={[
+                { label: 'Post engagements', value: cur.facebook.engagements },
+                { label: 'Views', value: cur.facebook.views },
+                { label: 'Page visits', value: cur.facebook.pageVisits },
+                { label: 'Reactions', value: cur.facebook.reactions },
+                { label: 'Video views', value: cur.facebook.videoViews },
+                { label: 'New follows', value: cur.facebook.newFollows },
+              ]}
+            />
+          </KzCard>
+          {cur.instagram ? (
+            <KzCard title={`Instagram · @${page.instagram?.username}`} sub={`${month.label} · ${n(cur.instagram.followers)} followers`}>
+              <KzHBars
+                color="#6D28D9"
+                rows={[
+                  { label: 'Reach', value: cur.instagram.reach },
+                  { label: 'Views', value: cur.instagram.views },
+                  { label: 'Interactions', value: cur.instagram.interactions },
+                  { label: 'Accounts engaged', value: cur.instagram.accountsEngaged },
+                  { label: 'Likes', value: cur.instagram.likes },
+                  { label: 'Shares', value: cur.instagram.shares },
+                  { label: 'Saves', value: cur.instagram.saves },
+                  { label: 'Profile views', value: cur.instagram.profileViews },
+                ]}
+              />
+            </KzCard>
+          ) : (
+            <KzNotConnected title="No Instagram account linked">
+              Link the client’s Instagram Business account to the Facebook Page “{page.name}” and it appears here.
+            </KzNotConnected>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  const posts = (
+    <KzCard title="Posts" sub={`${month.label} · Facebook${page.instagram ? ' and Instagram' : ''}`}>
+      <PostsTable posts={cur?.posts ?? []} />
+    </KzCard>
+  );
+
+  return (
+    <>
+      {bar}
+      <KzScreen
+        title="Social Media"
+        subtitle={`Facebook “${page.name}”${page.instagram ? ` · Instagram @${page.instagram.username}` : ''}`}
+        notes={[
+          { source: 'Social', text: `Meta Graph API · Page ${page.id}.` },
+          { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
+        ]}
+        views={['Summary', 'Posts']}
+        panels={[summary, posts]}
+      />
+      <KzAnalystDrawer tab="Social Media" query={query} />
+    </>
   );
 }

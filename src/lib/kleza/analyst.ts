@@ -258,7 +258,22 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   }
 
   answers.yelp = notConnected('How did Yelp do?', NOT_CONNECTED.yelp);
-  answers.social = notConnected('How did social media do?', NOT_CONNECTED.social);
+  const socialRows = ['socialEng', 'socialViews', 'igReach', 'fbNewFollows', 'socialVisits'].map((key) => byKey[key]).filter((m) => m && isLive(m));
+  if (data.social.status === 'live' && socialRows.length) {
+    const month = data.social.byKey[period.month.key];
+    const top = (month?.posts ?? []).slice(0, 5);
+    answers.social = {
+      ...blank('How did social media do?', 'Facebook + Instagram'),
+      summary: isLive(byKey.socialEng)
+        ? `Facebook and Instagram drew ${fmt(byKey.socialEng)} engagements in ${M} (${change(byKey.socialEng)?.text ?? 'no change'} on ${C}).`
+        : `Social figures for ${M}.`,
+      rows: socialRows.map(row),
+      barsTitle: top.length ? `Top posts · ${period.month.short}` : '',
+      bars: bars(top.map((p) => ({ label: `${p.platform === 'Instagram' ? 'IG' : 'FB'} ${p.date.slice(5)} ${p.text.slice(0, 28) || p.type}`, value: p.engagement, display: String(p.engagement) }))),
+    };
+  } else {
+    answers.social = notConnected('How did social media do?', { ...NOT_CONNECTED.social, note: data.social.note });
+  }
   answers.gmb = notConnected('How did our Google Business Profile do?', NOT_CONNECTED.gbp);
 
   return {
@@ -268,7 +283,7 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
     month: M,
     curShort: period.month.short,
     prevShort: period.compare.short,
-    order: ['summary', 'compare', 'wins', 'concerns', 'next', 'traffic', 'topchannel', 'ads', 'adspend', 'rankings', 'aivis'],
+    order: ['summary', 'compare', 'wins', 'concerns', 'next', 'traffic', 'topchannel', 'ads', 'adspend', 'rankings', 'aivis', ...(data.social.status === 'live' ? ['social'] : [])],
     answers,
     routes: [
       ['compare', ['compare', ' vs ', 'versus', 'last month']],

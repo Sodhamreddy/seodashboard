@@ -19,7 +19,7 @@ import { getAdsMonthly } from '@/lib/providers/ads';
 import { getGa4Monthly, ga4FailureReason, isGa4Failure } from '@/lib/providers/ga4';
 import { getKeywordReport } from '@/lib/providers/keywords';
 import { diskCached, monthTtl } from './cache';
-import { loadAds, loadAi, loadPositions, loadTraffic, type ClientContext } from './data';
+import { loadAds, loadAi, loadPositions, loadSocial, loadTraffic, type ClientContext } from './data';
 import { lastFullMonth, monthOf } from './period';
 
 const MODEL = 'claude-opus-5-5';
@@ -252,7 +252,44 @@ function tools(ctx: ClientContext, log: AgentResult['queries']) {
     },
   });
 
-  return [getMonthlyMetrics, getMonthDetail, getRankings, getAiVisibility];
+  const getSocialMetrics = betaTool({
+    name: 'get_social_metrics',
+    description:
+      "This client's Facebook Page and Instagram Business figures per month: Facebook post engagements, views, page visits, reactions, video views, new follows, followers; Instagram reach, views, accounts engaged, interactions, likes, comments, shares, saves, profile views; and the month's top posts. Up to 12 months per call.",
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['from_month', 'to_month'],
+      properties: {
+        from_month: { type: 'string', description: 'First month, YYYY-MM.' },
+        to_month: { type: 'string', description: 'Last month, YYYY-MM.' },
+      },
+    },
+    run: async ({ from_month, to_month }) => {
+      record('get_social_metrics', { from_month, to_month });
+      if (!MONTH.test(from_month) || !MONTH.test(to_month) || from_month > to_month) {
+        return JSON.stringify({ error: 'Months must be YYYY-MM with from_month <= to_month.' });
+      }
+      if (monthsBetween(from_month, to_month) > 12) return JSON.stringify({ error: 'At most 12 months per call.' });
+      const months = Array.from({ length: monthsBetween(from_month, to_month) }, (_, i) => {
+        const [y, m] = from_month.split('-').map(Number);
+        const date = new Date(Date.UTC(y, m - 1 + i, 1));
+        return monthOf(`${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`);
+      });
+      const social = await loadSocial(domain, months);
+      if (social.status !== 'live') return JSON.stringify({ not_connected: social.note });
+      return JSON.stringify({
+        page: social.page?.name,
+        instagram: social.page?.instagram?.username ?? null,
+        months: months.map((m) => {
+          const r = social.byKey[m.key];
+          return r ? { month: m.key, facebook: r.facebook, instagram: r.instagram, top_posts: r.posts.slice(0, 5) } : { month: m.key, no_data: true };
+        }),
+      });
+    },
+  });
+
+  return [getMonthlyMetrics, getMonthDetail, getRankings, getAiVisibility, getSocialMetrics];
 }
 
 function systemPrompt(ctx: ClientContext) {

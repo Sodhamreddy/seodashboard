@@ -42,6 +42,8 @@ function describeQueries(queries: AgentResult['queries']) {
         return 'rankings';
       case 'get_ai_visibility':
         return 'AI checks';
+      case 'get_social_metrics':
+        return `Facebook + Instagram ${input.from_month} – ${input.to_month}`;
       default:
         return q.tool;
     }

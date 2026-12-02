@@ -18,6 +18,7 @@ import { getAdsReport, type AdsReport } from '@/lib/providers/ads';
 import { loadAiVisibility, type AiVisibilityStore } from '@/lib/providers/aiVisibility';
 import type { Ga4Report } from '@/lib/providers/ga4';
 import { getKeywordReport } from '@/lib/providers/keywords';
+import { getSocialMonth, resolveMetaPage, type MetaPage, type SocialMonth } from '@/lib/providers/meta';
 import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
@@ -284,6 +285,41 @@ export async function loadAi(domain: string): Promise<AiSummary> {
   };
 }
 
+/* ── Social (Facebook Page + Instagram) ──────────────────────────────── */
+
+export type SocialByMonth = {
+  status: 'live' | 'missing';
+  note: string;
+  page: MetaPage | null;
+  /** Pages the token can read, offered when none is set for this client. */
+  pages: MetaPage[];
+  byKey: Record<string, SocialMonth | null>;
+};
+
+export async function loadSocial(domain: string, months: Month[]): Promise<SocialByMonth> {
+  const resolved = await resolveMetaPage(domain);
+  if (!resolved.ok) return { status: 'missing', note: resolved.note, page: null, pages: resolved.pages, byKey: {} };
+  const page = resolved.page;
+  const reports = await Promise.all(
+    months.map((month) =>
+      diskCached(
+        `meta:${page.id}:${month.key}`,
+        monthTtl(month.key),
+        () => getSocialMonth(page, month.from, month.to).catch(() => null),
+        (report) => report != null,
+      ),
+    ),
+  );
+  const any = reports.some((report) => report != null);
+  return {
+    status: any ? 'live' : 'missing',
+    note: any ? '' : `Meta returned no insights for ${page.name}.`,
+    page,
+    pages: [],
+    byKey: Object.fromEntries(months.map((month, i) => [month.key, reports[i]])),
+  };
+}
+
 /* ── Metric builders ─────────────────────────────────────────────────── */
 
 function fromMonths<R>(
@@ -373,6 +409,19 @@ export function positionMetric(positions: Positions): Metric {
   };
 }
 
+export function socialMetrics(social: SocialByMonth, period: Period): Record<string, Metric> {
+  const source = 'Facebook + Instagram';
+  const m = (key: string, label: string, pick: (r: SocialMonth) => number | null, format: MetricFormat = 'int') =>
+    fromMonths(key, label, source, social, pick, period, format, 'up');
+  return {
+    engagements: m('socialEng', 'Social engagements', (r) => r.facebook.engagements + (r.instagram?.interactions ?? 0)),
+    views: m('socialViews', 'Social views', (r) => r.facebook.views + (r.instagram?.views ?? 0)),
+    igReach: m('igReach', 'Instagram reach', (r) => (r.instagram ? r.instagram.reach : null)),
+    newFollows: m('fbNewFollows', 'New Facebook follows', (r) => r.facebook.newFollows),
+    visits: m('socialVisits', 'Page & profile visits', (r) => r.facebook.pageVisits + (r.instagram?.profileViews ?? 0)),
+  };
+}
+
 /** Sources with no API in the app yet — shown honestly as not connected. */
 export const NOT_CONNECTED = {
   yelp: missing('yelpLeads', 'Yelp leads', 'Yelp Ads', 'Yelp Ads is not connected yet.'),
@@ -400,6 +449,7 @@ export type OverviewData = {
   ads: AdsByMonth;
   positions: Positions;
   ai: AiSummary;
+  social: SocialByMonth;
   kpis: Metric[];
   /** Every metric, for the All metrics table and the report. */
   metrics: Metric[];
@@ -463,6 +513,7 @@ export function warmOtherClients(ctx: ClientContext, period: Period) {
         loadTraffic(client.domain, months),
         loadAds(client.domain, months),
         loadPositions(client.domain),
+        loadSocial(client.domain, months),
       ]).catch(() => undefined);
     }
   })().finally(() => setTimeout(() => warming.delete(key), 30 * 60_000));
@@ -471,22 +522,26 @@ export function warmOtherClients(ctx: ClientContext, period: Period) {
 export async function loadOverview(period: Period, domain?: string | null): Promise<OverviewData> {
   const ctx = await loadClientContext(domain);
   const months = periodMonths(period);
-  const [traffic, ads, positions, ai] = await Promise.all([
+  const [traffic, ads, positions, ai, social] = await Promise.all([
     loadTraffic(ctx.domain, months),
     loadAds(ctx.domain, months),
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
+    loadSocial(ctx.domain, months),
   ]);
 
   const t = trafficMetrics(traffic, period);
   const a = adsMetrics(ads, period);
   const position = positionMetric(positions);
 
-  const kpis = [t.users, position, a.clicks, NOT_CONNECTED.yelp, NOT_CONNECTED.gbp, NOT_CONNECTED.social];
+  const sm = socialMetrics(social, period);
+  const socialKpi = social.status === 'live' ? sm.engagements : { ...NOT_CONNECTED.social, note: social.note };
+  const kpis = [t.users, position, a.clicks, socialKpi, NOT_CONNECTED.yelp, NOT_CONNECTED.gbp];
   const metrics = [
     t.users, t.newUsers, t.sessions, t.pageviews, t.bounce, t.avgSession, t.organic, t.paid, t.direct,
     a.impressions, a.clicks, a.ctr, a.cpc, a.spend, a.conversions, a.cpa,
     position,
+    ...(social.status === 'live' ? [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits] : []),
   ];
 
   const cur = traffic.byKey[period.month.key];
@@ -529,7 +584,10 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
           : 'Average position is from Search Console (latest period vs the one before), not by calendar month.',
     });
   if (ai.status !== 'live') notes.push({ source: 'AI visibility', text: ai.note });
-  for (const metric of Object.values(NOT_CONNECTED)) notes.push({ source: metric.source, text: metric.note ?? '' });
+  if (social.status === 'live') notes.push({ source: 'Social', text: `Facebook Page “${social.page?.name}”${social.page?.instagram ? ` and Instagram @${social.page.instagram.username}` : ''}.` });
+  for (const metric of [NOT_CONNECTED.yelp, NOT_CONNECTED.gbp, ...(social.status === 'live' ? [] : [{ ...NOT_CONNECTED.social, note: social.note }])]) {
+    notes.push({ source: metric.source, text: metric.note ?? '' });
+  }
 
   warmOtherClients(ctx, period);
 
@@ -540,12 +598,13 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     ads,
     positions,
     ai,
+    social,
     kpis,
     metrics,
     channels,
     trend,
     notes,
     brief: buildBrief(metrics, period),
-    live: traffic.status === 'live' || ads.status === 'live' || positions.status === 'live',
+    live: traffic.status === 'live' || ads.status === 'live' || positions.status === 'live' || social.status === 'live',
   };
 }
