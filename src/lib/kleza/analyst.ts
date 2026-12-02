@@ -32,7 +32,7 @@ export type AnalystPack = {
   client: string;
   /** The client's domain, so free questions go to the right client. */
   domain: string;
-  /** Free questions go to Claude (ANTHROPIC_API_KEY is set). */
+  /** Free questions go to an AI model (an Anthropic or Gemini key is set). */
   llm: boolean;
   month: string;
   curShort: string;
@@ -279,7 +279,13 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   return {
     client: data.ctx.name,
     domain: data.ctx.domain,
-    llm: Boolean(process.env.ANTHROPIC_API_KEY?.trim() || process.env.ANTHROPIC_AUTH_TOKEN?.trim()),
+    // Free questions go to Claude, or to Gemini when only a Gemini key is set.
+    llm: Boolean(
+      process.env.ANTHROPIC_API_KEY?.trim() ||
+        process.env.ANTHROPIC_AUTH_TOKEN?.trim() ||
+        process.env.GEMINI_API_KEY?.trim() ||
+        process.env.GOOGLE_API_KEY?.trim(),
+    ),
     month: M,
     curShort: period.month.short,
     prevShort: period.compare.short,

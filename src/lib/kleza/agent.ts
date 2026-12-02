@@ -45,6 +45,8 @@ export type AgentAnswer = {
 };
 
 export type AgentResult = {
+  /** Which model answered, for the chat's source line. */
+  engine: 'Claude' | 'Gemini';
   answer: AgentAnswer;
   /** What was queried, so the chat can say where the numbers came from. */
   queries: { tool: string; input: Record<string, unknown> }[];
@@ -118,7 +120,99 @@ function monthsBetween(fromMonth: string, toMonth: string) {
   return (ty - fy) * 12 + (tm - fm) + 1;
 }
 
-function tools(ctx: ClientContext, log: AgentResult['queries']) {
+/* ── Totals the tools compute, so no model does the arithmetic ─────────── */
+
+type Ga4Row = Exclude<Awaited<ReturnType<typeof getGa4Monthly>>, { kind: string }>[number];
+type AdsRow = { month: string; impressions: number; clicks: number; spend: number; conversions: number };
+
+const round = (value: number, digits = 2) => Number(value.toFixed(digits));
+
+/** Sums of additive metrics (and rates derived from them) over a set of rows. */
+function totalsOf(ga4: Ga4Row[], ads: AdsRow[]) {
+  const sum = <T>(rows: T[], pick: (row: T) => number) => rows.reduce((total, row) => total + pick(row), 0);
+  const sessions = sum(ga4, (r) => r.sessions);
+  const channels: Record<string, number> = {};
+  for (const row of ga4) for (const [name, value] of Object.entries(row.channels)) channels[name] = (channels[name] ?? 0) + value;
+  const clicks = sum(ads, (r) => r.clicks);
+  const impressions = sum(ads, (r) => r.impressions);
+  const spend = sum(ads, (r) => r.spend);
+  const conversions = sum(ads, (r) => r.conversions);
+  return {
+    months: ga4.length ? ga4.map((r) => r.month) : ads.map((r) => r.month),
+    ga4: ga4.length
+      ? {
+          users_summed_monthly: sum(ga4, (r) => r.users),
+          new_users: sum(ga4, (r) => r.newUsers),
+          sessions,
+          pageviews: sum(ga4, (r) => r.pageviews),
+          bounce_rate_pct: sessions ? round(sum(ga4, (r) => r.bounceRate * r.sessions) / sessions, 1) : null,
+          avg_session_seconds: sessions ? Math.round(sum(ga4, (r) => r.avgSessionSeconds * r.sessions) / sessions) : null,
+          sessions_by_channel: channels,
+        }
+      : null,
+    google_ads: ads.length
+      ? {
+          impressions,
+          clicks,
+          spend: round(spend),
+          conversions: round(conversions),
+          ctr_pct: impressions ? round((clicks / impressions) * 100) : null,
+          cpc: clicks ? round(spend / clicks) : null,
+          cost_per_conversion: conversions ? round(spend / conversions) : null,
+        }
+      : null,
+  };
+}
+
+/** Totals per calendar year, over the months of each year inside the range. */
+function yearTotals(ga4: Ga4Row[] | null, ads: AdsRow[] | null, onlyMonths: Set<string> | null) {
+  const years = new Set([...(ga4 ?? []), ...(ads ?? [])].map((r) => r.month.slice(0, 4)));
+  const keep = (month: string, year: string) => month.startsWith(year) && (!onlyMonths || onlyMonths.has(month.slice(5)));
+  return Object.fromEntries(
+    [...years].sort().map((year) => [
+      year,
+      totalsOf((ga4 ?? []).filter((r) => keep(r.month, year)), (ads ?? []).filter((r) => keep(r.month, year))),
+    ]),
+  );
+}
+
+/**
+ * Each year limited to the months of the year that every year in the range
+ * has — Jan–Nov against Jan–Nov — which is what "this year vs last year" means.
+ */
+function likeForLike(ga4: Ga4Row[] | null, ads: AdsRow[] | null) {
+  const rows = [...(ga4 ?? []), ...(ads ?? [])];
+  const years = [...new Set(rows.map((r) => r.month.slice(0, 4)))];
+  if (years.length < 2) return null;
+  const monthsOf = (year: string) => new Set(rows.filter((r) => r.month.startsWith(year)).map((r) => r.month.slice(5)));
+  const shared = [...monthsOf(years[0])].filter((m) => years.every((year) => monthsOf(year).has(m)));
+  if (!shared.length) return null;
+  const byYear = yearTotals(ga4, ads, new Set(shared));
+  // % change between the two most recent years, for the headline metrics.
+  const [prevYear, lastYear] = years.sort().slice(-2);
+  const a = byYear[prevYear];
+  const b = byYear[lastYear];
+  const pct = (x: number | null | undefined, y: number | null | undefined) =>
+    x != null && y != null && x !== 0 ? round(((y - x) / x) * 100, 1) : null;
+  const change_pct = {
+    users_summed_monthly: pct(a.ga4?.users_summed_monthly, b.ga4?.users_summed_monthly),
+    sessions: pct(a.ga4?.sessions, b.ga4?.sessions),
+    new_users: pct(a.ga4?.new_users, b.ga4?.new_users),
+    pageviews: pct(a.ga4?.pageviews, b.ga4?.pageviews),
+    organic_search_sessions: pct(a.ga4?.sessions_by_channel['Organic Search'], b.ga4?.sessions_by_channel['Organic Search']),
+    ads_clicks: pct(a.google_ads?.clicks, b.google_ads?.clicks),
+    ads_spend: pct(a.google_ads?.spend, b.google_ads?.spend),
+    ads_conversions: pct(a.google_ads?.conversions, b.google_ads?.conversions),
+    ads_cost_per_conversion: pct(a.google_ads?.cost_per_conversion, b.google_ads?.cost_per_conversion),
+  };
+  return { months_of_year: shared.sort(), by_year: byYear, [`change_pct_${prevYear}_to_${lastYear}`]: change_pct };
+}
+
+/**
+ * The analyst's data tools, shared by the Claude and Gemini engines: each has
+ * a name, a description, a JSON-schema input and a `run` that returns JSON.
+ */
+export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
   const domain = ctx.domain;
   const record = (tool: string, input: Record<string, unknown>) => log.push({ tool, input });
 
@@ -147,10 +241,16 @@ function tools(ctx: ClientContext, log: AgentResult['queries']) {
         diskCached(`ga4m:${domain}:${from}:${to}`, ttl, () => getGa4Monthly(domain, from, to), (r) => !isGa4Failure(r)),
         diskCached(`adsm:${domain}:${from}:${to}`, ttl, () => getAdsMonthly(domain, from, to), (r) => r.ok),
       ]);
+      const ga4Rows = isGa4Failure(ga4) ? null : ga4;
+      const adsRows = ads.ok ? ads.rows : null;
       return JSON.stringify({
         range: { from, to },
-        ga4: isGa4Failure(ga4) ? { not_connected: ga4FailureReason(ga4) } : ga4,
-        google_ads: ads.ok ? ads.rows : { not_connected: ads.note },
+        // Computed here, not left to the model: a model adding up eleven
+        // months got the year's sessions wrong by ~1,500 in testing.
+        totals_by_year: yearTotals(ga4Rows, adsRows, null),
+        like_for_like: likeForLike(ga4Rows, adsRows),
+        ga4_by_month: ga4Rows ?? { not_connected: isGa4Failure(ga4) ? ga4FailureReason(ga4) : '' },
+        google_ads_by_month: adsRows ?? { not_connected: ads.ok ? '' : ads.note },
       });
     },
   });
@@ -292,14 +392,14 @@ function tools(ctx: ClientContext, log: AgentResult['queries']) {
   return [getMonthlyMetrics, getMonthDetail, getRankings, getAiVisibility, getSocialMetrics];
 }
 
-function systemPrompt(ctx: ClientContext) {
+export function analystSystemPrompt(ctx: ClientContext) {
   const today = new Date().toISOString().slice(0, 10);
   const latest = monthOf(lastFullMonth());
   return `You are the AI marketing analyst in Kleza Reports, an agency's client-reporting dashboard. You answer questions about one client: ${ctx.name} (${ctx.domain}).
 
 Today is ${today}. The latest complete month is ${latest.label} (${latest.key}); the current month is still in progress.
 
-Get every figure from the tools. Never estimate or invent a number; if a source says it is not connected, say so plainly. For "this year vs last year", compare the same months: January to the latest complete month this year against the same months last year (one get_monthly_metrics call can cover both years), and give totals plus the month-by-month pattern. Call several tools when the question needs them.
+Get every figure from the tools. Never estimate or invent a number; if a source says it is not connected, say so plainly. Totals, like-for-like comparisons and rates are already computed in the tool results (totals_by_year, like_for_like) — quote those and never add up monthly values yourself. "users_summed_monthly" is the sum of each month's users, not unique people; call it "monthly users added up" if you use it. For "this year vs last year", compare the same months: January to the latest complete month this year against the same months last year (one get_monthly_metrics call can cover both years), and give totals plus the month-by-month pattern. Call several tools when the question needs them.
 
 Write for a business owner, not an analyst. The summary is 2–4 sentences. Insights are 2–5 short bullets, each with the concrete numbers and the change. Add a table when you compare several metrics or periods (formatted values as strings, first column the label). Add a chart when a trend over months or a comparison helps: a line chart for months on the x-axis (labels like "Jan"), a bar chart for categories; values are plain numbers. Leave table or chart null when they would not help. Followups are 2–3 short questions the user might ask next. Reply in the language of the question.`;
 }
@@ -316,8 +416,8 @@ export async function askAnalystAgent(ctx: ClientContext, question: string, hist
   const final = await client.beta.messages.toolRunner({
     model: MODEL,
     max_tokens: 16000,
-    system: systemPrompt(ctx),
-    tools: tools(ctx, queries),
+    system: analystSystemPrompt(ctx),
+    tools: analystTools(ctx, queries),
     messages,
     // A chat reply: low effort keeps it quick; the tools carry the analysis.
     output_config: { effort: 'low', format: { type: 'json_schema', schema: ANSWER_SCHEMA as unknown as Record<string, unknown> } },
@@ -340,5 +440,5 @@ export async function askAnalystAgent(ctx: ClientContext, question: string, hist
   } catch {
     answer = { summary: text || 'No answer came back.', insights: [], table: null, chart: null, followups: [] };
   }
-  return { answer, queries };
+  return { engine: 'Claude', answer, queries };
 }

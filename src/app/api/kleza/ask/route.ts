@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { NextResponse } from 'next/server';
 import { askAnalystAgent, claudeReady, type AgentTurn } from '@/lib/kleza/agent';
+import { GeminiAnalystError, askAnalystGemini, geminiReady } from '@/lib/kleza/agent-gemini';
 import { loadClientContext } from '@/lib/kleza/data';
 
 export const runtime = 'nodejs';
@@ -10,11 +11,15 @@ export const maxDuration = 300;
 /**
  * A free question to the AI analyst about one client (`client` = its domain,
  * else the active client). Body: `{ question, history?, client? }`.
+ *
+ * Claude answers when ANTHROPIC_API_KEY is set, otherwise Gemini
+ * (GEMINI_API_KEY or GOOGLE_API_KEY) — same tools, same answer shape.
  */
 export async function POST(request: Request) {
-  if (!claudeReady()) {
+  const engine = claudeReady() ? 'claude' : geminiReady() ? 'gemini' : null;
+  if (!engine) {
     return NextResponse.json(
-      { error: 'The AI analyst needs ANTHROPIC_API_KEY in .env.local (then restart the app).' },
+      { error: 'The AI analyst needs GEMINI_API_KEY (or ANTHROPIC_API_KEY) in .env.local, then a restart.' },
       { status: 503 },
     );
   }
@@ -40,8 +45,17 @@ export async function POST(request: Request) {
 
   const ctx = await loadClientContext(typeof body?.client === 'string' ? body.client : null);
   try {
-    return NextResponse.json(await askAnalystAgent(ctx, question, history));
+    return NextResponse.json(
+      engine === 'claude' ? await askAnalystAgent(ctx, question, history) : await askAnalystGemini(ctx, question, history),
+    );
   } catch (error) {
+    if (error instanceof GeminiAnalystError) {
+      const busy = error.status === 429;
+      return NextResponse.json(
+        { error: busy ? 'Gemini’s rate limit was reached — try again in a minute.' : `Gemini error ${error.status}: ${error.message}`.slice(0, 300) },
+        { status: busy ? 429 : 502 },
+      );
+    }
     if (error instanceof Anthropic.AuthenticationError) {
       return NextResponse.json({ error: 'The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.' }, { status: 502 });
     }

@@ -264,7 +264,7 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
         table: a.table && a.table.columns.length ? a.table : null,
         chart: a.chart && a.chart.labels.length && a.chart.series.length ? a.chart : null,
         followups: a.followups.map((q) => ({ q, go: () => send(q) })),
-        source: `Claude · ${describeQueries(msg.result.queries) || 'no data queried'}`,
+        source: `${msg.result.engine ?? 'AI'} · ${describeQueries(msg.result.queries) || 'no data queried'}`,
         speak: () => say({ summary: a.summary, recs: a.insights }),
         save: () => setSaved((n) => n + 1),
       };
