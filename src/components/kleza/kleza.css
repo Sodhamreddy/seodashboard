@@ -256,3 +256,35 @@
 .kz .ct-actions {display:flex;gap:4px;align-items:center;justify-content:flex-end;white-space:nowrap}
 .kz .ct-icon {display:inline-grid;place-items:center;width:32px;height:32px;border-radius:8px;border:1px solid transparent;background:transparent;color:#475569;cursor:pointer}
 .kz .ct-icon:hover {background:#F1F5F9;color:#0F172A}
+
+/* Email list field: one chip per address (KzEmailField). */
+.kz .em-box {display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;padding:5px 8px;border:1px solid #CBD5E1;border-radius:9px;background:#fff;cursor:text}
+.kz .em-box:focus-within {border-color:#1D4ED8;box-shadow:0 0 0 3px rgba(29,78,216,.12)}
+.kz .em-box input[type=text] {flex:1 1 140px;min-width:120px;min-height:28px;border:0;padding:0 4px;outline:none;box-shadow:none;background:transparent}
+.kz .em-chip {display:inline-flex;align-items:center;gap:2px;max-width:100%;padding:2px 3px 2px 10px;border-radius:999px;background:#EFF4FF;color:#1E3A8A;font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.kz .em-chip.bad {background:#FEF2F2;color:#B91C1C;box-shadow:inset 0 0 0 1px #FECACA}
+.kz .em-chip button {display:inline-grid;place-items:center;flex:none;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1;cursor:pointer}
+.kz .em-chip button:hover {background:rgba(15,23,42,.08)}
+.kz .em-hint {font-size:12px;font-weight:400;color:#64748B}
+.kz .em-hint.bad {color:#B91C1C}
+
+/* Reports & History · PDF preview: section tabs beside the report frame. */
+.kz .rp-prev {display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:start}
+.kz .rp-tabs {display:flex;flex-direction:column;gap:2px;position:sticky;top:12px}
+.kz .rp-tab {display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:38px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:#334155;font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.kz .rp-tab:hover {background:#F1F5F9}
+.kz .rp-tab[aria-selected=true] {background:#EFF4FF;color:#1D4ED8;font-weight:600}
+.kz .rp-tab:focus-visible {outline:2px solid #1D4ED8;outline-offset:1px}
+.kz .rp-tab.rp-gap {margin-top:9px;position:relative}
+.kz .rp-tab.rp-gap::before {content:"";position:absolute;left:12px;right:12px;top:-6px;border-top:1px solid #E2E8F0}
+.kz .rp-nc {font-size:11px;font-weight:500;color:#94A3B8;white-space:nowrap}
+.kz .rp-frame {position:relative;min-width:0}
+.kz .rp-frame iframe {display:block;width:100%;border:1px solid #E2E8F0;border-radius:10px;background:#F6F7F9}
+.kz .rp-loading {position:absolute;left:0;right:0;top:0;z-index:1;display:flex;gap:8px;align-items:center;justify-content:center;min-height:160px;border-radius:10px;background:rgba(246,247,249,.9);color:#475569;font-size:13px}
+@media (max-width:860px) {
+  .kz .rp-prev {grid-template-columns:minmax(0,1fr)}
+  .kz .rp-tabs {flex-direction:row;overflow-x:auto;position:static;padding-bottom:4px}
+  .kz .rp-tab {width:auto;flex:none;white-space:nowrap}
+  .kz .rp-tab.rp-gap {margin-top:0}
+  .kz .rp-tab.rp-gap::before {display:none}
+}

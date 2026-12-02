@@ -68,13 +68,13 @@ const CLIENT_PROVIDER_FIELDS = [
     key: 'reportTo' as const,
     label: 'Report email — To',
     placeholder: 'owner@client.com, manager@client.com',
-    hint: 'Who receives the monthly PDF. Separate several with commas.',
+    hint: 'Who receives the monthly PDF. Separate several with a comma or space.',
   },
   {
     key: 'reportCc' as const,
     label: 'Report email — CC',
     placeholder: 'account.manager@kleza.io',
-    hint: 'Copied on every report email for this client.',
+    hint: 'Copied on every report email for this client. Separate several with a comma or space.',
   },
 ];
 

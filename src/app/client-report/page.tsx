@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AutoPrint } from './AutoPrint';
+import { ReportFocus } from './ReportFocus';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
@@ -37,7 +38,8 @@ export const dynamic = 'force-dynamic';
  * Every figure comes from loadOverview — the numbers the Overview shows — and
  * a source that is not connected prints a one-line "not connected" note, never
  * a figure. `print=1` opens the print dialog (Save as PDF); `embed=1` drops the
- * toolbar for the preview frame on Reports & History.
+ * toolbar for the preview frame on Reports & History, where `focus=<section>`
+ * shows one section at a time (ReportFocus).
  */
 
 type Param = string | string[] | undefined;
@@ -49,6 +51,8 @@ type Search = {
   sections?: Param;
   print?: Param;
   embed?: Param;
+  /** With embed=1: the one section to show first (the preview's side tabs). */
+  focus?: Param;
 };
 
 const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
@@ -523,6 +527,8 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   ];
   const liveSources = sources.filter((source) => source.live).map((source) => source.label);
   const dataSources = <DataSources sources={sources} month={month} compare={compare} />;
+  // One section, marked so the preview's side tabs can show it on its own.
+  const section = (key: 'rankings' | 'ai' | 'recs') => (sections.includes(key) ? <div data-sec={key}>{render[key]()}</div> : null);
 
   return (
     <div className={embed ? 'kz rpt-root rpt-embed' : 'kz rpt-root'}>
@@ -594,19 +600,26 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
         {(['summary', 'kpis', 'traffic', 'channels', 'ads'] as const)
           .filter((key) => sections.includes(key))
           .map((key) => (
-            <div key={key}>{render[key]()}</div>
+            <div key={key} data-sec={key}>
+              {render[key]()}
+            </div>
           ))}
 
         {/* Short sections side by side: two half pages instead of two pages. */}
-        {pair(sections.includes('rankings') ? render.rankings() : null, sections.includes('ai') ? render.ai() : null)}
-        {pair(sections.includes('recs') ? render.recs() : null, dataSources)}
+        {pair(section('rankings'), section('ai'))}
+        {pair(section('recs'), <div data-sec="sources">{dataSources}</div>)}
 
-        {sections.includes('metrics') && <div className="rpt-appendix">{render.metrics()}</div>}
+        {sections.includes('metrics') && (
+          <div className="rpt-appendix" data-sec="metrics">
+            {render.metrics()}
+          </div>
+        )}
 
         <p className="rpt-imprint">
           {data.ctx.name} · {month.label} · Prepared {prepared} · Kleza Reports
         </p>
       </article>
+      {embed && <ReportFocus initial={first(searchParams?.focus)} />}
     </div>
   );
 }

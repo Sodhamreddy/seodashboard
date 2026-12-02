@@ -11,9 +11,11 @@
  * saved report in a new tab.
  */
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { KzEmailField, toEmailValue } from '@/components/kleza/KzEmailField';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzScreen } from '@/components/kleza/KzScreen';
+import { invalidEmails, parseEmails } from '@/lib/kleza/emails';
 import type { Month } from '@/lib/kleza/period';
 import type { ReportEntry, ReportSectionDef, ReportSectionKey } from '@/lib/kleza/reports';
 
@@ -81,8 +83,8 @@ export function ReportBuilder({
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<ReportEntry | null>(null);
   const [onlyThis, setOnlyThis] = useState(false);
-  const [to, setTo] = useState(recipients.to);
-  const [cc, setCc] = useState(recipients.cc);
+  const [to, setTo] = useState(() => toEmailValue(recipients.to));
+  const [cc, setCc] = useState(() => toEmailValue(recipients.cc));
   const [sending, setSending] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -94,6 +96,66 @@ export function ReportBuilder({
   const pdfHref = `/api/kleza/report-pdf?${query}&sections=${selected.join(',')}`;
   const periodText = `${monthName(month, options)} vs ${monthName(compare, options)}`;
   const sectionLabel = (key: ReportSectionKey) => sections.find((section) => section.key === key)?.label ?? key;
+  const toList = parseEmails(to);
+  const ccList = parseEmails(cc);
+  const badEmails = invalidEmails([...toList, ...ccList]);
+
+  /* PDF preview: side tabs pick the section the frame shows. */
+  const tabs: { key: string; label: string; ready: boolean; extra?: boolean }[] = [
+    ...sections
+      .filter((section) => checked.has(section.key))
+      .map((section) => ({ key: section.key, label: section.label, ready: availability[section.key]?.ready ?? false })),
+    { key: 'sources', label: 'Data sources', ready: true, extra: true },
+    { key: 'all', label: 'Full report', ready: true },
+  ];
+  const [focus, setFocus] = useState<string>('summary');
+  const activeFocus = tabs.some((tab) => tab.key === focus) ? focus : tabs[0].key;
+  const focusRef = useRef(activeFocus);
+  focusRef.current = activeFocus;
+  const frameRef = useRef<HTMLIFrameElement>(null);
+  const previewRef = useRef<HTMLElement>(null);
+  const [frameHeight, setFrameHeight] = useState(560);
+  const [frameReady, setFrameReady] = useState(false);
+  // The frame loads once per client, months and sections; switching tabs
+  // only messages it, so it is instant.
+  const frameSrc = useMemo(() => `${reportHref}&embed=1&focus=${focusRef.current}`, [reportHref]);
+
+  useEffect(() => setFrameReady(false), [frameSrc]);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const frame = frameRef.current;
+      if (!frame || event.source !== frame.contentWindow || event.origin !== window.location.origin) return;
+      const data = event.data as { type?: string; height?: unknown } | null;
+      if (data?.type === 'kz-report-ready') {
+        setFrameReady(true);
+        frame.contentWindow?.postMessage({ type: 'kz-report-focus', focus: focusRef.current }, window.location.origin);
+      } else if (data?.type === 'kz-report-height' && typeof data.height === 'number') {
+        setFrameHeight(Math.min(Math.max(data.height, 200), 30_000));
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
+
+  useEffect(() => {
+    frameRef.current?.contentWindow?.postMessage({ type: 'kz-report-focus', focus: activeFocus }, window.location.origin);
+  }, [activeFocus]);
+
+  function showSection(key: string, button: HTMLElement) {
+    setFocus(key);
+    // On narrow screens the tabs are one sideways-scrolling row: bring the
+    // chosen tab fully into it.
+    const row = button.parentElement;
+    if (row && row.scrollWidth > row.clientWidth) {
+      const tab = button.getBoundingClientRect();
+      const box = row.getBoundingClientRect();
+      if (tab.left < box.left || tab.right > box.right) row.scrollBy({ left: tab.left - box.left - 16, behavior: 'smooth' });
+    }
+    // Back to the top of the preview when the last section was scrolled past it.
+    const card = previewRef.current;
+    if (card && card.getBoundingClientRect().top < 0) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   /** Client and months go through the URL so the server reloads availability. */
   function choose(next: { domain?: string; month?: string; compare?: string }) {
@@ -347,14 +409,8 @@ export function ReportBuilder({
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <label className="fld">
-              <span>To</span>
-              <input type="text" value={to} onChange={(event) => setTo(event.target.value)} placeholder="owner@client.com" />
-            </label>
-            <label className="fld">
-              <span>CC</span>
-              <input type="text" value={cc} onChange={(event) => setCc(event.target.value)} placeholder="manager@client.com" />
-            </label>
+            <KzEmailField label="To" value={to} onChange={setTo} placeholder="owner@client.com, manager@client.com" />
+            <KzEmailField label="CC" value={cc} onChange={setCc} placeholder="team@client.com" />
             {mail.alwaysCc.length > 0 && <span className="foot-note">Always copied: {mail.alwaysCc.join(', ')}</span>}
             {mail.ready ? (
               <div className="actions">
@@ -362,10 +418,15 @@ export function ReportBuilder({
                   type="button"
                   className="btn primary"
                   onClick={() => (saved ? emailReport(saved.id, true) : generateAndEmail())}
-                  disabled={busy || sending !== null || !to.trim() || !selected.length}
+                  disabled={busy || sending !== null || !toList.length || badEmails.length > 0 || !selected.length}
                 >
                   {sending ? 'Rendering PDF and sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
                 </button>
+                {toList.length > 0 && !badEmails.length && (
+                  <span className="foot-note" style={{ alignSelf: 'center' }}>
+                    {toList.length + ccList.length} {toList.length + ccList.length === 1 ? 'recipient' : 'recipients'}
+                  </span>
+                )}
               </div>
             ) : (
               <p className="foot-note" style={{ margin: 0, color: '#92400E' }}>
@@ -443,13 +504,13 @@ export function ReportBuilder({
 
   /* ── PDF preview ─────────────────────────────────────────────────── */
   const previewPanel = (
-    <section className="card">
+    <section className="card" ref={previewRef}>
       <div className="card-h">
         <div>
           <h3>PDF preview</h3>
           <div className="card-sub">
-            {client.name} · {periodText} · {selected.length} {selected.length === 1 ? 'section' : 'sections'} · the printable report as
-            it opens
+            {client.name} · {periodText} · {selected.length} {selected.length === 1 ? 'section' : 'sections'} · pick a section, or Full
+            report for the whole PDF
           </div>
         </div>
         <div className="actions">
@@ -460,12 +521,44 @@ export function ReportBuilder({
         </div>
       </div>
       {selected.length ? (
-        <iframe
-          key={reportHref}
-          title={`Report preview for ${client.name}`}
-          src={`${reportHref}&embed=1`}
-          style={{ width: '100%', height: 1100, border: '1px solid #E2E8F0', borderRadius: 10, background: '#F6F7F9' }}
-        />
+        <div className="rp-prev">
+          <div className="rp-tabs" role="tablist" aria-orientation="vertical" aria-label="Report sections">
+            {tabs.map((tab, index) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={tab.key === activeFocus}
+                aria-controls="report-preview-frame"
+                className={tab.extra ? 'rp-tab rp-gap' : 'rp-tab'}
+                onClick={(event) => showSection(tab.key, event.currentTarget)}
+              >
+                <span>{index < tabs.length - 2 ? `${index + 1}. ${tab.label}` : tab.label}</span>
+                {!tab.ready && (
+                  <span className="rp-nc" title="Not connected: the report prints a short note here">
+                    No data
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className="rp-frame">
+            {!frameReady && (
+              <div className="rp-loading" role="status">
+                <span className="kz-spin" aria-hidden="true" style={{ width: 16, height: 16, borderWidth: 2 }} />
+                Loading preview…
+              </div>
+            )}
+            <iframe
+              ref={frameRef}
+              key={frameSrc}
+              id="report-preview-frame"
+              title={`Report preview for ${client.name}`}
+              src={frameSrc}
+              style={{ height: frameHeight }}
+            />
+          </div>
+        </div>
       ) : (
         <p className="foot-note">Tick at least one section on the Generate tab to preview the report.</p>
       )}

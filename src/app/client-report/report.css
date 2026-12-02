@@ -18,7 +18,9 @@
 .kz .rpt-print button:disabled {opacity:.6;cursor:default}
 
 .kz .rpt-sheet {max-width:1000px;margin:24px auto 64px;padding:0 20px;display:flex;flex-direction:column;gap:16px}
-.kz.rpt-embed .rpt-sheet {margin-top:16px}
+/* In the preview frame: as tall as the report, no more, so the frame can fit it. */
+.kz.rpt-root.rpt-embed {min-height:0;display:flow-root}
+.kz.rpt-embed .rpt-sheet {margin:0 auto;padding:16px 16px 20px}
 
 /* Cover band, as on the design's PDF preview. */
 .kz .rpt-cover {background:#0F172A;color:#fff;border-radius:14px;padding:28px 32px;display:flex;flex-direction:column;gap:26px}
@@ -53,35 +55,36 @@
  * Everything is tighter and the charts shorter than on screen.
  */
 @page {size:A4;margin:11mm 10mm}
+/* .kz.rpt-root: wins over kleza.css whichever stylesheet loads first. */
 @media print {
-  .kz .rpt-bar {display:none !important}
+  .kz.rpt-root .rpt-bar {display:none !important}
   .kz.rpt-root {background:#fff;min-height:0;font-size:12px}
-  .kz .rpt-sheet {max-width:none;margin:0;padding:0;gap:9px}
-  .kz .card {box-shadow:none;padding:11px 14px;border-radius:10px}
-  .kz .card-h {margin-bottom:7px;break-after:avoid}
-  .kz .card h3 {font-size:13px}
-  .kz .card-sub {font-size:10.5px;margin-top:1px}
-  .kz .kstrip {gap:7px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-  .kz .k {padding:8px 10px;gap:2px;border-radius:9px;box-shadow:none}
-  .kz .k-l {font-size:10.5px}
-  .kz .k-n {font-size:17px}
-  .kz .bd, .kz .k-dir, .kz .k-f {font-size:10px}
-  .kz .tbl {font-size:11px;min-width:0 !important}
-  .kz .tbl th, .kz .tbl td {padding:4px 8px}
-  .kz .tbl-wrap {overflow:visible}
-  .kz .legend {font-size:10.5px;margin-bottom:2px}
-  .kz .chart {max-height:190px}
-  .kz .hb {font-size:11px}
-  .kz .rpt-cover {padding:16px 20px;gap:12px;border-radius:10px}
-  .kz .rpt-cover h1 {font-size:22px;margin:4px 0 2px}
-  .kz .rpt-meta {padding-top:10px;gap:8px 18px;grid-template-columns:auto auto auto minmax(0,1fr)}
-  .kz .rpt-meta dd {font-size:12px}
-  .kz .rpt-pair {gap:9px;grid-template-columns:1fr 1fr}
-  .kz .rpt-sources {gap:5px}
-  .kz .rpt-sources li {padding:5px 8px;font-size:11px}
-  .kz .k, .kz .tbl tr, .kz .chart-fig, .kz .rpt-cover, .kz .rpt-sources li, .kz .legend, .kz .hb {break-inside:avoid}
+  .kz.rpt-root .rpt-sheet {max-width:none;margin:0;padding:0;gap:9px}
+  .kz.rpt-root .card {box-shadow:none;padding:11px 14px;border-radius:10px}
+  .kz.rpt-root .card-h {margin-bottom:7px;break-after:avoid}
+  .kz.rpt-root .card h3 {font-size:13px}
+  .kz.rpt-root .card-sub {font-size:10.5px;margin-top:1px}
+  .kz.rpt-root .kstrip {gap:7px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .kz.rpt-root .k {padding:8px 10px;gap:2px;border-radius:9px;box-shadow:none}
+  .kz.rpt-root .k-l {font-size:10.5px}
+  .kz.rpt-root .k-n {font-size:17px}
+  .kz.rpt-root .bd, .kz.rpt-root .k-dir, .kz.rpt-root .k-f {font-size:10px}
+  .kz.rpt-root .tbl {font-size:11px;min-width:0 !important}
+  .kz.rpt-root .tbl th, .kz.rpt-root .tbl td {padding:4px 8px}
+  .kz.rpt-root .tbl-wrap {overflow:visible}
+  .kz.rpt-root .legend {font-size:10.5px;margin-bottom:2px}
+  .kz.rpt-root .chart {max-height:190px}
+  .kz.rpt-root .hb {font-size:11px}
+  .kz.rpt-root .rpt-cover {padding:16px 20px;gap:12px;border-radius:10px}
+  .kz.rpt-root .rpt-cover h1 {font-size:22px;margin:4px 0 2px}
+  .kz.rpt-root .rpt-meta {padding-top:10px;gap:8px 18px;grid-template-columns:auto auto auto minmax(0,1fr)}
+  .kz.rpt-root .rpt-meta dd {font-size:12px}
+  .kz.rpt-root .rpt-pair {gap:9px;grid-template-columns:1fr 1fr}
+  .kz.rpt-root .rpt-sources {gap:5px}
+  .kz.rpt-root .rpt-sources li {padding:5px 8px;font-size:11px}
+  .kz.rpt-root .k, .kz.rpt-root .tbl tr, .kz.rpt-root .chart-fig, .kz.rpt-root .rpt-cover, .kz.rpt-root .rpt-sources li, .kz.rpt-root .legend, .kz.rpt-root .hb {break-inside:avoid}
   /* The appendix stays whole: on the last page when it fits, else the next. */
-  .kz .rpt-appendix {break-inside:avoid}
+  .kz.rpt-root .rpt-appendix {break-inside:avoid}
   /* Fills carry meaning here (the cover band, badges, bars), so print them. */
   .kz.rpt-root,
   .kz.rpt-root * {-webkit-print-color-adjust:exact;print-color-adjust:exact}

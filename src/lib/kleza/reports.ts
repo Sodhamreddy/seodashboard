@@ -17,15 +17,16 @@ import { monthOf, monthOptions, shiftMonth, type Period } from './period';
 /* ── Sections ────────────────────────────────────────────────────────── */
 
 export const REPORT_SECTIONS = [
+  // In the order the report prints them.
   { key: 'summary', label: 'Executive summary', hint: 'The month in brief, wins and concerns' },
   { key: 'kpis', label: 'KPIs', hint: 'Headline figures against the comparison month' },
-  { key: 'metrics', label: 'All metrics', hint: 'Every live metric in one table' },
   { key: 'traffic', label: 'Website traffic', hint: 'GA4 users and sessions' },
   { key: 'channels', label: 'Channels', hint: 'GA4 sessions by channel' },
   { key: 'ads', label: 'Google Ads', hint: 'Clicks, spend, conversions, campaigns' },
   { key: 'rankings', label: 'Rankings', hint: 'Average Google position and keywords' },
   { key: 'ai', label: 'AI visibility', hint: 'Latest Gemini citation check' },
   { key: 'recs', label: 'Recommendations', hint: 'Next steps that follow from the figures' },
+  { key: 'metrics', label: 'All metrics', hint: 'Every live metric in one table, as the appendix' },
 ] as const;
 
 export type ReportSectionKey = (typeof REPORT_SECTIONS)[number]['key'];
