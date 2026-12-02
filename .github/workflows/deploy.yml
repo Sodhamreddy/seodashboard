@@ -1,0 +1,58 @@
+# Every push to version-3 goes live on https://seodashboard.kleza.io.
+#
+# The runner opens SSH to the server with a key that can run one script and
+# nothing else (~/seo-dashboard/deploy-ssh.sh). That script builds the pushed
+# code in a staging copy while the live site keeps serving, swaps it in, checks
+# /login answers, and puts the previous build back if it does not. The build
+# output streams into this job's log; the server keeps it in
+# ~/seo-dashboard/deploy.log and ~/seo-dashboard/deploy-runs/.
+#
+# One-time setup: the repository secret DEPLOY_SSH_KEY holds the private half
+# of that deploy key. Without it the job skips with a warning.
+# Re-run a deploy by hand: Actions → "Deploy to seodashboard.kleza.io" → Run workflow.
+
+name: Deploy to seodashboard.kleza.io
+
+on:
+  push:
+    branches: [version-3]
+  workflow_dispatch:
+
+# One deploy at a time; a push during a deploy waits instead of cancelling it.
+concurrency:
+  group: deploy-seodashboard
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Deploy on the server
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          # The server's own host key, so the runner cannot be pointed elsewhere.
+          KNOWN_HOST: seodashboard.kleza.io ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOhMGJmCGwCV+QFnbfS1dDAQPb22hEA/98gvjgFuKA5R
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "::warning::DEPLOY_SSH_KEY is not set in this repository's secrets, so nothing was deployed."
+            exit 0
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOST" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/deploy_key \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=10 \
+            klzdemoadmin@seodashboard.kleza.io "deploy $GITHUB_SHA"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
