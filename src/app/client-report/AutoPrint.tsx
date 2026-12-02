@@ -44,7 +44,7 @@ export function AutoPrint({ auto }: { auto: boolean }) {
       disabled={!ready}
       className="no-print inline-flex h-9 items-center gap-2 rounded-lg bg-accent px-3.5 text-xs font-medium text-white shadow-card transition-opacity disabled:opacity-50"
     >
-      {ready ? 'Save as PDF' : 'Preparing…'}
+      {ready ? 'Print' : 'Preparing…'}
     </button>
   );
 }

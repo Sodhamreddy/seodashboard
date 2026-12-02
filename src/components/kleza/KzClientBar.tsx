@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
 import type { Month } from '@/lib/kleza/period';
+import { KzPdfButton } from './KzPdfButton';
 
 export type BarClient = { name: string; domain: string };
 
@@ -164,12 +165,7 @@ export function KzClientBar({
       </div>
 
       <div className="actions">
-        <a className="btn sm" href={`/client-report?client=${encodeURIComponent(domain)}&${current}&print=1`} target="_blank" rel="noopener">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3" />
-          </svg>
-          PDF
-        </a>
+        <KzPdfButton href={`/api/kleza/report-pdf?client=${encodeURIComponent(domain)}&${current}`}>PDF</KzPdfButton>
         <Link className="btn sm primary" href={`/workspace/reports?client=${encodeURIComponent(domain)}&${current}`}>
           Generate report
         </Link>

@@ -44,6 +44,7 @@ export function KzLineChart({
   label,
   format = tick,
   invert = false,
+  height = 230,
 }: {
   labels: string[];
   series: Series[];
@@ -51,12 +52,14 @@ export function KzLineChart({
   format?: (value: number) => string;
   /** Rankings: position 1 at the top. */
   invert?: boolean;
+  /** Drawing height against a 640 width: lower is a wider, shorter chart. */
+  height?: number;
 }) {
   const W = 640;
   const left = 48;
   const right = 624;
   const top = 14;
-  const bottom = 200;
+  const bottom = height - 30;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
   const max = niceMax(Math.max(0, ...all));
   const lo = invert ? Math.max(1, Math.floor(Math.min(...all, max))) : 0;
@@ -66,9 +69,9 @@ export function KzLineChart({
   const ticks = [0, 1, 2, 3, 4].map((k) => (invert ? lo + ((max - lo) * k) / 4 : (max * k) / 4));
 
   return (
-    <>
+    <div className="chart-fig">
       <KzLegend items={series.map((s, i) => ({ name: s.name, color: s.color ?? KZ_COLORS[i] }))} />
-      <svg className="chart" viewBox={`0 0 ${W} 230`} role="img" aria-label={label}>
+      <svg className="chart" viewBox={`0 0 ${W} ${height}`} role="img" aria-label={label}>
         {ticks.map((t) => (
           <g key={t}>
             <line x1={left} x2={right} y1={yOf(t)} y2={yOf(t)} stroke="#EEF2F6" strokeWidth="1" />
@@ -78,7 +81,7 @@ export function KzLineChart({
           </g>
         ))}
         {labels.map((l, i) => (
-          <text key={`${l}-${i}`} x={xOf(i)} y="222" textAnchor="middle" fontSize="11" fill="#64748B">
+          <text key={`${l}-${i}`} x={xOf(i)} y={height - 8} textAnchor="middle" fontSize="11" fill="#64748B">
             {l}
           </text>
         ))}
@@ -107,7 +110,7 @@ export function KzLineChart({
           );
         })}
       </svg>
-    </>
+    </div>
   );
 }
 
@@ -118,17 +121,20 @@ export function KzBarChart({
   series,
   label,
   format = tick,
+  height = 230,
 }: {
   categories: string[];
   /** Usually two: the comparison month (grey) then the reporting month (blue). */
   series: Series[];
   label: string;
   format?: (value: number) => string;
+  /** Drawing height against a 640 width: lower is a wider, shorter chart. */
+  height?: number;
 }) {
   const left = 48;
   const right = 628;
   const top = 18;
-  const bottom = 196;
+  const bottom = height - 34;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
   const max = niceMax(Math.max(0, ...all));
   const yOf = (v: number) => bottom - (v / max) * (bottom - top);
@@ -137,9 +143,9 @@ export function KzBarChart({
   const colors = series.length === 2 ? [PREV_COLOR, KZ_COLORS[0]] : KZ_COLORS;
 
   return (
-    <>
+    <div className="chart-fig">
       <KzLegend items={series.map((s, i) => ({ name: s.name, color: s.color ?? colors[i] }))} />
-      <svg className="chart" viewBox="0 0 640 230" role="img" aria-label={label}>
+      <svg className="chart" viewBox={`0 0 640 ${height}`} role="img" aria-label={label}>
         {[0, 1, 2, 3, 4].map((k) => {
           const t = (max * k) / 4;
           return (
@@ -172,14 +178,14 @@ export function KzBarChart({
                   </g>
                 );
               })}
-              <text x={left + slot * ci + slot / 2} y="218" textAnchor="middle" fontSize="11" fill="#475569">
+              <text x={left + slot * ci + slot / 2} y={height - 12} textAnchor="middle" fontSize="11" fill="#475569">
                 {category.length > 16 ? `${category.slice(0, 15)}…` : category}
               </text>
             </g>
           );
         })}
       </svg>
-    </>
+    </div>
   );
 }
 

@@ -2,24 +2,30 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AutoPrint } from './AutoPrint';
+import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';
-import { loadOverview, type OverviewData } from '@/lib/kleza/data';
+import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
 import { change, fmt, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import {
   getReport,
   parseSections,
   periodForEntry,
-  REPORT_SECTIONS,
   type ReportEntry,
   type ReportSectionKey,
 } from '@/lib/kleza/reports';
 import '@/components/kleza/kleza.css';
 import './report.css';
 
-export const metadata: Metadata = { title: 'Client report' };
+export async function generateMetadata({ searchParams }: { searchParams?: Search }): Promise<Metadata> {
+  const id = first(searchParams?.id);
+  const entry = id ? await getReport(id) : null;
+  if (entry) return { title: { absolute: `${entry.clientName} · ${safePeriod(entry).month.label} report · Kleza Reports` } };
+  const ctx = await loadClientContext(first(searchParams?.client) ?? null);
+  return { title: { absolute: `${ctx.name} · ${resolvePeriod(searchParams).month.label} report · Kleza Reports` } };
+}
 export const dynamic = 'force-dynamic';
 
 /**
@@ -181,6 +187,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
             <KzKpiStrip metrics={metrics} compareShort={compare.short} />
             {users && sessions && (
               <KzLineChart
+                height={150}
                 label="Website users and sessions by month"
                 labels={users.seriesLabels ?? period.trail.map((m) => m.short)}
                 series={[
@@ -215,6 +222,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
         <KzCard title="Traffic by channel" sub={`Sessions · ${vs}`}>
           <div className="rpt-stack">
             <KzBarChart
+              height={180}
               label="Sessions by channel"
               categories={top.map((row) => row.channel)}
               series={[
@@ -276,6 +284,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
             <KzKpiStrip metrics={metrics} compareShort={compare.short} />
             {clicks && conversions && (
               <KzLineChart
+                height={150}
                 label="Google Ads clicks and conversions by month"
                 labels={clicks.seriesLabels ?? period.trail.map((m) => m.short)}
                 series={[
@@ -510,9 +519,10 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
     { label: 'AI visibility', live: data.ai.status === 'live', detail: 'Gemini' },
     { label: 'Yelp Ads', live: false, detail: 'Yelp Ads' },
     { label: 'Business Profile', live: false, detail: 'Business Profile' },
-    { label: 'Social media', live: false, detail: 'Social' },
+    { label: 'Social media', live: data.social.status === 'live', detail: data.social.page?.name ?? 'Facebook + Instagram' },
   ];
   const liveSources = sources.filter((source) => source.live).map((source) => source.label);
+  const dataSources = <DataSources sources={sources} month={month} compare={compare} />;
 
   return (
     <div className={embed ? 'kz rpt-root rpt-embed' : 'kz rpt-root'}>
@@ -527,8 +537,20 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
               {entry ? ` · saved ${prepared}` : ''}
             </span>
           </div>
-          <div className="rpt-print">
-            <AutoPrint auto={first(searchParams?.print) === '1'} />
+          <div className="rpt-actions">
+            <span className="rpt-print">
+              <AutoPrint auto={first(searchParams?.print) === '1'} />
+            </span>
+            <KzPdfButton
+              className="btn sm primary"
+              href={
+                entry
+                  ? `/api/kleza/reports/${encodeURIComponent(entry.id)}/pdf`
+                  : `/api/kleza/report-pdf?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}${
+                      first(searchParams?.sections) ? `&sections=${encodeURIComponent(first(searchParams?.sections) ?? '')}` : ''
+                    }`
+              }
+            />
           </div>
         </div>
       )}
@@ -569,10 +591,49 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
           </dl>
         </header>
 
-        {REPORT_SECTIONS.filter((section) => sections.includes(section.key)).map((section) => (
-          <div key={section.key}>{render[section.key]()}</div>
-        ))}
+        {(['summary', 'kpis', 'traffic', 'channels', 'ads'] as const)
+          .filter((key) => sections.includes(key))
+          .map((key) => (
+            <div key={key}>{render[key]()}</div>
+          ))}
 
+        {/* Short sections side by side: two half pages instead of two pages. */}
+        {pair(sections.includes('rankings') ? render.rankings() : null, sections.includes('ai') ? render.ai() : null)}
+        {pair(sections.includes('recs') ? render.recs() : null, dataSources)}
+
+        {sections.includes('metrics') && <div className="rpt-appendix">{render.metrics()}</div>}
+
+        <p className="rpt-imprint">
+          {data.ctx.name} · {month.label} · Prepared {prepared} · Kleza Reports
+        </p>
+      </article>
+    </div>
+  );
+}
+
+/** Two cards side by side, or the one that exists on its own. */
+function pair(a: ReactNode, b: ReactNode) {
+  if (a && b) {
+    return (
+      <div className="rpt-pair">
+        {a}
+        {b}
+      </div>
+    );
+  }
+  return a ?? b ?? null;
+}
+
+function DataSources({
+  sources,
+  month,
+  compare,
+}: {
+  sources: { label: string; live: boolean; detail: string }[];
+  month: Month;
+  compare: Month;
+}) {
+  return (
         <KzCard title="Data sources" sub="Where every figure in this report comes from">
           <ul className="rpt-sources">
             {sources.map((source) => (
@@ -587,11 +648,5 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
             has no figures in this report rather than estimated ones. Rankings and AI visibility come from their latest checks.
           </p>
         </KzCard>
-
-        <p className="rpt-imprint">
-          {data.ctx.name} · {month.label} · Prepared {prepared} · Kleza Reports
-        </p>
-      </article>
-    </div>
   );
 }

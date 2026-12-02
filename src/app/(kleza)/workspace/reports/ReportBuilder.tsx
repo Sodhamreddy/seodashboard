@@ -12,6 +12,7 @@
  */
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
+import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzScreen } from '@/components/kleza/KzScreen';
 import type { Month } from '@/lib/kleza/period';
 import type { ReportEntry, ReportSectionDef, ReportSectionKey } from '@/lib/kleza/reports';
@@ -89,6 +90,8 @@ export function ReportBuilder({
   const selected = sections.filter((section) => checked.has(section.key)).map((section) => section.key);
   const query = `client=${encodeURIComponent(domain)}&month=${month}&compare=${compare}`;
   const reportHref = `/client-report?${query}&sections=${selected.join(',')}`;
+  // The same report as a server-rendered PDF file.
+  const pdfHref = `/api/kleza/report-pdf?${query}&sections=${selected.join(',')}`;
   const periodText = `${monthName(month, options)} vs ${monthName(compare, options)}`;
   const sectionLabel = (key: ReportSectionKey) => sections.find((section) => section.key === key)?.label ?? key;
 
@@ -299,9 +302,7 @@ export function ReportBuilder({
             <a className="btn" href={reportHref} target="_blank" rel="noopener">
               Preview
             </a>
-            <a className="btn" href={`${reportHref}&print=1`} target="_blank" rel="noopener">
-              Download PDF
-            </a>
+            <KzPdfButton className="btn" href={pdfHref} />
             <button type="button" className="btn sm" style={{ alignSelf: 'center' }} onClick={() => setChecked(new Set(sections.map((s) => s.key)))}>
               Tick all
             </button>
@@ -332,7 +333,7 @@ export function ReportBuilder({
           )}
           <p className="foot-note" style={{ margin: 0 }}>
             Generating saves the client, months and sections to the history. Opening a saved report re-reads the figures for those
-            months from the connected sources; Download PDF opens the print dialog (Save as PDF).
+            months from the connected sources; Download PDF saves the report as a PDF file.
           </p>
         </div>
       </section>
@@ -455,9 +456,7 @@ export function ReportBuilder({
           <a className="btn sm" href={reportHref} target="_blank" rel="noopener">
             Open in new tab
           </a>
-          <a className="btn sm primary" href={`${reportHref}&print=1`} target="_blank" rel="noopener">
-            Download PDF
-          </a>
+          <KzPdfButton className="btn sm primary" href={pdfHref} />
         </div>
       </div>
       {selected.length ? (
