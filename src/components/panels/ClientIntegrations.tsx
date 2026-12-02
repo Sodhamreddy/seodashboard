@@ -60,9 +60,9 @@ const CLIENT_PROVIDER_FIELDS = [
   },
   {
     key: 'facebookPageId' as const,
-    label: 'Facebook Page ID',
-    placeholder: '104857382012345',
-    hint: 'Page → About → Page transparency, or Meta Business Suite settings. Its linked Instagram account is found from it.',
+    label: 'Facebook Page',
+    placeholder: 'https://www.facebook.com/yourpage or 104857382012345',
+    hint: 'The Page link or its ID (Page → About → Page transparency). Its linked Instagram account is found from it.',
   },
   {
     key: 'reportTo' as const,

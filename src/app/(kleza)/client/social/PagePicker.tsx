@@ -4,6 +4,8 @@
  * When a client has no Facebook Page set: the Pages the Meta token can read,
  * each with "Use for <client>", which saves the Page id on the client (the same
  * field as Settings → Client integrations) and reloads with its figures.
+ * A Page shared through a Business Manager is not in that list but can still
+ * be read, so its link can be pasted below the table.
  */
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
@@ -13,16 +15,18 @@ export function PagePicker({ clientId, clientName, pages }: { clientId: string |
   const router = useRouter();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [link, setLink] = useState('');
   const [, startTransition] = useTransition();
 
-  async function choose(page: MetaPage) {
-    if (!clientId) return;
-    setBusy(page.id);
+  /** Saves a Page id, username or link on the client; `key` marks the busy button. */
+  async function choose(page: string, key: string) {
+    if (!clientId || !page.trim()) return;
+    setBusy(key);
     setError('');
     const response = await fetch('/api/clients', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ id: clientId, facebookPageId: page.id }),
+      body: JSON.stringify({ id: clientId, facebookPageId: page.trim() }),
     }).catch(() => null);
     if (!response?.ok) {
       setBusy('');
@@ -69,7 +73,7 @@ export function PagePicker({ clientId, clientName, pages }: { clientId: string |
                 </td>
                 <td>{page.instagram ? `@${page.instagram.username}` : <span className="muted">—</span>}</td>
                 <td style={{ textAlign: 'right' }}>
-                  <button type="button" className="btn sm" disabled={!clientId || busy !== ''} onClick={() => choose(page)}>
+                  <button type="button" className="btn sm" disabled={!clientId || busy !== ''} onClick={() => choose(page.id, page.id)}>
                     {busy === page.id ? 'Saving…' : `Use for ${clientName}`}
                   </button>
                 </td>
@@ -78,6 +82,28 @@ export function PagePicker({ clientId, clientName, pages }: { clientId: string |
           </tbody>
         </table>
       </div>
+      <form
+        className="pp-paste"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void choose(link, 'link');
+        }}
+      >
+        <label className="fld">
+          <span>Not in the list? Paste {clientName}’s Facebook Page link or ID</span>
+          <input
+            type="text"
+            value={link}
+            onChange={(event) => setLink(event.target.value)}
+            placeholder="https://www.facebook.com/yourpage"
+            inputMode="url"
+            autoComplete="off"
+          />
+        </label>
+        <button type="submit" className="btn sm" disabled={!clientId || busy !== '' || !link.trim()}>
+          {busy === 'link' ? 'Saving…' : 'Use this Page'}
+        </button>
+      </form>
       {!clientId && (
         <p className="foot-note" style={{ margin: '10px 0 0' }}>
           This site is not in the client roster; add it under All clients first.

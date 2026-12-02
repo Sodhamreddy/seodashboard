@@ -313,3 +313,8 @@
   .kz .mp-body {padding:6px 12px 12px}
   .kz .mp-att {margin:12px 14px 0;max-width:calc(100% - 28px)}
 }
+
+/* Social Media · Page picker: paste a Page link that is not in the list. */
+.kz .pp-paste {display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid #EEF2F6}
+.kz .pp-paste .fld {flex:1 1 280px;min-width:0}
+.kz .pp-paste .btn {min-height:40px}

@@ -8,9 +8,11 @@
  *
  * The token lists the Pages it can read; a client's Page is the one whose id
  * is saved on the client (Settings → Client integrations → Facebook Page ID),
- * else the one whose website names the client's domain. Each Page's own
- * access token is fetched with the user token, and its linked Instagram
- * Business account comes with it.
+ * else the one whose website names the client's domain. A saved Page that is
+ * not in that list — one the token's user reaches through a Business Manager
+ * rather than a Page role — is asked for directly. Each Page's own access
+ * token is fetched with the user token, and its linked Instagram Business
+ * account comes with it.
  *
  * Metrics are the ones Meta still serves (checked 2026-12-01 against a live
  * Page): page_impressions*, page_fans and Instagram impressions are retired,
@@ -85,42 +87,74 @@ let pagesCache: { at: number; pages: MetaPage[] } | null = null;
 const pageTokens = new Map<string, { at: number; token: string }>();
 const TEN_MIN = 10 * 60_000;
 
+const PAGE_FIELDS = 'id,name,website,access_token,instagram_business_account{id,username,followers_count}';
+
+/** A Page as /me/accounts and a direct Page lookup both return it. */
+type RawPage = {
+  id: string;
+  name: string;
+  website?: string;
+  access_token?: string;
+  instagram_business_account?: { id: string; username?: string; followers_count?: number };
+};
+
+/** The Page, keeping its own access token for the insight calls. */
+function toPage(raw: RawPage): MetaPage {
+  if (raw.access_token) pageTokens.set(raw.id, { at: Date.now(), token: raw.access_token });
+  return {
+    id: raw.id,
+    name: raw.name,
+    website: raw.website ?? '',
+    instagram: raw.instagram_business_account
+      ? {
+          id: raw.instagram_business_account.id,
+          username: raw.instagram_business_account.username ?? '',
+          followers: raw.instagram_business_account.followers_count ?? 0,
+        }
+      : undefined,
+  };
+}
+
 /** Every Page the token can read, with its Instagram account. */
 export async function listMetaPages(): Promise<MetaPage[]> {
   const token = metaToken();
   if (!token) return [];
   if (pagesCache && Date.now() - pagesCache.at < TEN_MIN) return pagesCache.pages;
-  type Raw = {
-    id: string;
-    name: string;
-    website?: string;
-    access_token?: string;
-    instagram_business_account?: { id: string; username?: string; followers_count?: number };
-  };
   const pages: MetaPage[] = [];
-  let next: string | null = `/me/accounts?fields=id,name,website,access_token,instagram_business_account{id,username,followers_count}&limit=100`;
+  let next: string | null = `/me/accounts?fields=${PAGE_FIELDS}&limit=100`;
   while (next) {
-    const body: { data?: Raw[]; paging?: { next?: string } } = await graph(next, token);
-    for (const raw of body.data ?? []) {
-      if (raw.access_token) pageTokens.set(raw.id, { at: Date.now(), token: raw.access_token });
-      pages.push({
-        id: raw.id,
-        name: raw.name,
-        website: raw.website ?? '',
-        instagram: raw.instagram_business_account
-          ? {
-              id: raw.instagram_business_account.id,
-              username: raw.instagram_business_account.username ?? '',
-              followers: raw.instagram_business_account.followers_count ?? 0,
-            }
-          : undefined,
-      });
-    }
+    const body: { data?: RawPage[]; paging?: { next?: string } } = await graph(next, token);
+    for (const raw of body.data ?? []) pages.push(toPage(raw));
     // Graph returns absolute "next" URLs; keep only the path and query.
     next = body.paging?.next ? body.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/, '').replace(/[?&]access_token=[^&]*/, '') : null;
   }
   pagesCache = { at: Date.now(), pages };
   return pages;
+}
+
+const directPages = new Map<string, { at: number; page: MetaPage }>();
+
+/**
+ * One Page by id or username, asked for directly. /me/accounts lists only the
+ * Pages the token's user holds a role on; a Page shared through a Business
+ * Manager is missing there but still answers here, with its own token. Null
+ * when the token cannot act for it (no Page token means no insights).
+ */
+export async function getMetaPage(idOrUsername: string): Promise<MetaPage | null> {
+  const token = metaToken();
+  if (!token || !/^[\w.-]+$/.test(idOrUsername)) return null;
+  const key = idOrUsername.toLowerCase();
+  const hit = directPages.get(key);
+  if (hit && Date.now() - hit.at < TEN_MIN) return hit.page;
+  try {
+    const raw = await graph<RawPage>(`/${idOrUsername}?fields=${PAGE_FIELDS}`, token);
+    if (!raw.id || !raw.access_token) return null;
+    const page = toPage(raw);
+    directPages.set(key, { at: Date.now(), page });
+    return page;
+  } catch {
+    return null;
+  }
 }
 
 export type PageResolution =
@@ -141,7 +175,7 @@ export async function resolveMetaPage(domain: string): Promise<PageResolution> {
   const bare = domain.replace(/^www\./, '').toLowerCase();
   const client = (await loadClients()).find((entry) => entry.domain === bare);
   if (client?.facebookPageId) {
-    const page = pages.find((entry) => entry.id === client.facebookPageId);
+    const page = pages.find((entry) => entry.id === client.facebookPageId) ?? (await getMetaPage(client.facebookPageId));
     if (page) return { ok: true, page, matchedBy: 'client' };
     return {
       ok: false,

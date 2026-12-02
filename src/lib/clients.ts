@@ -148,9 +148,12 @@ export async function updateClientProviders(
     client.gmbLocationId = raw ? raw.split('/').pop() : undefined;
   }
   if ('facebookPageId' in patch) {
-    // Accept a pasted Page URL ending in the id as well as the bare id.
+    // The bare id or username, or a pasted Page link: facebook.com/<username>,
+    // facebook.com/<name>-<id>, or profile.php?id=<id>.
     const raw = clean(patch.facebookPageId);
-    client.facebookPageId = raw ? raw.replace(/\/+$/, '').split(/[/=]/).pop() : undefined;
+    const last = raw?.split(/[?#]/)[0].replace(/\/+$/, '').split('/').pop();
+    const id = raw?.match(/[?&]id=(\d+)/)?.[1] ?? last?.match(/-(\d{6,})$/)?.[1] ?? last;
+    client.facebookPageId = id || undefined;
   }
   for (const field of ['reportTo', 'reportCc'] as const) {
     if (!(field in patch)) continue;
