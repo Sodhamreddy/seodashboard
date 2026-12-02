@@ -24,9 +24,9 @@
 
 /* Cover band, as on the design's PDF preview. */
 .kz .rpt-cover {background:#0F172A;color:#fff;border-radius:14px;padding:28px 32px;display:flex;flex-direction:column;gap:26px}
-.kz .rpt-brand {display:flex;gap:10px;align-items:center;font-size:13px;color:#CBD5E1}
-.kz .rpt-brand b {color:#fff;font-size:14px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
-.kz .rpt-logo {width:28px;height:28px;border-radius:8px;background:#fff;color:#0F172A;display:grid;place-items:center;font-weight:700;font-size:13px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
+/* Kleza's logo, reversed for the navy band, with the site on the right. */
+.kz .rpt-brand {display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:#CBD5E1}
+.kz .rpt-logo {display:block;height:30px;width:auto}
 .kz .rpt-eyebrow {font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
 .kz .rpt-cover h1 {margin:8px 0 6px;font-size:30px;color:#fff;letter-spacing:-.02em}
 .kz .rpt-period {font-size:14px;color:#CBD5E1}
@@ -77,6 +77,7 @@
   .kz.rpt-root .hb {font-size:11px}
   .kz.rpt-root .rpt-cover {padding:16px 20px;gap:12px;border-radius:10px}
   .kz.rpt-root .rpt-cover h1 {font-size:22px;margin:4px 0 2px}
+  .kz.rpt-root .rpt-logo {height:24px}
   .kz.rpt-root .rpt-meta {padding-top:10px;gap:8px 18px;grid-template-columns:auto auto auto minmax(0,1fr)}
   .kz.rpt-root .rpt-meta dd {font-size:12px}
   .kz.rpt-root .rpt-pair {gap:9px;grid-template-columns:1fr 1fr}

@@ -1,0 +1,68 @@
+/*
+ * The sign-in page, in the Kleza Reports look: Kleza's navy and lotus colours
+ * on the brand panel, and the client screens' type, cards, fields and primary
+ * button (kleza.css) on the form.
+ */
+
+.kl {min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);background:#F6F7F9;color:#0F172A;font-family:"Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+@media (min-width:1024px) {
+  .kl {grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
+}
+
+/* ── Brand panel ─────────────────────────────────────────────────── */
+.kl-side {display:none;position:relative;overflow:hidden;flex-direction:column;justify-content:space-between;gap:48px;padding:48px 56px;color:#fff;
+  background:
+    radial-gradient(640px 420px at 92% -8%, rgba(59,189,240,.30), transparent 62%),
+    radial-gradient(560px 400px at -6% 108%, rgba(154,234,166,.20), transparent 60%),
+    linear-gradient(155deg,#0A3A70 0%,#08305C 48%,#061F3D 100%)}
+@media (min-width:1024px) {
+  .kl-side {display:flex}
+}
+/* The lotus, large and faint, behind the copy. */
+.kl-side::after {content:"";position:absolute;right:-80px;bottom:-50px;width:520px;height:275px;background:url(/brand/kleza-mark.png) no-repeat center/contain;opacity:.08;pointer-events:none}
+.kl-side > * {position:relative;z-index:1}
+/* align-self: the column would otherwise stretch it to the panel's width. */
+.kl-side-logo {display:block;align-self:flex-start;height:40px;width:auto}
+.kl-hero {max-width:560px}
+.kl-eyebrow {margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7FE0D0}
+.kl-headline {margin:12px 0 0;font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:34px;line-height:1.18;font-weight:600;letter-spacing:-.02em}
+.kl-lead {margin:14px 0 0;max-width:500px;font-size:15px;line-height:1.65;color:rgba(255,255,255,.8)}
+.kl-groups {margin-top:36px;display:grid;gap:20px}
+.kl-group-label {margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+.kl-chips {list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.kl-chips li {display:inline-flex;align-items:center;gap:7px;padding:6px 11px 6px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:13px;color:rgba(255,255,255,.92)}
+.kl-chips svg {flex:none;color:#7FE0D0}
+.kl-foot {margin:0;font-size:12.5px;color:rgba(255,255,255,.6)}
+
+/* ── Form ────────────────────────────────────────────────────────── */
+.kl-main {display:flex;align-items:center;justify-content:center;padding:48px 20px}
+.kl-panel {width:100%;max-width:400px}
+.kl-mobile-logo {display:block;height:36px;width:auto;margin:0 0 28px}
+@media (min-width:1024px) {
+  .kl-mobile-logo {display:none}
+}
+.kl-card {background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:32px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 16px 36px -16px rgba(15,23,42,.14)}
+.kl-title {margin:0;font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:24px;font-weight:600;letter-spacing:-.01em;color:#0F172A}
+.kl-sub {margin:6px 0 0;font-size:14px;line-height:1.5;color:#64748B}
+.kl-form {margin-top:24px;display:grid;gap:16px}
+.kl-field {display:grid;gap:6px}
+.kl-field label {font-size:13px;font-weight:600;color:#334155}
+.kl-field input {height:44px;padding:0 12px;border:1px solid #CBD5E1;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:#0F172A;transition:border-color .15s,box-shadow .15s}
+.kl-field input:hover {border-color:#94A3B8}
+.kl-field input:focus {outline:none;border-color:#1D4ED8;box-shadow:0 0 0 3px rgba(29,78,216,.16)}
+.kl-error {margin:0;padding:10px 12px;border-radius:10px;background:#FEF2F2;border:1px solid #FECACA;color:#B91C1C;font-size:13.5px;line-height:1.45}
+.kl-btn {margin-top:4px;height:46px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:10px;background:#1D4ED8;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;transition:background .15s}
+.kl-btn:hover {background:#1E40AF}
+.kl-btn:focus-visible {outline:2px solid #1D4ED8;outline-offset:2px}
+.kl-btn:disabled {background:#1D4ED8;opacity:.75;cursor:progress}
+.kl-spin {width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;animation:kl-spin .7s linear infinite}
+@keyframes kl-spin {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {
+  .kl-spin {animation:none}
+}
+.kl-alert {margin:20px 0 0;padding:12px 14px;border-radius:10px;background:#FEF2F2;border:1px solid #FECACA;color:#7F1D1D;font-size:13px;line-height:1.5}
+
+@media (max-width:480px) {
+  .kl-main {align-items:flex-start;padding:32px 16px}
+  .kl-card {padding:24px 20px}
+}

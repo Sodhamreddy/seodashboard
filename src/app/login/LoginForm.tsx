@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
-import { Button, Field, Input, Note } from '@/components/ui/primitives';
 import { HOME_PATH } from '@/lib/home';
 
 export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
@@ -54,16 +53,12 @@ export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
    * route, which answers a form POST with a 303 to the dashboard.
    */
   return (
-    <form
-      onSubmit={submit}
-      action="/api/auth/login"
-      method="post"
-      className="space-y-4"
-    >
+    <form onSubmit={submit} action="/api/auth/login" method="post" className="kl-form">
       <input type="hidden" name="next" value={next} />
 
-      <Field label="Username" htmlFor="username">
-        <Input
+      <div className="kl-field">
+        <label htmlFor="username">Username</label>
+        <input
           id="username"
           name="username"
           autoComplete="username"
@@ -71,10 +66,11 @@ export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-      </Field>
+      </div>
 
-      <Field label="Password" htmlFor="password">
-        <Input
+      <div className="kl-field">
+        <label htmlFor="password">Password</label>
+        <input
           id="password"
           name="password"
           type="password"
@@ -83,17 +79,18 @@ export function LoginForm({ defaultUsername }: { defaultUsername: string }) {
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-      </Field>
+      </div>
 
       {error && (
-        <Note tone="critical" icon="alert">
+        <p className="kl-error" role="alert">
           {error}
-        </Note>
+        </p>
       )}
 
-      <Button type="submit" className="w-full" loading={pending} icon={pending ? undefined : 'shield'}>
+      <button type="submit" className="kl-btn" disabled={pending}>
+        {pending && <span className="kl-spin" aria-hidden="true" />}
         {pending ? 'Signing in…' : 'Sign in'}
-      </Button>
+      </button>
     </form>
   );
 }

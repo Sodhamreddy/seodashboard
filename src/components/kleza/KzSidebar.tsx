@@ -35,7 +35,10 @@ export function KzSidebar({
   return (
     <nav className={className ? `side ${className}` : 'side'} style={style} aria-label="Main navigation">
       <div className="brand">
-        <div className="logo">K</div>
+        <div className="logo">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file */}
+          <img src="/brand/kleza-mark.png" alt="" width={26} height={14} />
+        </div>
         <div>
           <div className="brand-n">Kleza Reports</div>
           <div className="brand-s">SEO &amp; Digital Marketing</div>

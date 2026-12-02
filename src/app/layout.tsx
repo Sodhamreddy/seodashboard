@@ -3,11 +3,11 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: {
-    default: 'SitePilot',
-    template: '%s · SitePilot',
+    default: 'Kleza Reports',
+    template: '%s · Kleza Reports',
   },
   description:
-    'Premium SEO and paid-media control room: on-page analysis, schema, sitemaps, backlinks, rank tracking, Google Ads performance and budget alerts.',
+    'Kleza client reporting: SEO, Google Ads, social media and AI search for every client, month by month, with Kleza-branded PDF reports.',
   robots: { index: false, follow: false },
 };
 

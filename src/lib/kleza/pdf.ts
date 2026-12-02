@@ -9,7 +9,8 @@
  *
  * Server-only.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import puppeteer from 'puppeteer-core';
 import { SESSION_COOKIE, createSessionToken } from '@/lib/auth';
 
@@ -33,6 +34,28 @@ export function chromePath(): string | null {
 }
 
 export class PdfUnavailable extends Error {}
+
+let footerLogo: string | null | undefined;
+
+/**
+ * Every page's footer: Kleza's logo, the report's title (client and month)
+ * and the page number. Chrome draws it in the bottom margin, so the pages
+ * themselves are unchanged. A footer cannot load URLs, so the logo is inlined.
+ */
+function footerTemplate(): string {
+  if (footerLogo === undefined) {
+    try {
+      const file = join(process.cwd(), 'public', 'brand', 'kleza-logo-sm.png');
+      footerLogo = `data:image/png;base64,${readFileSync(file).toString('base64')}`;
+    } catch {
+      footerLogo = null;
+    }
+  }
+  const brand = footerLogo
+    ? `<img src="${footerLogo}" alt="Kleza" style="display:block;height:10px;width:auto">`
+    : '<b style="color:#08376B">Kleza</b>';
+  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span><span class="title"></span> · Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+}
 
 /**
  * Renders `${origin}${path}` (e.g. `/client-report?id=r_…`) to A4 PDF bytes.
@@ -73,6 +96,9 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
     const pdf = await page.pdf({
       format: 'A4',
       printBackground: true,
+      displayHeaderFooter: true,
+      headerTemplate: '<span></span>',
+      footerTemplate: footerTemplate(),
       margin: { top: '12mm', bottom: '12mm', left: '10mm', right: '10mm' },
     });
     return Buffer.from(pdf);

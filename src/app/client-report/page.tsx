@@ -564,11 +564,9 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
       <article className="rpt-sheet">
         <header className="rpt-cover">
           <div className="rpt-brand">
-            <span className="rpt-logo" aria-hidden="true">
-              K
-            </span>
-            <b>Kleza</b>
-            <span>Client reporting</span>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+            <img className="rpt-logo" src="/brand/kleza-logo-white.png" alt="Kleza" width={133} height={30} />
+            <span>kleza.io</span>
           </div>
           <div>
             <div className="rpt-eyebrow">Monthly digital marketing report</div>
@@ -616,7 +614,7 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
         )}
 
         <p className="rpt-imprint">
-          {data.ctx.name} · {month.label} · Prepared {prepared} · Kleza Reports
+          {data.ctx.name} · {month.label} · Prepared {prepared} by Kleza · kleza.io
         </p>
       </article>
       {embed && <ReportFocus initial={first(searchParams?.focus)} />}
