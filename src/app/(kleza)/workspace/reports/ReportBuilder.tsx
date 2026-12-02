@@ -50,6 +50,8 @@ export function ReportBuilder({
   history,
   brief,
   liveSources,
+  recipients,
+  mail,
 }: {
   clients: BuilderClient[];
   domain: string;
@@ -63,6 +65,10 @@ export function ReportBuilder({
   /** The month in brief for the selected client, as the report will open with it. */
   brief: string;
   liveSources: string[];
+  /** The selected client's saved report recipients (Settings → Client integrations). */
+  recipients: { to: string; cc: string };
+  /** Whether SMTP is configured, and what is missing if not; REPORT_CC always copied. */
+  mail: { ready: boolean; note: string; alwaysCc: string[] };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -74,6 +80,10 @@ export function ReportBuilder({
   const [error, setError] = useState('');
   const [saved, setSaved] = useState<ReportEntry | null>(null);
   const [onlyThis, setOnlyThis] = useState(false);
+  const [to, setTo] = useState(recipients.to);
+  const [cc, setCc] = useState(recipients.cc);
+  const [sending, setSending] = useState<string | null>(null);
+  const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const client = clients.find((entry) => entry.domain === domain) ?? { name: domain, domain };
   const selected = sections.filter((section) => checked.has(section.key)).map((section) => section.key);
@@ -99,6 +109,61 @@ export function ReportBuilder({
       else next.add(key);
       return next;
     });
+  }
+
+  /**
+   * Emails a saved report's PDF. `override` sends to the To/CC typed here;
+   * without it (History rows of other clients) the client's saved recipients
+   * are used.
+   */
+  async function emailReport(id: string, override: boolean) {
+    setSending(id);
+    setSendResult(null);
+    try {
+      const response = await fetch(`/api/kleza/reports/${encodeURIComponent(id)}/send`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(override ? { to, cc } : {}),
+      });
+      const body = (await response.json().catch(() => null)) as { to?: string[]; cc?: string[]; error?: string } | null;
+      if (!response.ok) throw new Error(body?.error ?? 'Could not send the report.');
+      setSendResult({
+        ok: true,
+        text: `Emailed to ${(body?.to ?? []).join(', ')}${body?.cc?.length ? `, cc ${body.cc.join(', ')}` : ''}.`,
+      });
+    } catch (cause) {
+      setSendResult({ ok: false, text: cause instanceof Error ? cause.message : 'Could not send the report.' });
+    } finally {
+      setSending(null);
+      startTransition(() => router.refresh());
+    }
+  }
+
+  /** Saves the report, then emails it — one click from the Generate tab. */
+  async function generateAndEmail() {
+    if (!selected.length) {
+      setError('Tick at least one section.');
+      return;
+    }
+    setError('');
+    setBusy(true);
+    let entry: ReportEntry | null = null;
+    try {
+      const response = await fetch('/api/kleza/reports', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ domain, month, compare, sections: selected }),
+      });
+      const body = (await response.json().catch(() => null)) as { report?: ReportEntry; error?: string } | null;
+      if (!response.ok || !body?.report) throw new Error(body?.error ?? 'Could not save the report.');
+      entry = body.report;
+      setSaved(entry);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save the report.');
+    } finally {
+      setBusy(false);
+    }
+    if (entry) await emailReport(entry.id, true);
   }
 
   async function generate() {
@@ -262,9 +327,7 @@ export function ReportBuilder({
                 Open report
               </a>{' '}
               ·{' '}
-              <a href={reportLink(saved.id, true)} target="_blank" rel="noopener">
-                Download PDF
-              </a>
+              <a href={`/api/kleza/reports/${encodeURIComponent(saved.id)}/pdf`}>Download PDF</a>
             </p>
           )}
           <p className="foot-note" style={{ margin: 0 }}>
@@ -275,6 +338,47 @@ export function ReportBuilder({
       </section>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <section className="card">
+          <div className="card-h">
+            <div>
+              <h3>Email the PDF</h3>
+              <div className="card-sub">Saved recipients come from Settings → Client integrations; edits here apply to this send</div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <label className="fld">
+              <span>To</span>
+              <input type="text" value={to} onChange={(event) => setTo(event.target.value)} placeholder="owner@client.com" />
+            </label>
+            <label className="fld">
+              <span>CC</span>
+              <input type="text" value={cc} onChange={(event) => setCc(event.target.value)} placeholder="manager@client.com" />
+            </label>
+            {mail.alwaysCc.length > 0 && <span className="foot-note">Always copied: {mail.alwaysCc.join(', ')}</span>}
+            {mail.ready ? (
+              <div className="actions">
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => (saved ? emailReport(saved.id, true) : generateAndEmail())}
+                  disabled={busy || sending !== null || !to.trim() || !selected.length}
+                >
+                  {sending ? 'Rendering PDF and sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
+                </button>
+              </div>
+            ) : (
+              <p className="foot-note" style={{ margin: 0, color: '#92400E' }}>
+                {mail.note}
+              </p>
+            )}
+            {sendResult && (
+              <p role="status" className={sendResult.ok ? 'good' : 'bad'} style={{ margin: 0, fontSize: 13.5 }}>
+                {sendResult.text}
+              </p>
+            )}
+          </div>
+        </section>
+
         <section className="card">
           <div className="card-h">
             <div>
@@ -391,6 +495,7 @@ export function ReportBuilder({
                 <th>Period</th>
                 <th>Sections</th>
                 <th>Generated</th>
+                <th>Emailed</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -420,13 +525,28 @@ export function ReportBuilder({
                   </td>
                   <td>{stamp(entry.createdAt)}</td>
                   <td>
+                    <DeliveryStatus entry={entry} />
+                  </td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
                     <a href={reportLink(entry.id)} target="_blank" rel="noopener">
                       Open
                     </a>
                     {' · '}
-                    <a href={reportLink(entry.id, true)} target="_blank" rel="noopener">
-                      PDF
-                    </a>
+                    <a href={`/api/kleza/reports/${encodeURIComponent(entry.id)}/pdf`}>PDF</a>
+                    {mail.ready && (
+                      <>
+                        {' · '}
+                        <button
+                          type="button"
+                          className="btn sm"
+                          disabled={sending !== null}
+                          onClick={() => emailReport(entry.id, false)}
+                          title="Email the PDF to this client's saved recipients"
+                        >
+                          {sending === entry.id ? 'Sending…' : 'Email'}
+                        </button>
+                      </>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -448,5 +568,20 @@ export function ReportBuilder({
       views={['Generate', 'PDF preview', 'History']}
       panels={[generatePanel, previewPanel, historyPanel]}
     />
+  );
+}
+
+/** The last time a saved report was emailed, and whether it went. */
+function DeliveryStatus({ entry }: { entry: ReportEntry }) {
+  const last = entry.deliveries?.[entry.deliveries.length - 1];
+  if (!last) return <span className="muted">—</span>;
+  return last.ok ? (
+    <span className="pill green" title={[...last.to, ...last.cc].join(', ')}>
+      Sent {stamp(last.at)}
+    </span>
+  ) : (
+    <span className="pill red" title={last.error}>
+      Failed {stamp(last.at)}
+    </span>
   );
 }

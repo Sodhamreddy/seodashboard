@@ -5,7 +5,7 @@ import { KzCard, KzChange, KzKpiStrip, KzMetricTable, KzNotConnected } from '@/c
 import { KZ_COLORS, KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
-import { buildBrief, loadClientContext, loadTraffic, periodMonths, trafficMetrics } from '@/lib/kleza/data';
+import { buildBrief, loadClientContext, loadTraffic, periodMonths, trafficMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
 import type { Ga4Report } from '@/lib/providers/ga4';
@@ -73,6 +73,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const period = resolvePeriod(searchParams);
   const { month, compare, trail } = period;
   const ctx = await loadClientContext();
+  warmOtherClients(ctx, period);
   const traffic = await loadTraffic(ctx.domain, periodMonths(period));
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
 

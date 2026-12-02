@@ -63,6 +63,17 @@ export type ReportEntry = {
   sections: ReportSectionKey[];
   /** ISO timestamp. */
   createdAt: string;
+  /** Every time this report was emailed, newest last. */
+  deliveries?: ReportDelivery[];
+};
+
+export type ReportDelivery = {
+  at: string;
+  to: string[];
+  cc: string[];
+  ok: boolean;
+  error?: string;
+  messageId?: string;
 };
 
 const HISTORY_PATH = join('reports', 'history.json');
@@ -93,6 +104,16 @@ export async function createReport(input: Omit<ReportEntry, 'id' | 'createdAt'>)
   const entry: ReportEntry = { ...input, id: newId(), createdAt: new Date().toISOString() };
   const entries = await listReports();
   await writeJson(HISTORY_PATH, [entry, ...entries].slice(0, MAX_ENTRIES));
+  return entry;
+}
+
+/** Appends a delivery to a saved report; returns the updated entry. */
+export async function recordDelivery(id: string, delivery: ReportDelivery): Promise<ReportEntry | null> {
+  const entries = await listReports();
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry) return null;
+  entry.deliveries = [...(entry.deliveries ?? []), delivery].slice(-20);
+  await writeJson(HISTORY_PATH, entries);
   return entry;
 }
 

@@ -5,7 +5,7 @@ import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks'
 import { KZ_COLORS, KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
-import { adsMetrics, buildBrief, loadAds, loadClientContext, periodMonths, type AdsByMonth } from '@/lib/kleza/data';
+import { adsMetrics, buildBrief, loadAds, loadClientContext, periodMonths, warmOtherClients, type AdsByMonth } from '@/lib/kleza/data';
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import type { AdsReport } from '@/lib/providers/ads';
@@ -68,6 +68,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const period = resolvePeriod(searchParams);
   const { month, compare, trail } = period;
   const ctx = await loadClientContext();
+  warmOtherClients(ctx, period);
   const months = periodMonths(period);
   const ads = await loadAds(ctx.domain, months);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;

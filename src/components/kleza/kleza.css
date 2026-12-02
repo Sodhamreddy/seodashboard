@@ -229,3 +229,11 @@
    .good / .bad / .flat above. */
 .kz .k-dir {display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;line-height:1;white-space:nowrap}
 .kz .k-dir.flat {color:#475569}
+
+/* Loading: grey placeholders that shimmer, and the client-switch overlay. */
+.kz .skel {background:linear-gradient(90deg,#E9EDF2 25%,#F3F5F8 50%,#E9EDF2 75%);background-size:200% 100%;animation:kz-shimmer 1.2s ease-in-out infinite;border-radius:8px}
+@keyframes kz-shimmer {0%{background-position:100% 0}100%{background-position:-100% 0}}
+.kz .kz-busy {position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:rgba(246,247,249,.62);backdrop-filter:blur(1.5px)}
+.kz .kz-busy-card {display:inline-flex;align-items:center;gap:12px;background:#fff;border:1px solid #E2E8F0;border-radius:12px;padding:14px 18px;font-weight:600;font-size:14px;box-shadow:0 10px 30px rgba(15,23,42,.12)}
+.kz .kz-spin {width:18px;height:18px;border-radius:50%;border:2.5px solid #DBEAFE;border-top-color:#1D4ED8;animation:kz-spin .8s linear infinite}
+@keyframes kz-spin {to{transform:rotate(360deg)}}

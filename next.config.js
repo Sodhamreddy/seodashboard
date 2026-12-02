@@ -8,6 +8,9 @@ const nextConfig = {
     // Recharts is by far the largest dependency here. Optimising its imports
     // measurably reduces first-visit compile time in `next dev`.
     optimizePackageImports: ['recharts'],
+    // Plain Node modules: puppeteer-core drives the local Chrome for report
+    // PDFs and nodemailer speaks SMTP; neither should be bundled by webpack.
+    serverComponentsExternalPackages: ['puppeteer-core', 'nodemailer'],
   },
 
   /*

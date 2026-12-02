@@ -1,4 +1,5 @@
 import { normalizeDomain } from './env';
+import { formatEmails, invalidEmails, parseEmails } from './kleza/emails';
 import type { TrackedKeyword } from './keywords-list';
 import { CLIENTS_PATH, readJson, writeJson } from './store';
 
@@ -38,6 +39,15 @@ export type Client = {
   adsCustomerId?: string;
   /** Business Profile location id, for review automation. */
   gmbLocationId?: string;
+  /**
+   * Facebook Page id. The Social Media screen reads the Page's insights with
+   * META_ACCESS_TOKEN, and the Instagram Business account linked to it.
+   */
+  facebookPageId?: string;
+  /** Who receives the monthly report PDF: "a@x.com, b@y.com". */
+  reportTo?: string;
+  /** Copied on every report email. */
+  reportCc?: string;
   /**
    * Keywords tracked for this client, each with an optional search location.
    * Edited in Settings as `Location | Keyword` lines; the SERP page checks
@@ -105,6 +115,9 @@ export async function updateClientProviders(
     ga4PropertyId?: string;
     adsCustomerId?: string;
     gmbLocationId?: string;
+    facebookPageId?: string;
+    reportTo?: string;
+    reportCc?: string;
     keywords?: TrackedKeyword[];
   },
 ): Promise<Client | { error: string }> {
@@ -130,6 +143,18 @@ export async function updateClientProviders(
   if ('gmbLocationId' in patch) {
     const raw = clean(patch.gmbLocationId);
     client.gmbLocationId = raw ? raw.split('/').pop() : undefined;
+  }
+  if ('facebookPageId' in patch) {
+    // Accept a pasted Page URL ending in the id as well as the bare id.
+    const raw = clean(patch.facebookPageId);
+    client.facebookPageId = raw ? raw.replace(/\/+$/, '').split(/[/=]/).pop() : undefined;
+  }
+  for (const field of ['reportTo', 'reportCc'] as const) {
+    if (!(field in patch)) continue;
+    const list = parseEmails(patch[field]);
+    const bad = invalidEmails(list);
+    if (bad.length) return { error: `Not an email address: ${bad.join(', ')}` };
+    client[field] = list.length ? formatEmails(list) : undefined;
   }
   if ('keywords' in patch) {
     // An empty list clears the field, so "no keywords" has one representation.

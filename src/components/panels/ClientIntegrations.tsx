@@ -58,6 +58,24 @@ const CLIENT_PROVIDER_FIELDS = [
     placeholder: 'optional',
     hint: 'Only needed when the Google account manages several locations.',
   },
+  {
+    key: 'facebookPageId' as const,
+    label: 'Facebook Page ID',
+    placeholder: '104857382012345',
+    hint: 'Page → About → Page transparency, or Meta Business Suite settings. Its linked Instagram account is found from it.',
+  },
+  {
+    key: 'reportTo' as const,
+    label: 'Report email — To',
+    placeholder: 'owner@client.com, manager@client.com',
+    hint: 'Who receives the monthly PDF. Separate several with commas.',
+  },
+  {
+    key: 'reportCc' as const,
+    label: 'Report email — CC',
+    placeholder: 'account.manager@kleza.io',
+    hint: 'Copied on every report email for this client.',
+  },
 ];
 
 /**
@@ -274,6 +292,9 @@ export function ClientIntegrations({
           ga4PropertyId: client.ga4PropertyId ?? '',
           adsCustomerId: client.adsCustomerId ?? '',
           gmbLocationId: client.gmbLocationId ?? '',
+          facebookPageId: client.facebookPageId ?? '',
+          reportTo: client.reportTo ?? '',
+          reportCc: client.reportCc ?? '',
           keywordText: keywordText.get(client.id) ?? '',
         }),
       });

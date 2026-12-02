@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { KzWorkspaceBar } from '@/components/kleza/KzClientBar';
 import { loadOverview } from '@/lib/kleza/data';
 import { resolvePeriod } from '@/lib/kleza/period';
+import { smtpSettings } from '@/lib/kleza/mailer';
 import { REPORT_SECTIONS, listReports, type ReportSectionKey } from '@/lib/kleza/reports';
 import { ReportBuilder, type SectionAvailability } from './ReportBuilder';
 
@@ -24,6 +25,7 @@ export default async function ReportsPage({
   const asked = Array.isArray(searchParams?.client) ? searchParams?.client[0] : searchParams?.client;
   const [data, history] = await Promise.all([loadOverview(period, asked || null), listReports()]);
 
+  const smtp = smtpSettings();
   const ready = (live: boolean, note: string) => ({ ready: live, note: live ? '' : note });
   const anyLive = data.live;
   const availability: SectionAvailability = {
@@ -74,6 +76,8 @@ export default async function ReportsPage({
         history={history}
         brief={data.brief.text}
         liveSources={liveSources}
+        recipients={{ to: data.ctx.client?.reportTo ?? '', cc: data.ctx.client?.reportCc ?? '' }}
+        mail={{ ready: smtp.ready, note: smtp.note, alwaysCc: smtp.alwaysCc }}
       />
     </>
   );

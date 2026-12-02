@@ -21,6 +21,7 @@ import { getKeywordReport } from '@/lib/providers/keywords';
 import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
+import { diskCached, monthTtl } from './cache';
 import { change, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import type { Month, Period } from './period';
 
@@ -80,13 +81,17 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
    */
   const reports: Awaited<ReturnType<typeof getTrafficReport>>[] = [];
   for (const month of months) {
-    const load = () => getTrafficReport(domain, daysIn(month), { from: month.from, to: month.to });
-    let report = await load();
-    if (!report.data && /429|exhausted|quota/i.test(report.provider.note)) {
-      await sleep(1500);
-      report = await load();
-    }
-    reports.push(report);
+    const fetchMonth = async () => {
+      const load = () => getTrafficReport(domain, daysIn(month), { from: month.from, to: month.to });
+      let report = await load();
+      if (!report.data && /429|exhausted|quota/i.test(report.provider.note)) {
+        await sleep(1500);
+        report = await load();
+      }
+      return report;
+    };
+    // Kept on disk per client and month (lib/kleza/cache.ts); failures are not.
+    reports.push(await diskCached(`ga4:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
   }
   const live = reports.find((report) => report.data);
   const failed = reports.find((report) => !report.data);
@@ -116,11 +121,18 @@ export type AdsByMonth = {
 };
 
 export async function loadAds(domain: string, months: Month[]): Promise<AdsByMonth> {
-  const reports = await Promise.all(
-    months.map((month) => getAdsReport(domain, daysIn(month), { from: month.from, to: month.to })),
-  );
   // Seeded campaigns are fiction; only a live account counts.
   const usable = (report: AdsReport) => report.available && report.provider.mode === 'live';
+  const reports = await Promise.all(
+    months.map((month) =>
+      diskCached(
+        `ads:${domain}:${month.key}`,
+        monthTtl(month.key),
+        () => getAdsReport(domain, daysIn(month), { from: month.from, to: month.to }),
+        usable,
+      ),
+    ),
+  );
   const live = reports.find(usable);
   const sample = reports[reports.length - 1];
   return {
@@ -194,7 +206,13 @@ export async function loadPositions(domain: string): Promise<Positions> {
     };
   }
 
-  const keywords = await getKeywordReport(domain).catch(() => null);
+  // Search Console's rolling 28 days: two hours on disk is plenty fresh.
+  const keywords = await diskCached(
+    `gsc:${domain}`,
+    2 * 3_600_000,
+    () => getKeywordReport(domain).catch(() => null),
+    (report) => report != null && report.source === 'gsc' && report.provider.mode === 'live',
+  );
   if (keywords && keywords.source === 'gsc' && keywords.provider.mode === 'live') {
     const ranked = keywords.keywords.filter((row) => row.position != null);
     const withPrev = ranked.filter((row) => row.previousPosition != null);
@@ -423,6 +441,33 @@ export function buildBrief(metrics: Metric[], period: Period): Brief {
   return { text, good: good.slice(0, 3).map(line), watch: bad.slice(0, 3).map(line) };
 }
 
+/* ── Warm-up ─────────────────────────────────────────────────────────── */
+
+const warming = new Set<string>();
+
+/**
+ * Fills the disk cache for the other roster clients, one client at a time,
+ * after a screen has rendered — so the next client switch reads from disk
+ * instead of waiting on GA4, Google Ads and Search Console. Never awaited;
+ * a period already warming is skipped.
+ */
+export function warmOtherClients(ctx: ClientContext, period: Period) {
+  const key = `${period.month.key}:${period.compare.key}`;
+  if (warming.has(key)) return;
+  warming.add(key);
+  const months = periodMonths(period);
+  void (async () => {
+    for (const client of ctx.clients) {
+      if (client.domain === ctx.domain) continue;
+      await Promise.all([
+        loadTraffic(client.domain, months),
+        loadAds(client.domain, months),
+        loadPositions(client.domain),
+      ]).catch(() => undefined);
+    }
+  })().finally(() => setTimeout(() => warming.delete(key), 30 * 60_000));
+}
+
 export async function loadOverview(period: Period, domain?: string | null): Promise<OverviewData> {
   const ctx = await loadClientContext(domain);
   const months = periodMonths(period);
@@ -485,6 +530,8 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     });
   if (ai.status !== 'live') notes.push({ source: 'AI visibility', text: ai.note });
   for (const metric of Object.values(NOT_CONNECTED)) notes.push({ source: metric.source, text: metric.note ?? '' });
+
+  warmOtherClients(ctx, period);
 
   return {
     ctx,

@@ -51,12 +51,15 @@ export function KzClientBar({
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState('');
+  /** What is loading, for the overlay: a client's name or the new period. */
+  const [busyLabel, setBusyLabel] = useState('');
 
   const query = (m: string, c: string) => `month=${m}&compare=${c}`;
   const current = query(month.key, compare.key);
 
   async function switchClient(next: string) {
     setError('');
+    setBusyLabel(clients.find((client) => client.domain === next)?.name ?? next);
     const response = await fetch('/api/domain', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -64,6 +67,7 @@ export function KzClientBar({
     }).catch(() => null);
     if (!response?.ok) {
       setError('Could not switch client.');
+      setBusyLabel('');
       return;
     }
     startTransition(() => router.refresh());
@@ -73,12 +77,24 @@ export function KzClientBar({
     // A comparison must be an earlier month; picking a month at or before it
     // moves the comparison to the month before.
     const compareKey = c < m ? c : options[options.findIndex((o) => o.key === m) + 1]?.key ?? c;
+    setBusyLabel(options.find((o) => o.key === m)?.label ?? m);
     startTransition(() => router.push(`${pathname}?${query(m, compareKey)}`));
   }
 
   const listed = clients.some((client) => client.domain === domain);
 
+  const busy = pending && busyLabel;
+
   return (
+    <>
+    {busy && (
+      <div className="kz-busy" role="status" aria-live="polite">
+        <span className="kz-busy-card">
+          <span className="kz-spin" aria-hidden="true" />
+          Loading {busyLabel}…
+        </span>
+      </div>
+    )}
     <header className="bar" aria-busy={pending}>
       <div className="client">
         <div className="c-logo" aria-hidden="true">
@@ -159,6 +175,7 @@ export function KzClientBar({
         </Link>
       </div>
     </header>
+    </>
   );
 }
 
