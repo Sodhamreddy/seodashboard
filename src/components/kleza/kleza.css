@@ -63,6 +63,8 @@
 .kz .btn.primary {background:#1D4ED8;border-color:#1D4ED8;color:#fff}
 .kz .btn.primary:hover {background:#1E40AF;color:#fff}
 .kz .btn.sm {min-height:32px;padding:0 10px;font-size:13px}
+.kz .btn:disabled, .kz .btn:disabled:hover {opacity:.5;cursor:not-allowed}
+.kz .btn.primary:disabled:hover {background:#1D4ED8}
 .kz .page-h {display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-end}
 .kz h2 {margin:0;font-size:26px;font-family:Sora,"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em}
 .kz .page-h p {margin:4px 0 0;color:#475569;font-size:14px}
@@ -287,4 +289,25 @@
   .kz .rp-tab {width:auto;flex:none;white-space:nowrap}
   .kz .rp-tab.rp-gap {margin-top:0}
   .kz .rp-tab.rp-gap::before {display:none}
+}
+
+/* Reports & History · email: greeting, subject, and the Email preview tab. */
+.kz .em-greet {display:flex;align-items:center;gap:8px;color:#334155;font-weight:500}
+.kz .em-greet input {flex:1;min-width:0}
+.kz .em-subj {display:grid;gap:2px;font-size:12.5px;color:#64748B}
+.kz .em-subj b {font-size:13.5px;color:#0F172A;font-weight:600;overflow-wrap:anywhere}
+.kz .mp {border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;background:#fff}
+.kz .mp-head {margin:0;padding:14px 18px;display:grid;gap:6px;border-bottom:1px solid #EEF2F6;background:#F8FAFC;font-size:13.5px}
+.kz .mp-head > div {display:grid;grid-template-columns:64px minmax(0,1fr);gap:10px}
+.kz .mp-head dt {color:#64748B}
+.kz .mp-head dd {margin:0;color:#0F172A;overflow-wrap:anywhere}
+.kz .mp-att {display:inline-flex;align-items:center;gap:8px;max-width:calc(100% - 36px);margin:14px 18px 0;padding:6px 12px 6px 6px;border:1px solid #E2E8F0;border-radius:8px;font-size:13px;color:#334155;overflow-wrap:anywhere}
+.kz .mp-pdf {flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:5px;background:#DC2626;color:#fff;font-size:9px;font-weight:700;letter-spacing:.02em}
+.kz .mp-body {padding:8px 18px 14px}
+.kz .mp-body iframe {display:block;width:100%;border:0;background:#fff}
+@media (max-width:600px) {
+  .kz .mp-head {padding:12px 14px}
+  .kz .mp-head > div {grid-template-columns:52px minmax(0,1fr)}
+  .kz .mp-body {padding:6px 12px 12px}
+  .kz .mp-att {margin:12px 14px 0;max-width:calc(100% - 28px)}
 }

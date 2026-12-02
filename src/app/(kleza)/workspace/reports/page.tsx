@@ -4,6 +4,7 @@ import { KzWorkspaceBar } from '@/components/kleza/KzClientBar';
 import { loadOverview } from '@/lib/kleza/data';
 import { resolvePeriod } from '@/lib/kleza/period';
 import { smtpSettings } from '@/lib/kleza/mailer';
+import { emailDraft } from '@/lib/kleza/report-email';
 import { REPORT_SECTIONS, listReports, type ReportSectionKey } from '@/lib/kleza/reports';
 import { ReportBuilder, type SectionAvailability } from './ReportBuilder';
 
@@ -76,8 +77,13 @@ export default async function ReportsPage({
         history={history}
         brief={data.brief.text}
         liveSources={liveSources}
-        recipients={{ to: data.ctx.client?.reportTo ?? '', cc: data.ctx.client?.reportCc ?? '' }}
-        mail={{ ready: smtp.ready, note: smtp.note, alwaysCc: smtp.alwaysCc }}
+        recipients={{
+          to: data.ctx.client?.reportTo ?? '',
+          cc: data.ctx.client?.reportCc ?? '',
+          greeting: data.ctx.client?.reportGreeting ?? '',
+        }}
+        email={emailDraft(data)}
+        mail={{ ready: smtp.ready, note: smtp.note, alwaysCc: smtp.alwaysCc, from: smtp.from, sender: smtp.senderName }}
       />
     </>
   );

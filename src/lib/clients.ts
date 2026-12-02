@@ -48,6 +48,8 @@ export type Client = {
   reportTo?: string;
   /** Copied on every report email. */
   reportCc?: string;
+  /** The name after "Hi" in the report email ("Nikhil"); without it, "Hello,". */
+  reportGreeting?: string;
   /**
    * Keywords tracked for this client, each with an optional search location.
    * Edited in Settings as `Location | Keyword` lines; the SERP page checks
@@ -118,6 +120,7 @@ export async function updateClientProviders(
     facebookPageId?: string;
     reportTo?: string;
     reportCc?: string;
+    reportGreeting?: string;
     keywords?: TrackedKeyword[];
   },
 ): Promise<Client | { error: string }> {
@@ -155,6 +158,10 @@ export async function updateClientProviders(
     const bad = invalidEmails(list);
     if (bad.length) return { error: `Not an email address: ${bad.join(', ')}` };
     client[field] = list.length ? formatEmails(list) : undefined;
+  }
+  if ('reportGreeting' in patch) {
+    // A name, not an address: "Hi Nikhil," wants "Nikhil", without a trailing comma.
+    client.reportGreeting = clean(patch.reportGreeting)?.replace(/^(hi|hello|dear)\s+/i, '').replace(/[,\s]+$/, '').slice(0, 80) || undefined;
   }
   if ('keywords' in patch) {
     // An empty list clears the field, so "no keywords" has one representation.

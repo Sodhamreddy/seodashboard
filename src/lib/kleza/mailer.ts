@@ -27,6 +27,8 @@ export function smtpSettings() {
     user,
     pass,
     from,
+    /** The display name in REPORT_FROM ("Kleza Solutions <…>"): the email's sign-off. */
+    senderName: from.match(/^\s*"?([^"<]*?)"?\s*<[^>]*>\s*$/)?.[1]?.trim() ?? '',
     alwaysCc: parseEmails(process.env.REPORT_CC),
     ready: missing.length === 0,
     /** Phrased as the fix. */

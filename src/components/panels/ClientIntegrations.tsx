@@ -76,6 +76,12 @@ const CLIENT_PROVIDER_FIELDS = [
     placeholder: 'account.manager@kleza.io',
     hint: 'Copied on every report email for this client. Separate several with a comma or space.',
   },
+  {
+    key: 'reportGreeting' as const,
+    label: 'Report email — greeting name',
+    placeholder: 'Nikhil',
+    hint: 'The email opens “Hi Nikhil,”. Left blank, it opens “Hello,”.',
+  },
 ];
 
 /**
@@ -295,6 +301,7 @@ export function ClientIntegrations({
           facebookPageId: client.facebookPageId ?? '',
           reportTo: client.reportTo ?? '',
           reportCc: client.reportCc ?? '',
+          reportGreeting: client.reportGreeting ?? '',
           keywordText: keywordText.get(client.id) ?? '',
         }),
       });

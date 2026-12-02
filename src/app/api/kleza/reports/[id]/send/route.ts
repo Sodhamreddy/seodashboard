@@ -14,9 +14,10 @@ export const maxDuration = 300;
 /**
  * Emails a saved report as a PDF to its client.
  *
- * Body (optional): `{ to?: string, cc?: string }` — typed lists that override
- * the client's saved recipients for this one send. Without them it uses the
- * client's "Report email — To/CC" from Settings, plus REPORT_CC.
+ * Body (optional): `{ to?: string, cc?: string, greeting?: string }` — typed
+ * lists that override the client's saved recipients for this one send, and the
+ * name after "Hi". Without them it uses the client's "Report email" fields from
+ * Settings, plus REPORT_CC.
  */
 export async function POST(request: Request, { params }: { params: { id: string } }) {
   const entry = await getReport(params.id);
@@ -25,7 +26,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   const smtp = smtpSettings();
   if (!smtp.ready) return NextResponse.json({ error: smtp.note }, { status: 503 });
 
-  const body = (await request.json().catch(() => ({}))) as { to?: unknown; cc?: unknown };
+  const body = (await request.json().catch(() => ({}))) as { to?: unknown; cc?: unknown; greeting?: unknown };
   const client = (await loadClients()).find((candidate) => candidate.domain === entry.domain);
   const to = parseEmails(typeof body.to === 'string' ? body.to : client?.reportTo);
   const cc = parseEmails([...parseEmails(typeof body.cc === 'string' ? body.cc : client?.reportCc), ...smtp.alwaysCc]).filter(
@@ -47,7 +48,8 @@ export async function POST(request: Request, { params }: { params: { id: string 
       renderPdf(new URL(request.url).origin, reportUrl(entry)),
       loadOverview(periodForEntry(entry), entry.domain),
     ]);
-    const mail = reportEmail(overview);
+    const greeting = (typeof body.greeting === 'string' ? body.greeting : (client?.reportGreeting ?? '')).trim().slice(0, 80);
+    const mail = reportEmail(overview, { greeting, sender: smtp.senderName });
     const result = await sendMail({
       to,
       cc,

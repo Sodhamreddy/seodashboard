@@ -17,6 +17,8 @@ export function KzScreen({
   views,
   panels,
   actions,
+  view: shownView,
+  onViewChange,
 }: {
   title: string;
   subtitle: ReactNode;
@@ -26,8 +28,16 @@ export function KzScreen({
   panels: ReactNode[];
   /** Extra controls beside the segments. */
   actions?: ReactNode;
+  /** Controlled: the shown view, for a screen that switches views itself. */
+  view?: number;
+  onViewChange?: (view: number) => void;
 }) {
-  const [view, setView] = useState(0);
+  const [ownView, setOwnView] = useState(0);
+  const view = shownView ?? ownView;
+  const setView = (next: number) => {
+    setOwnView(next);
+    onViewChange?.(next);
+  };
   const [showNotes, setShowNotes] = useState(false);
 
   return (

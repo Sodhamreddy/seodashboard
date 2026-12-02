@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { KzEmailField, toEmailValue } from '@/components/kleza/KzEmailField';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzScreen } from '@/components/kleza/KzScreen';
+import { greetingLine, renderEmail, type EmailDraft } from '@/lib/kleza/email-render';
 import { invalidEmails, parseEmails } from '@/lib/kleza/emails';
 import type { Month } from '@/lib/kleza/period';
 import type { ReportEntry, ReportSectionDef, ReportSectionKey } from '@/lib/kleza/reports';
@@ -54,6 +55,7 @@ export function ReportBuilder({
   brief,
   liveSources,
   recipients,
+  email,
   mail,
 }: {
   clients: BuilderClient[];
@@ -68,10 +70,15 @@ export function ReportBuilder({
   /** The month in brief for the selected client, as the report will open with it. */
   brief: string;
   liveSources: string[];
-  /** The selected client's saved report recipients (Settings → Client integrations). */
-  recipients: { to: string; cc: string };
-  /** Whether SMTP is configured, and what is missing if not; REPORT_CC always copied. */
-  mail: { ready: boolean; note: string; alwaysCc: string[] };
+  /** The selected client's saved report recipients and greeting name (Settings → Client integrations). */
+  recipients: { to: string; cc: string; greeting: string };
+  /** The email that goes with the PDF, for this client and months. */
+  email: EmailDraft;
+  /**
+   * Whether SMTP is configured, and what is missing if not; REPORT_CC always
+   * copied; the From line and its display name, which signs the email.
+   */
+  mail: { ready: boolean; note: string; alwaysCc: string[]; from: string; sender: string };
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -85,6 +92,8 @@ export function ReportBuilder({
   const [onlyThis, setOnlyThis] = useState(false);
   const [to, setTo] = useState(() => toEmailValue(recipients.to));
   const [cc, setCc] = useState(() => toEmailValue(recipients.cc));
+  const [greeting, setGreeting] = useState(recipients.greeting);
+  const [view, setView] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -99,6 +108,11 @@ export function ReportBuilder({
   const toList = parseEmails(to);
   const ccList = parseEmails(cc);
   const badEmails = invalidEmails([...toList, ...ccList]);
+  // As the send route copies them: typed CC plus REPORT_CC, minus anyone in To.
+  const ccShown = parseEmails([...ccList, ...mail.alwaysCc]).filter((address) => !toList.includes(address));
+  const canSend = mail.ready && !busy && sending === null && toList.length > 0 && !badEmails.length && selected.length > 0;
+  const emailHtml = useMemo(() => renderEmail(email, { greeting, sender: mail.sender }).html, [email, greeting, mail.sender]);
+  const [emailHeight, setEmailHeight] = useState(520);
 
   /* PDF preview: side tabs pick the section the frame shows. */
   const tabs: { key: string; label: string; ready: boolean; extra?: boolean }[] = [
@@ -188,7 +202,7 @@ export function ReportBuilder({
       const response = await fetch(`/api/kleza/reports/${encodeURIComponent(id)}/send`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(override ? { to, cc } : {}),
+        body: JSON.stringify(override ? { to, cc, greeting } : {}),
       });
       const body = (await response.json().catch(() => null)) as { to?: string[]; cc?: string[]; error?: string } | null;
       if (!response.ok) throw new Error(body?.error ?? 'Could not send the report.');
@@ -259,6 +273,11 @@ export function ReportBuilder({
     } finally {
       setBusy(false);
     }
+  }
+
+  function sendNow() {
+    if (saved) void emailReport(saved.id, true);
+    else void generateAndEmail();
   }
 
   const forClient = history.filter((entry) => entry.domain === domain);
@@ -412,23 +431,36 @@ export function ReportBuilder({
             <KzEmailField label="To" value={to} onChange={setTo} placeholder="owner@client.com, manager@client.com" />
             <KzEmailField label="CC" value={cc} onChange={setCc} placeholder="team@client.com" />
             {mail.alwaysCc.length > 0 && <span className="foot-note">Always copied: {mail.alwaysCc.join(', ')}</span>}
-            {mail.ready ? (
-              <div className="actions">
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => (saved ? emailReport(saved.id, true) : generateAndEmail())}
-                  disabled={busy || sending !== null || !toList.length || badEmails.length > 0 || !selected.length}
-                >
+            <label className="fld">
+              <span>Greeting</span>
+              <span className="em-greet">
+                <span aria-hidden="true">Hi</span>
+                <input type="text" value={greeting} onChange={(event) => setGreeting(event.target.value)} placeholder="Nikhil" maxLength={80} />
+              </span>
+              <span className="em-hint">
+                Opens “{greetingLine(greeting)}”{recipients.greeting ? '' : ' · save a default under Settings → Client integrations'}
+              </span>
+            </label>
+            <div className="em-subj">
+              <span>Subject</span>
+              <b>{email.subject}</b>
+            </div>
+            <div className="actions">
+              {mail.ready && (
+                <button type="button" className="btn primary" onClick={sendNow} disabled={!canSend}>
                   {sending ? 'Rendering PDF and sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
                 </button>
-                {toList.length > 0 && !badEmails.length && (
-                  <span className="foot-note" style={{ alignSelf: 'center' }}>
-                    {toList.length + ccList.length} {toList.length + ccList.length === 1 ? 'recipient' : 'recipients'}
-                  </span>
-                )}
-              </div>
-            ) : (
+              )}
+              <button type="button" className="btn" onClick={() => setView(2)}>
+                Preview email
+              </button>
+              {mail.ready && toList.length > 0 && !badEmails.length && (
+                <span className="foot-note" style={{ alignSelf: 'center' }}>
+                  {toList.length + ccShown.length} {toList.length + ccShown.length === 1 ? 'recipient' : 'recipients'}
+                </span>
+              )}
+            </div>
+            {!mail.ready && (
               <p className="foot-note" style={{ margin: 0, color: '#92400E' }}>
                 {mail.note}
               </p>
@@ -565,6 +597,83 @@ export function ReportBuilder({
     </section>
   );
 
+  /* ── Email preview ───────────────────────────────────────────────── */
+  const emailPanel = (
+    <section className="card">
+      <div className="card-h">
+        <div>
+          <h3>Email preview</h3>
+          <div className="card-sub">
+            What {client.name} receives with the PDF · {periodText} · recipients and greeting are set on the Generate tab
+          </div>
+        </div>
+        <div className="actions">
+          <button type="button" className="btn sm" onClick={() => setView(0)}>
+            Edit recipients
+          </button>
+          {mail.ready && (
+            <button type="button" className="btn sm primary" onClick={sendNow} disabled={!canSend}>
+              {sending ? 'Sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
+            </button>
+          )}
+        </div>
+      </div>
+      {(sendResult || error) && (
+        <p role="status" className={sendResult?.ok && !error ? 'good' : 'bad'} style={{ margin: '0 0 12px', fontSize: 13.5 }}>
+          {error || sendResult?.text}
+        </p>
+      )}
+      <div className="mp">
+        <dl className="mp-head">
+          <div>
+            <dt>From</dt>
+            <dd>{mail.from || <span className="muted">Not set up: {mail.note}</span>}</dd>
+          </div>
+          <div>
+            <dt>To</dt>
+            <dd>{toList.length ? toList.join('; ') : <span className="muted">No recipient yet</span>}</dd>
+          </div>
+          {ccShown.length > 0 && (
+            <div>
+              <dt>Cc</dt>
+              <dd>{ccShown.join('; ')}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Subject</dt>
+            <dd>
+              <b>{email.subject}</b>
+            </dd>
+          </div>
+        </dl>
+        <div className="mp-att" title="Attached when the email is sent">
+          <span className="mp-pdf" aria-hidden="true">
+            PDF
+          </span>
+          {email.filename}
+        </div>
+        <div className="mp-body">
+          <iframe
+            title={`Email to ${client.name}`}
+            // No scripts; same origin only so the frame can be measured to fit.
+            sandbox="allow-same-origin"
+            srcDoc={emailHtml}
+            style={{ height: emailHeight }}
+            onLoad={(event) => {
+              const doc = event.currentTarget.contentDocument;
+              if (doc) setEmailHeight(Math.min(Math.max(doc.documentElement.scrollHeight + 8, 160), 8000));
+            }}
+          />
+        </div>
+      </div>
+      {email.skipped.length > 0 && (
+        <p className="foot-note" style={{ margin: '12px 0 0' }}>
+          Not in this email: no data for {client.name} from {email.skipped.join(', ')}. Each appears here once it is connected.
+        </p>
+      )}
+    </section>
+  );
+
   /* ── History ─────────────────────────────────────────────────────── */
   const historyPanel = (
     <section className="card">
@@ -657,8 +766,10 @@ export function ReportBuilder({
     <KzScreen
       title="Reports & History"
       subtitle="Generate, preview and reopen monthly client reports"
-      views={['Generate', 'PDF preview', 'History']}
-      panels={[generatePanel, previewPanel, historyPanel]}
+      views={['Generate', 'PDF preview', 'Email preview', 'History']}
+      panels={[generatePanel, previewPanel, emailPanel, historyPanel]}
+      view={view}
+      onViewChange={setView}
     />
   );
 }
