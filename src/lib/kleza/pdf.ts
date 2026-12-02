@@ -57,9 +57,33 @@ function footerTemplate(): string {
   return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span><span class="title"></span> · Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 }
 
+/** Hosts only this machine can reach. */
+const LOOPBACK = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/i;
+
+/**
+ * Where this machine's Chrome loads the report from.
+ *
+ * Not simply the origin the request arrived on. Behind nginx that origin is
+ * `https://localhost:7002`: Next takes the scheme from nginx's
+ * X-Forwarded-Proto and the host from the upstream address, so Chrome tried
+ * TLS against Node's plain-HTTP port and every PDF failed with
+ * net::ERR_SSL_PROTOCOL_ERROR. Chrome runs beside Node, so it goes to Node
+ * directly over loopback: the port `next start` / `next dev` records in PORT
+ * once listening, else the request's origin with a loopback host put back on
+ * plain http.
+ */
+function printOrigin(requestOrigin: string): string {
+  const port = process.env.PORT?.trim();
+  if (port && /^\d+$/.test(port)) return `http://127.0.0.1:${port}`;
+  const url = new URL(requestOrigin);
+  if (LOOPBACK.test(url.hostname)) url.protocol = 'http:';
+  return url.origin;
+}
+
 /**
  * Renders `${origin}${path}` (e.g. `/client-report?id=r_…`) to A4 PDF bytes.
- * `origin` is this server as the request reached it.
+ * `origin` is this server as the request reached it; Chrome is pointed at
+ * this server's loopback address instead (see printOrigin).
  */
 export async function renderPdf(origin: string, path: string): Promise<Buffer> {
   const executablePath = chromePath();
@@ -78,7 +102,7 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
   });
   try {
     const page = await browser.newPage();
-    const url = new URL(path, origin);
+    const url = new URL(path, printOrigin(origin));
     await page.setCookie({
       name: SESSION_COOKIE,
       value: await createSessionToken('report-pdf'),
