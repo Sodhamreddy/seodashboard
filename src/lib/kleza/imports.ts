@@ -12,7 +12,16 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { emptyWorkbookData, type ImportWarning, type ParsedWorkbook, type SheetMapping, type WorkbookData } from './workbook';
+import {
+  emptyWorkbookData,
+  parseWorkbook,
+  PARSER_VERSION,
+  type ImportWarning,
+  type ParsedWorkbook,
+  type SheetMapping,
+  type WorkbookData,
+} from './workbook';
+import { readWorkbook } from './xlsx';
 
 const ROOT = join(process.cwd(), '.data', 'imports');
 const safe = (value: string) => value.replace(/[^a-z0-9._-]+/gi, '_').toLowerCase();
@@ -29,6 +38,8 @@ export type ImportSummary = {
   names: string[];
   sheets: SheetMapping[];
   warnings: ImportWarning[];
+  /** The parser that read it (absent: before versioning). */
+  parser?: number;
 };
 
 export type ImportRecord = ImportSummary & { data: WorkbookData };
@@ -64,6 +75,7 @@ export async function saveImport(
     names: parsed.names,
     sheets: parsed.sheets,
     warnings: parsed.warnings,
+    parser: PARSER_VERSION,
     data: parsed.data,
   };
   const dir = dirOf(domain);
@@ -85,13 +97,39 @@ async function readRecords(domain: string): Promise<ImportRecord[]> {
       .filter((name) => /^imp_[a-z0-9]+\.json$/.test(name))
       .map(async (name) => {
         try {
-          return JSON.parse(await readFile(join(dirOf(domain), name), 'utf8')) as ImportRecord;
+          const record = JSON.parse(await readFile(join(dirOf(domain), name), 'utf8')) as ImportRecord;
+          return (record.parser ?? 1) < PARSER_VERSION ? await reparse(domain, record) : record;
         } catch {
           return null;
         }
       }),
   );
   return records.filter((r): r is ImportRecord => r != null).sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt));
+}
+
+/**
+ * An upload read by an older parser, read again from its saved file and
+ * stored back; the upload keeps its id, name and time. If the file is gone
+ * or no longer parses, the stored reading stands.
+ */
+async function reparse(domain: string, record: ImportRecord): Promise<ImportRecord> {
+  try {
+    const original = await readFile(join(dirOf(domain), `${record.id}.xlsx`));
+    const parsed = parseWorkbook(readWorkbook(original));
+    const next: ImportRecord = {
+      ...record,
+      months: parsed.months,
+      names: parsed.names,
+      sheets: parsed.sheets,
+      warnings: parsed.warnings,
+      parser: PARSER_VERSION,
+      data: parsed.data,
+    };
+    await writeFile(join(dirOf(domain), `${record.id}.json`), JSON.stringify(next), 'utf8');
+    return next;
+  } catch {
+    return record;
+  }
 }
 
 /** Uploads for a client, newest first, without their data. */

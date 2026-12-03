@@ -6,9 +6,9 @@ import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildAnalyst } from '@/lib/kleza/analyst';
-import { loadOverview } from '@/lib/kleza/data';
+import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { fmt, isLive, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { periodQuery } from '@/lib/kleza/period';
 
 export const metadata: Metadata = { title: 'Overview · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
 type Search = { month?: string | string[]; compare?: string | string[] };
 
 export default async function OverviewPage({ searchParams }: { searchParams?: Search }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const data = await loadOverview(period);
   const pack = buildAnalyst(data);
   const { month, compare } = period;

@@ -101,6 +101,52 @@
 .kz .lg {display:inline-flex;gap:6px;align-items:center}
 .kz .sw {width:10px;height:10px;border-radius:3px;display:inline-block}
 .kz .chart {width:100%;height:auto;display:block}
+/* Fluid charts: the plot fills the card at a fixed height; type and marks keep their size. */
+.kz .fc-fig {container:kzchart / inline-size}
+.kz .fc {display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;padding-top:18px}
+.kz .fc.fc-line {padding-top:10px}
+.kz .fc-y {display:flex;flex-direction:column;justify-content:space-between;margin:-7px 0;font-size:11.5px;line-height:14px;color:#64748B;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kz .fc-plot {position:relative;min-width:0}
+.kz .fc-grid {position:absolute;left:0;right:0;height:1px;background:#EEF2F6;transform:translateY(50%)}
+.kz .fc-grid.base {background:#CBD5E1}
+.kz .fc-cols {position:absolute;inset:0;display:grid}
+.kz .fc-col {display:flex;align-items:flex-end;justify-content:center;gap:4px;min-width:0;padding:0 6px}
+.kz .fc-bar {position:relative;flex:0 1 var(--fc-bw);min-width:4px;min-height:2px;border-radius:4px 4px 0 0}
+.kz .fc-bar.fc-none {min-height:0;height:0}
+.kz .fc-n1 {--fc-bw:44px}
+.kz .fc-n2 {--fc-bw:38px}
+.kz .fc-n3 {--fc-bw:32px}
+.kz .fc-v {position:absolute;bottom:100%;left:50%;transform:translateX(-50%);margin-bottom:4px;font-size:11px;line-height:1;color:#334155;white-space:nowrap;font-variant-numeric:tabular-nums;pointer-events:none}
+.kz .fc-x {grid-column:2;display:grid;padding-top:8px;font-size:12px;line-height:1.3;color:#475569;text-align:center}
+.kz .fc-x span {padding:0 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:ellipsis}
+.kz .fc-pts {position:absolute;inset:0 12px}
+.kz .fc-pts svg {position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.kz .fc-dot {position:absolute;width:10px;height:10px;box-sizing:border-box;border:2.5px solid;border-radius:50%;background:#fff;transform:translate(-50%,50%)}
+.kz .fc-dot::after {content:'';position:absolute;inset:-7px;border-radius:50%}
+.kz .fc-xl {grid-column:2;position:relative;height:26px;margin:0 12px;font-size:12px;color:#475569}
+.kz .fc-xl span {position:absolute;top:8px;transform:translateX(-50%);white-space:nowrap}
+/* A card too narrow for full-width bars (fc-wN: N hundred px): values for the
+   reporting month only, and with many months only the last one's. */
+@container kzchart (max-width:299px) {.kz .fc-w3 .fc-v:not(.fc-cur) {display:none} .kz .fc-w3.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:399px) {.kz .fc-w4 .fc-v:not(.fc-cur) {display:none} .kz .fc-w4.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:499px) {.kz .fc-w5 .fc-v:not(.fc-cur) {display:none} .kz .fc-w5.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:599px) {.kz .fc-w6 .fc-v:not(.fc-cur) {display:none} .kz .fc-w6.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:699px) {.kz .fc-w7 .fc-v:not(.fc-cur) {display:none} .kz .fc-w7.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:799px) {.kz .fc-w8 .fc-v:not(.fc-cur) {display:none} .kz .fc-w8.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:899px) {.kz .fc-w9 .fc-v:not(.fc-cur) {display:none} .kz .fc-w9.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:999px) {.kz .fc-w10 .fc-v:not(.fc-cur) {display:none} .kz .fc-w10.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1099px) {.kz .fc-w11 .fc-v:not(.fc-cur) {display:none} .kz .fc-w11.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1199px) {.kz .fc-w12 .fc-v:not(.fc-cur) {display:none} .kz .fc-w12.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1299px) {.kz .fc-w13 .fc-v:not(.fc-cur) {display:none} .kz .fc-w13.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1399px) {.kz .fc-w14 .fc-v:not(.fc-cur) {display:none} .kz .fc-w14.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1499px) {.kz .fc-w15 .fc-v:not(.fc-cur) {display:none} .kz .fc-w15.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:1599px) {.kz .fc-w16 .fc-v:not(.fc-cur) {display:none} .kz .fc-w16.fc-many .fc-col:not(:last-child) .fc-v {display:none}}
+@container kzchart (max-width:520px) {
+  .kz .fc-col {padding:0 2px;gap:2px}
+  .kz .fc-x {font-size:11px}
+  .kz .fc-x span {padding:0 1px}
+  .kz .fc-many.fc-line .fc-xl span:nth-child(even) {visibility:hidden}
+}
 .kz .hbars {display:flex;flex-direction:column;gap:9px}
 .kz .hb {display:grid;grid-template-columns:minmax(90px,170px) 1fr auto;gap:10px;align-items:center;font-size:13px}
 .kz .hb-l {color:#334155;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -360,6 +406,36 @@
 @media (max-width:1100px) {
   .kz .sh-platform {grid-template-columns:minmax(0,1fr)}
 }
+/* A social platform on the dashboard: tiles, ranked bars, the post table folded away. */
+.kz .sh-block {display:flex;flex-direction:column;gap:14px}
+/* Four even tiles, so a platform with one figure (TikTok) keeps a tile's width. */
+.kz .kstrip.sh-tiles, .kz .app .kstrip.sh-tiles {grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px) {
+  .kz .kstrip.sh-tiles, .kz .app .kstrip.sh-tiles {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+.kz .sh-panel {border:1px solid #E2E8F0;border-radius:12px;padding:14px 16px;background:#fff}
+.kz .sh-panel-h {display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:#0F172A;margin-bottom:12px}
+.kz .sh-panel-h .muted {font-size:12px}
+.kz .sh-panel .hbars {gap:12px}
+.kz .sh-panel .hb {grid-template-columns:minmax(110px,210px) 1fr auto}
+.kz .sh-panel .hb-l .sh-meta {overflow:hidden;text-overflow:ellipsis}
+/* Phones: the label and figure on one line, the bar full width beneath. */
+@media (max-width:600px) {
+  .kz .sh-panel .hb {grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
+  .kz .sh-panel .hb-l {grid-column:1;grid-row:1}
+  .kz .sh-panel .hb-v {grid-column:2;grid-row:1}
+  .kz .sh-panel .hb-t {grid-column:1 / -1;grid-row:2}
+}
+.kz .sh-mini {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kz .sh-mini-l {font-size:12px;color:#64748B;font-weight:600}
+.kz .sh-mini-n {font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:19px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum" 1;margin-top:2px}
+.kz .sh-more {border:1px solid #E2E8F0;border-radius:12px;padding:0}
+.kz .sh-more > summary {cursor:pointer;list-style:none;padding:11px 16px;font-size:13.5px;font-weight:600;color:#1D4ED8;display:flex;align-items:center;gap:8px}
+.kz .sh-more > summary::-webkit-details-marker {display:none}
+.kz .sh-more > summary::before {content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+.kz .sh-more[open] > summary::before {transform:rotate(45deg)}
+.kz .sh-more[open] > summary {border-bottom:1px solid #E2E8F0}
+.kz .sh-more .tbl-wrap {border:0;border-radius:0 0 12px 12px}
 
 /* ══════════════════════════════════════════════════════════════════════
  * Kleza theme. The canvas's layouts, dressed in the Kleza brand: a navy

@@ -1,5 +1,5 @@
 /**
- * The workbook's tables, drawn from the app's data: GA4 channels for three
+ * The workbook's tables, drawn from the app's data: website channels for three
  * months side by side, Google Ads campaign tables per month, Yelp's period
  * table and call log, a block per social platform, and the city keyword grid.
  * The same components render on the client screens and in the PDF report.
@@ -16,7 +16,7 @@ import {
   type PlatformSheet,
 } from '@/lib/kleza/sheets';
 import type { SerpImport, YelpCall, YelpMonth } from '@/lib/kleza/workbook';
-import { KZ_COLORS, KzBarChart } from './KzCharts';
+import { KZ_COLORS, KzBarChart, KzBarChartPrint } from './KzCharts';
 
 const int = (v: number | null | undefined) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
 const pct = (v: number | null | undefined, digits = 2) => (v == null ? '—' : `${v.toFixed(digits)}%`);
@@ -80,22 +80,31 @@ export function KzChannelGrid({ grid }: { grid: ChannelGrid }) {
   );
 }
 
-/** Users and engagement rate by channel, the three months side by side. */
-export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: ChannelGrid; top?: number; height?: number }) {
+/** Users, sessions and engagement rate by channel, the three months side by side. */
+export function KzChannelCharts({ grid, top = 6, height = 210, print = false }: { grid: ChannelGrid; top?: number; height?: number; print?: boolean }) {
+  const Bars = print ? KzBarChartPrint : KzBarChart;
   const channels = grid.channels.slice(0, top);
   const oldestFirst = [...grid.months].reverse();
   const colors = MONTH_COLORS.slice(-oldestFirst.length);
   return {
     users: (
-      <KzBarChart
+      <Bars
         height={height}
         label="Users by channel, last three months"
         categories={channels}
         series={oldestFirst.map((m, i) => ({ name: m.label, color: colors[i], values: channels.map((c) => grid.cells[m.key][c]?.users ?? null) }))}
       />
     ),
+    sessions: (
+      <Bars
+        height={height}
+        label="Sessions by channel, last three months"
+        categories={channels}
+        series={oldestFirst.map((m, i) => ({ name: m.label, color: colors[i], values: channels.map((c) => grid.cells[m.key][c]?.sessions ?? null) }))}
+      />
+    ),
     engagement: (
-      <KzBarChart
+      <Bars
         height={height}
         label="Engagement rate by channel, last three months"
         categories={channels}
@@ -152,40 +161,40 @@ export function KzCampaignMonths({ tables }: { tables: CampaignMonthTable[] }) {
                   </td>
                 </tr>
               ) : (
-                campaigns.map((c) => (
-                  <tr key={c.id || c.name}>
+                campaigns.map((c, i) => (
+                  <tr key={`${c.name}-${i}`}>
                     <td>
                       {c.name}
                       <div className="muted sh-meta">
-                        {c.status === 'paused' ? 'Paused' : 'Enabled'} · {c.channel}
+                        {c.status} · {c.type}
                       </div>
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {c.dailyBudget > 0 ? money(c.dailyBudget) : '—'}
-                      <div className="muted sh-meta">{c.budgetPeriod ?? 'Daily'}</div>
+                      {c.budget != null ? money(c.budget) : '—'}
+                      {c.budgetType && <div className="muted sh-meta">{c.budgetType}</div>}
                     </td>
                     <td>{c.bidStrategy ?? '—'}</td>
                     <td className="num">{int(c.impressions)}</td>
                     <td className="num">{int(c.clicks)}</td>
-                    <td className="num">{c.videoViews ? int(c.videoViews) : '—'}</td>
-                    <td className="num">{c.impressions ? pct(c.ctr) : '—'}</td>
-                    <td className="num">{c.clicks ? money(c.spend / c.clicks) : '—'}</td>
-                    <td className="num">{money(c.spend)}</td>
-                    <td className="num">{formatValue(c.conversions, 'dec')}</td>
-                    <td className="num">{c.phoneCalls ? int(c.phoneCalls) : '—'}</td>
+                    <td className="num">{c.views ? int(c.views) : '—'}</td>
+                    <td className="num">{pct(c.ctr)}</td>
+                    <td className="num">{money(c.avgCost)}</td>
+                    <td className="num">{money(c.cost)}</td>
+                    <td className="num">{c.conversions == null ? '—' : formatValue(c.conversions, 'dec')}</td>
+                    <td className="num">{c.phoneCalls == null ? '—' : int(c.phoneCalls)}</td>
                   </tr>
                 ))
               )}
               <tr className="total">
-                <td colSpan={3}>Total: campaigns</td>
+                <td colSpan={3}>Total: Campaigns</td>
                 <td className="num">{int(total.impressions)}</td>
                 <td className="num">{int(total.clicks)}</td>
                 <td className="num">{total.views ? int(total.views) : '—'}</td>
                 <td className="num">{pct(total.ctr)}</td>
-                <td className="num">{total.avgCost == null ? '—' : money(total.avgCost)}</td>
+                <td className="num">{money(total.avgCost)}</td>
                 <td className="num">{money(total.cost)}</td>
-                <td className="num">{formatValue(total.conversions, 'dec')}</td>
-                <td className="num">{total.calls ? int(total.calls) : '—'}</td>
+                <td className="num">{total.conversions == null ? '—' : formatValue(total.conversions, 'dec')}</td>
+                <td className="num">{int(total.calls)}</td>
               </tr>
             </tbody>
           </table>
@@ -200,13 +209,14 @@ export function KzAdsMonthChart({ tables, height = 200 }: { tables: CampaignMont
   const months = [...tables].reverse();
   return (
     <KzBarChart
+      keep="column"
       height={height}
       label="Google Ads clicks and conversions by month"
       categories={months.map((t) => t.month.label)}
       series={[
-        { name: 'Clicks', values: months.map((t) => t.total.clicks) },
-        { name: 'Conversions', values: months.map((t) => t.total.conversions), color: KZ_COLORS[1] },
-        { name: 'Phone calls', values: months.map((t) => t.total.calls), color: KZ_COLORS[2] },
+        { name: 'Clicks', values: months.map((t) => t.total.clicks ?? 0) },
+        { name: 'Conversions', values: months.map((t) => t.total.conversions ?? 0), color: KZ_COLORS[1] },
+        { name: 'Phone calls', values: months.map((t) => t.total.calls ?? 0), color: KZ_COLORS[2] },
       ]}
     />
   );
@@ -265,15 +275,13 @@ const callTime = (at: string) => {
 };
 
 export function KzCallLog({ month, calls }: { month: Month; calls: YelpCall[] }) {
-  const timed = calls.filter((c) => c.seconds != null);
-  const avg = timed.length ? timed.reduce((s, c) => s + c.seconds!, 0) / timed.length : null;
   return (
     <div className="tbl-wrap">
       <table className="tbl" style={{ minWidth: 0 }}>
         <thead>
           <tr>
             <th colSpan={3} className="sh-month sh-left">
-              Calls received · {month.label} · {calls.length} call{calls.length === 1 ? '' : 's'} · average {formatValue(avg, 'dur')}
+              Calls received · {month.label} · {calls.length} call{calls.length === 1 ? '' : 's'}
             </th>
           </tr>
           <tr>

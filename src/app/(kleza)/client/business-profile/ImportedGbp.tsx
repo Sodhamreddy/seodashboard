@@ -1,12 +1,14 @@
 /**
  * Business Profile · Calls & visits from the monthly workbook's GMB Report
- * tab: phone calls and website visits per location, month against month.
+ * tab: the trend, then its table (each month's locations with phone calls and
+ * website visits, newest month first, as the tab lays them out).
  * Server component.
  */
 import Link from 'next/link';
-import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
-import { gbpMetrics, gbpSum, importGap, provenance } from '@/lib/kleza/imported-metrics';
+import { monthSpan } from '@/components/kleza/KzSheets';
+import { gbpSum, importGap, provenance } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import { change } from '@/lib/kleza/metrics';
 import { monthOf, type Period } from '@/lib/kleza/period';
@@ -19,7 +21,7 @@ function Delta({ value, prev }: { value: number | null; prev: number | null }) {
 }
 
 export function ImportedGbp({ view, period, domain }: { view: ImportedView; period: Period; domain: string }) {
-  const { month, compare } = period;
+  const { month } = period;
   const cur = view.gbp[month.key];
   if (!cur) {
     return (
@@ -28,18 +30,16 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       </KzNotConnected>
     );
   }
-  const prev = view.gbp[compare.key];
-  const m = gbpMetrics(view, period);
   const history = Object.keys(view.gbp).sort().reverse();
   const trail = period.trail.filter((t) => view.gbp[t.key]);
+  const file = view.from.gbp?.[month.key];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <KzKpiStrip metrics={[m.calls, m.visits, m.actions]} compareShort={compare.short} />
-
       <div className="split">
         <KzCard title="Monthly trend" sub={`${trail[0]?.short ?? month.short} – ${month.short} ${month.key.slice(0, 4)}`}>
           <KzBarChart
+            keep="column"
             label="Phone calls and website visits by month"
             categories={trail.map((t) => t.short)}
             series={[
@@ -65,43 +65,34 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
       </div>
 
-      <KzCard title="Location performance" sub={`${month.label} vs ${compare.label}`}>
+      <KzCard title="GMB Report" sub={`As sent to the client · ${file?.file ?? 'imported workbook'} · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
         <div className="tbl-wrap">
-          <table className="tbl">
+          <table className="tbl sh-grid">
             <thead>
               <tr>
-                <th>Store</th>
-                <th>Business</th>
+                <th>Period</th>
+                <th>Store code</th>
+                <th>Business name</th>
                 <th>Address</th>
-                <th className="num">Calls</th>
-                <th className="num">Δ</th>
-                <th className="num">Visits</th>
-                <th className="num">Δ</th>
+                <th className="num">Phone calls</th>
+                <th className="num">Website visits</th>
               </tr>
             </thead>
             <tbody>
-              {cur.locations.map((l) => {
-                const before = prev?.locations.find((p) => p.store === l.store);
-                return (
-                  <tr key={l.store}>
+              {[...trail].reverse().flatMap((t) =>
+                view.gbp[t.key].locations.map((l, i) => (
+                  <tr key={`${t.key}-${l.store}-${i}`}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <b>{monthSpan(t)}</b>
+                    </td>
                     <td>{l.store}</td>
                     <td>{l.name}</td>
                     <td className="muted">{l.address}</td>
-                    <td className="num">
-                      <b>{n(l.calls)}</b>
-                    </td>
-                    <td className="num">
-                      <Delta value={l.calls} prev={before?.calls ?? null} />
-                    </td>
-                    <td className="num">
-                      <b>{n(l.visits)}</b>
-                    </td>
-                    <td className="num">
-                      <Delta value={l.visits} prev={before?.visits ?? null} />
-                    </td>
+                    <td className="num">{n(l.calls)}</td>
+                    <td className="num">{n(l.visits)}</td>
                   </tr>
-                );
-              })}
+                )),
+              )}
             </tbody>
           </table>
         </div>

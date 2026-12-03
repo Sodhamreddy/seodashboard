@@ -382,7 +382,8 @@ export async function getGa4Report(
           dimensions: [{ name: 'sessionDefaultChannelGroup' }],
           metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'bounceRate' }],
           orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
-          limit: 10,
+          // Every channel (GA4 has about 20), so grouped rows add up.
+          limit: 25,
         }),
         runReport(property.id, accessToken, {
           dateRanges,

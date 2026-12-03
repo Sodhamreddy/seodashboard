@@ -10,12 +10,12 @@
  * left out of the email (and listed in `skipped` for the Reports screen),
  * never filled with a placeholder figure.
  */
-import { channelSessions, isOrganic, type OverviewData } from './data';
+import type { OverviewData } from './data';
 import { renderEmail, type EmailDraft, type EmailSection } from './email-render';
-import { cityRankingGroups, cityRankingSummary, costPerLead, gbpSum, OFF_META, platformOf } from './imported-metrics';
+import { cityRankingGroups, cityRankingSummary, costPerLead, gbpSum, OFF_META, platformBefore } from './imported-metrics';
 import { formatValue } from './metrics';
-import type { SocialPlatform } from './workbook';
-import type { Ga4Report } from '@/lib/providers/ga4';
+import { campaignMonth, channelMonth, OTHER_CHANNELS, type ChannelMonth } from './sheets';
+import type { SocialFigures, SocialPlatform } from './workbook';
 import type { SocialPost } from '@/lib/providers/meta';
 
 export type { EmailDraft } from './email-render';
@@ -44,45 +44,41 @@ function versus(now: number, before: number, show: (value: number) => string) {
 const shortDay = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-/** GA4's default channel groups, as a sentence names them. */
+/** The channel table's rows, as a sentence names them. */
 const CHANNEL_WORDS: Record<string, string> = {
   'Organic Search': 'organic',
   Direct: 'direct',
-  'Organic Social': 'social',
-  Referral: 'referral',
-  'Paid Search': 'paid search',
-  'Paid Social': 'paid social',
-  'Organic Maps': 'maps',
-  'Organic Video': 'video',
-  'Organic Shopping': 'shopping',
-  Email: 'email',
+  Social: 'social',
+  'Paid Traffic': 'paid',
+  'AI Assistant': 'AI assistant',
 };
-const isSocial = (channel: string) => channel === 'Organic Social';
 
-/* ── SEO / organic (GA4) ─────────────────────────────────────────────── */
+/* ── SEO / organic (the workbook's Google Analysis tab, or GA4) ──────── */
 
 function seoSection(data: OverviewData, prevName: string): EmailSection | null {
-  const { traffic, period } = data;
-  const cur = traffic.byKey[period.month.key];
-  if (traffic.status !== 'live' || !cur) return null;
-  const prev = traffic.byKey[period.compare.key] ?? null;
+  const { period, gaSource } = data;
+  if (!gaSource) return null;
+  // The same table as the report's channel section: a month the workbook
+  // covers reads as the workbook has it, other months as GA4 has them.
+  const cur = channelMonth(data.traffic, data.imported, period.month, gaSource);
+  if (!cur || cur.total.users == null || cur.total.sessions == null) return null;
+  const prev = channelMonth(data.traffic, data.imported, period.compare, gaSource);
+  const row = (table: ChannelMonth | null, name: string) => table?.rows.find((r) => r.channel === name) ?? null;
   const bullets: string[] = [];
 
-  const channels = data.channels
-    .filter((row) => row.cur > 0 && !/^unassigned$|^\(other\)$/i.test(row.channel))
+  const channels = cur.rows
+    .filter((r) => (r.sessions ?? 0) > 0 && r.channel !== OTHER_CHANNELS)
+    .sort((x, y) => (y.sessions ?? 0) - (x.sessions ?? 0))
     .slice(0, 3)
-    .map((row) => CHANNEL_WORDS[row.channel] ?? row.channel.toLowerCase());
-  let traffic1 = `Website traffic recorded ${plural(cur.totals.users, 'user')} and ${plural(cur.totals.sessions, 'session')}`;
+    .map((r) => CHANNEL_WORDS[r.channel] ?? r.channel.toLowerCase());
+  let traffic1 = `Website traffic recorded ${plural(cur.total.users, 'user')} and ${plural(cur.total.sessions, 'session')}`;
   if (channels.length > 1) traffic1 += ` across ${list(channels)} channels`;
   else if (channels.length === 1) traffic1 += `, mostly ${channels[0]} traffic`;
-  if (prev) traffic1 += `, ${versus(cur.totals.users, prev.totals.users, int)} users in ${prevName}`;
+  if (prev?.total.users != null) traffic1 += `, ${versus(cur.total.users, prev.total.users, int)} users in ${prevName}`;
   bullets.push(`${traffic1}.`);
 
-  // GA4 defines bounce rate as exactly 100% minus engagement rate.
-  const engagement = (report: Ga4Report | null) =>
-    report && report.totals.sessions > 0 ? Number((100 - report.totals.bounceRate).toFixed(2)) : null;
-  const rate = engagement(cur);
-  const prevRate = engagement(prev);
+  const rate = cur.total.engagementRate;
+  const prevRate = prev?.total.engagementRate ?? null;
   if (rate != null) {
     let line =
       prevRate == null
@@ -92,8 +88,8 @@ function seoSection(data: OverviewData, prevName: string): EmailSection | null {
           : rate < prevRate
             ? `Engagement rate fell to ${pct(rate)}, from ${pct(prevRate)} in ${prevName}`
             : `Engagement rate held at ${pct(rate)}, as in ${prevName}`;
-    const social = channelSessions(cur, isSocial);
-    const prevSocial = prev ? channelSessions(prev, isSocial) : null;
+    const social = row(cur, 'Social')?.sessions ?? 0;
+    const prevSocial = prev ? (row(prev, 'Social')?.sessions ?? 0) : null;
     if (social > 0 || (prevSocial ?? 0) > 0) {
       line +=
         prevSocial == null
@@ -107,8 +103,8 @@ function seoSection(data: OverviewData, prevName: string): EmailSection | null {
     bullets.push(`${line}.`);
   }
 
-  const organic = channelSessions(cur, isOrganic);
-  const prevOrganic = prev ? channelSessions(prev, isOrganic) : null;
+  const organic = row(cur, 'Organic Search')?.sessions ?? 0;
+  const prevOrganic = prev ? (row(prev, 'Organic Search')?.sessions ?? 0) : null;
   if (organic > 0 || (prevOrganic ?? 0) > 0) {
     bullets.push(
       `Organic search brought ${plural(organic, 'session')}${prevOrganic == null ? '' : `, ${versus(organic, prevOrganic, int)} in ${prevName}`}.`,
@@ -121,30 +117,44 @@ function seoSection(data: OverviewData, prevName: string): EmailSection | null {
 /* ── Google Ads ──────────────────────────────────────────────────────── */
 
 function adsSection(data: OverviewData, prevName: string): EmailSection | null {
-  const { ads, period } = data;
-  const cur = ads.byKey[period.month.key];
-  if (ads.status !== 'live' || !cur) return null;
-  const prev = ads.byKey[period.compare.key]?.summary ?? null;
-  const s = cur.summary;
-  if (s.impressions === 0 && s.clicks === 0) {
+  const { ads, imported, period } = data;
+  // One source for both months: the workbook's tab when it covers the month, else Google Ads live.
+  const source = data.adsSource;
+  if (!source) return null;
+  const cur = campaignMonth(ads, imported, period.month, source);
+  if (!cur) return null;
+  const prev = campaignMonth(ads, imported, period.compare, source)?.total ?? null;
+  const t = cur.total;
+  const clicks = t.clicks ?? 0;
+  const impressions = t.impressions ?? 0;
+  if (impressions === 0 && clicks === 0) {
     return { title: 'Google Ads', bullets: [`Google Ads campaigns had no impressions in ${period.month.label}.`] };
   }
-
+  // The workbook's total CTR and avg. cost average the campaigns' own; say so.
+  const workbook = source === 'workbook';
+  const ctr = t.ctr == null ? '' : workbook ? ` (an average click-through rate of ${pct(t.ctr)} across campaigns)` : ` (${pct(t.ctr)} click-through rate)`;
   const bullets = [
-    `Google Ads delivered ${plural(s.clicks, 'click')} from ${plural(s.impressions, 'impression')} (${pct(s.ctr)} click-through rate)${
-      prev ? `, ${versus(s.clicks, prev.clicks, int)} clicks in ${prevName}` : ''
+    `Google Ads delivered ${plural(clicks, 'click')} from ${plural(impressions, 'impression')}${ctr}${
+      prev?.clicks != null ? `, ${versus(clicks, prev.clicks, int)} clicks in ${prevName}` : ''
     }.`,
   ];
-  if (s.spend > 0) bullets.push(`Spend was ${money(s.spend)}, at an average of ${money(s.cpc)} per click.`);
-  const conversions = formatValue(s.conversions, 'dec');
-  if (s.conversions > 0) {
+  if ((t.cost ?? 0) > 0) {
+    const avg = t.avgCost == null ? '' : workbook ? `, at an average cost of ${money(t.avgCost)} across campaigns` : `, at an average of ${money(t.avgCost)} per click`;
+    bullets.push(`Spend was ${money(t.cost!)}${avg}.`);
+  }
+  const conv = t.conversions ?? 0;
+  const conversions = formatValue(conv, 'dec');
+  if (conv > 0) {
     bullets.push(
-      `The campaigns generated ${conversions} ${s.conversions === 1 ? 'conversion' : 'conversions'} at ${money(s.spend / s.conversions)} per conversion${
-        prev ? ` (${prevName}: ${formatValue(prev.conversions, 'dec')})` : ''
+      `The campaigns generated ${conversions} ${conv === 1 ? 'conversion' : 'conversions'}${t.cost ? ` at ${money(t.cost / conv)} per conversion` : ''}${
+        prev?.conversions != null ? ` (${prevName}: ${formatValue(prev.conversions, 'dec')})` : ''
       }.`,
     );
-  } else if (prev && prev.conversions > 0) {
+  } else if (prev?.conversions) {
     bullets.push(`No conversions were recorded this month, against ${formatValue(prev.conversions, 'dec')} in ${prevName}.`);
+  }
+  if (t.calls) {
+    bullets.push(`The ads brought ${plural(t.calls, 'phone call')}${prev?.calls != null ? ` (${prevName}: ${int(prev.calls)})` : ''}.`);
   }
   return { title: 'Google Ads', bullets };
 }
@@ -312,8 +322,11 @@ function postName(post: SocialPost) {
   return `“${firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}…` : firstLine}”`;
 }
 
-/** One sentence per platform from the imported SM Insights tab. */
-function platformBullet(p: SocialPlatform, before: SocialPlatform | undefined, prevName: string) {
+/**
+ * One sentence per platform from the imported SM Insights tab, against the
+ * month before as the month's block records it (its summary box).
+ */
+function platformBullet(p: SocialPlatform, before: SocialFigures | null, prevName: string) {
   const who =
     p.followers == null
       ? p.platform
@@ -338,12 +351,12 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
   const { social, period } = data;
   const cur = social.byKey[period.month.key];
   const imp = data.imported.social[period.month.key];
-  const impPrev = data.imported.social[period.compare.key];
+  const boxBefore = (platform: string) => platformBefore(data.imported, platform, period.month, period.compare);
   const live = social.status === 'live' && cur;
   // A month the workbook covers is written from it, every platform included,
   // so the email matches the report; other months use Meta's live figures.
   if (imp?.platforms.length) {
-    const bullets = imp.platforms.map((p) => platformBullet(p, platformOf(impPrev, p.platform), prevName));
+    const bullets = imp.platforms.map((p) => platformBullet(p, boxBefore(p.platform), prevName));
     const top = imp.platforms
       .flatMap((p) => p.posts)
       .filter((post) => (post.engagements ?? 0) > 0)
@@ -392,7 +405,7 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
 
   // Platforms Meta does not cover, from the imported workbook.
   for (const p of imp?.platforms ?? []) {
-    if (OFF_META.includes(p.platform) && (p.engagements != null || p.followers != null)) bullets.push(platformBullet(p, platformOf(impPrev, p.platform), prevName));
+    if (OFF_META.includes(p.platform) && (p.engagements != null || p.followers != null)) bullets.push(platformBullet(p, boxBefore(p.platform), prevName));
   }
 
   const top = cur.posts.filter((post) => post.engagement > 0).slice(0, 3);

@@ -103,6 +103,7 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
         </KzCard>
         <KzCard title="Spread of positions" sub="Keywords in each band, per scan">
           <KzBarChart
+            keep="column"
             label="Keywords by position band per scan"
             categories={scans}
             series={[

@@ -6,10 +6,10 @@ import { KzHBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { sourceLeaderboard } from '@/lib/ai-visibility';
-import { loadClientContext } from '@/lib/kleza/data';
+import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
 import { loadImported } from '@/lib/kleza/imports';
 import { missing, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { periodQuery } from '@/lib/kleza/period';
 import { bareDomain, loadAiVisibility } from '@/lib/providers/aiVisibility';
 import { loadQuestions } from '@/lib/providers/aiQuestions';
 import { AiResultsTable, type AiResultRow } from '../ai-visibility/AiResultsTable';
@@ -40,7 +40,7 @@ export default async function AiSerpPage({
 }: {
   searchParams?: { month?: string | string[]; compare?: string | string[] };
 }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
   const [store, questionSet, imported] = await Promise.all([loadAiVisibility(ctx.domain), loadQuestions(ctx.domain), loadImported(ctx.domain)]);
   const importedView = imported.aiSerp ? <ImportedAiSerp view={imported} period={period} domain={ctx.domain} /> : null;

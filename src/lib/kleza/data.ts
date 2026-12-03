@@ -23,10 +23,29 @@ import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
 import { diskCached, monthTtl } from './cache';
-import { gbpMetrics, importedMetric, OFF_META, provenance, socialImportMetrics, yelpMetrics } from './imported-metrics';
+import {
+  adsImportMetrics,
+  analyticsImportMetrics,
+  gbpMetrics,
+  importedMetric,
+  OFF_META,
+  provenance,
+  socialImportMetrics,
+  yelpMetrics,
+} from './imported-metrics';
 import { loadImported, type ImportedView } from './imports';
 import { change, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
-import type { Month, Period } from './period';
+import { lastFullMonth, resolvePeriod, shiftMonth, type Month, type Period } from './period';
+import {
+  type AdsSource,
+  adsSource,
+  channelGrid,
+  channelMonth,
+  type ChannelSource,
+  channelSource,
+  OTHER_CHANNELS,
+  sheetChannelOf,
+} from './sheets';
 
 /* ── Client ──────────────────────────────────────────────────────────── */
 
@@ -53,6 +72,26 @@ export async function loadClientContext(domain?: string | null): Promise<ClientC
       : getActiveDomain();
   const client = clients.find((entry) => entry.domain === wanted) ?? null;
   return { clients, domain: wanted, client, name: client?.name ?? wanted };
+}
+
+/**
+ * The month a client's screens open on when the URL names none: the newest
+ * month of its imported workbook — the report the agency last shared — as
+ * long as that is one of the last two complete months. Otherwise (no
+ * workbook, or an old one) the latest complete month.
+ */
+export function sharedMonth(view: ImportedView, now = new Date()): string | null {
+  const newest = view.months[view.months.length - 1];
+  return newest && newest >= shiftMonth(lastFullMonth(now), 1) ? newest : null;
+}
+
+/** The period for a client screen: the URL's month, else the client's shared month. */
+export async function clientPeriod(
+  params?: { month?: string | string[]; compare?: string | string[] },
+  domain?: string | null,
+): Promise<Period> {
+  const ctx = await loadClientContext(domain);
+  return resolvePeriod(params, sharedMonth(await loadImported(ctx.domain)));
 }
 
 /** Months a period needs fetched: its trend trail plus the comparison month. */
@@ -94,8 +133,8 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
       return report;
     };
     // Kept on disk per client and month (lib/kleza/cache.ts); failures are not.
-    // v2: channel rows carry users and bounce rate.
-    reports.push(await diskCached(`ga4v2:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
+    // v2: channel rows carry users and bounce rate. v3: every channel, not the top 10.
+    reports.push(await diskCached(`ga4v3:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
   }
   const live = reports.find((report) => report.data);
   const failed = reports.find((report) => !report.data);
@@ -111,8 +150,10 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
 export function channelSessions(report: Ga4Report, test: (channel: string) => boolean) {
   return report.channels.filter((row) => test(row.channel)).reduce((sum, row) => sum + row.sessions, 0);
 }
-export const isOrganic = (channel: string) => channel === 'Organic Search';
-export const isPaid = (channel: string) => /^paid|cross-network/i.test(channel);
+// The workbook's rows (lib/kleza/sheets.ts), so a GA4 month's organic and paid
+// figures mean what the channel table's rows mean.
+export const isOrganic = (channel: string) => sheetChannelOf(channel) === 'Organic Search';
+export const isPaid = (channel: string) => sheetChannelOf(channel) === 'Paid Traffic';
 export const isDirect = (channel: string) => channel === 'Direct';
 
 /* ── Google Ads ──────────────────────────────────────────────────────── */
@@ -364,6 +405,8 @@ export function trafficMetrics(traffic: TrafficByMonth, period: Period): Record<
     sessions: m('sessions', 'Sessions', (r) => r.totals.sessions),
     pageviews: m('pageviews', 'Pageviews', (r) => r.totals.pageviews),
     bounce: m('bounce', 'Bounce rate', (r) => r.totals.bounceRate, 'pct', 'down'),
+    // GA4 defines engagement rate as exactly 100% minus bounce rate.
+    engagement: m('engagement', 'Engagement rate', (r) => (r.totals.sessions > 0 ? Number((100 - r.totals.bounceRate).toFixed(2)) : null), 'pct'),
     avgSession: m('avgSession', 'Avg. session', (r) => r.totals.avgSessionSeconds, 'dur'),
     organic: m('organic', 'Organic sessions', (r) => channelSessions(r, isOrganic)),
     paid: m('paid', 'Paid sessions', (r) => channelSessions(r, isPaid)),
@@ -382,6 +425,7 @@ export function adsMetrics(ads: AdsByMonth, period: Period): Record<string, Metr
     // Spend is a budget decision, not an outcome: neither a win nor a concern.
     spend: m('spend', 'Ads spend', (r) => r.summary.spend, 'money2', 'none'),
     conversions: m('conversions', 'Ads conversions', (r) => r.summary.conversions, 'dec'),
+    calls: m('adsCalls', 'Ads phone calls', (r) => r.campaigns.reduce((sum, c) => sum + (c.phoneCalls ?? 0), 0)),
     // The report's own cpa divides by max(1, conversions), which shows all of
     // a zero-conversion month's spend as its cost per conversion.
     cpa: m(
@@ -456,9 +500,21 @@ export type OverviewData = {
   social: SocialByMonth;
   /** Figures from imported monthly workbooks (Yelp, Business Profile, X, LinkedIn, city rankings). */
   imported: ImportedView;
+  /**
+   * Where the month's website figures come from: the workbook's Google
+   * Analysis tab when it covers the month (what the client was sent), else
+   * GA4 live; null when neither has the month.
+   */
+  gaSource: ChannelSource | null;
+  /**
+   * Where the month's Google Ads figures come from: the workbook's Google Ads
+   * tab when it covers the month, else Google Ads live; null when neither.
+   */
+  adsSource: AdsSource | null;
   kpis: Metric[];
   /** Every metric, for the All metrics table and the report. */
   metrics: Metric[];
+  /** Sessions per channel row (the workbook's rows), largest first. */
   channels: { channel: string; cur: number; prev: number | null }[];
   /** Organic vs paid sessions per trail month. */
   trend: { labels: string[]; organic: (number | null)[]; paid: (number | null)[] } | null;
@@ -467,6 +523,14 @@ export type OverviewData = {
   /** At least one provider returned live data. */
   live: boolean;
 };
+
+/** A label mid-sentence: lower case, except acronyms and platform names ("CTR", "Google"). */
+const KEEP_CASE = new Set(['Google', 'Yelp', 'Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X', 'Meta']);
+const inSentence = (label: string) =>
+  label
+    .split(' ')
+    .map((word) => (KEEP_CASE.has(word) || /^[A-Z0-9]{2,}[.,]?$/.test(word) ? word : word.toLowerCase()))
+    .join(' ');
 
 export function buildBrief(metrics: Metric[], period: Period): Brief {
   const scored = metrics
@@ -485,11 +549,11 @@ export function buildBrief(metrics: Metric[], period: Period): Brief {
     text = `No comparable figures for ${period.month.label} yet — connect a data source or pick another month.`;
   } else {
     const parts: string[] = [];
-    if (good[0]) parts.push(`${good[0].metric.label.toLowerCase()} improved (${good[0].delta!.text.replace(/^[▲▼] /, '')})`);
-    if (good[1]) parts.push(`${good[1].metric.label.toLowerCase()} improved too`);
+    if (good[0]) parts.push(`${inSentence(good[0].metric.label)} improved (${good[0].delta!.text.replace(/^[▲▼] /, '')})`);
+    if (good[1]) parts.push(`${inSentence(good[1].metric.label)} improved too`);
     const head = parts.length ? `In ${period.month.label}, ${parts.join(' and ')}` : `In ${period.month.label}, nothing improved on ${period.compare.label}`;
     const tail = bad[0]
-      ? `, while ${bad[0].metric.label.toLowerCase()} moved the wrong way (${bad[0].delta!.text.replace(/^[▲▼] /, '')}).`
+      ? `, while ${inSentence(bad[0].metric.label)} moved the wrong way (${bad[0].delta!.text.replace(/^[▲▼] /, '')}).`
       : ' with no metric moving the wrong way.';
     text = head + tail;
   }
@@ -538,8 +602,17 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   ]);
 
   const t = trafficMetrics(traffic, period);
-  const a = adsMetrics(ads, period);
   const position = positionMetric(positions);
+  // Google Ads, likewise: the workbook's campaign tab for a month it covers.
+  const adsFrom = adsSource(ads, imported, period.month);
+  const a = adsFrom === 'workbook' ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
+
+  // A month the workbook covers is reported with its Google Analysis tab —
+  // the figures the client was sent; other months use GA4 live.
+  const gaSource = channelSource(traffic, imported, period.month);
+  const wbTraffic = gaSource === 'workbook';
+  const w = analyticsImportMetrics(imported, period);
+  const users = wbTraffic ? w.users : t.users;
 
   const sm = socialMetrics(social, period);
   // A month the workbook covers is reported as the workbook has it, every
@@ -561,46 +634,55 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   const yelpNow = Boolean(imported.yelp[period.month.key]);
   const gbpNow = Boolean(imported.gbp[period.month.key]);
   const workbookSocial = wbSocial ? socialImportMetrics(imported, period, ['Facebook', 'Instagram', ...OFF_META]) : [];
-  const kpis = [t.users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : NOT_CONNECTED.gbp];
+  const kpis = [users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : NOT_CONNECTED.gbp];
   const metrics = [
-    t.users, t.newUsers, t.sessions, t.pageviews, t.bounce, t.avgSession, t.organic, t.paid, t.direct,
-    a.impressions, a.clicks, a.ctr, a.cpc, a.spend, a.conversions, a.cpa,
+    ...(wbTraffic
+      ? [w.users, w.sessions, w.bounce, w.engagement, w.organic, w.paid, w.direct, w.social]
+      : [t.users, t.newUsers, t.sessions, t.pageviews, t.bounce, t.engagement, t.avgSession, t.organic, t.paid, t.direct]),
+    a.impressions, a.clicks, a.ctr, a.cpc, a.spend, a.conversions, a.cpa, a.calls,
     position,
     ...(wbSocial ? [socialKpi, ...workbookSocial] : social.status === 'live' ? [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits] : []),
     ...(gbpNow ? [g.calls, g.visits] : []),
-    ...(yelpNow ? [y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.cpl] : []),
+    ...(yelpNow ? [y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.avgCall] : []),
   ];
 
-  const cur = traffic.byKey[period.month.key];
-  const prev = traffic.byKey[period.compare.key];
-  const channels = cur
-    ? cur.channels
-        .map((row) => ({
-          channel: row.channel,
-          cur: row.sessions,
-          prev: prev ? (prev.channels.find((p) => p.channel === row.channel)?.sessions ?? 0) : null,
+  // Channels and the organic/paid trend in the channel table's rows, from the
+  // same source as the month's figures.
+  const grid = channelGrid(traffic, imported, period);
+  // The comparison month can sit outside the grid's three months.
+  const before = grid ? channelMonth(traffic, imported, period.compare, grid.source) : null;
+  const channels = grid?.cells[period.month.key]
+    ? grid.channels
+        .filter((channel) => channel !== OTHER_CHANNELS || (grid.cells[period.month.key][channel].sessions ?? 0) > 0)
+        .map((channel) => ({
+          channel,
+          cur: grid.cells[period.month.key][channel].sessions ?? 0,
+          prev: before ? (before.rows.find((row) => row.channel === channel)?.sessions ?? 0) : null,
         }))
         .sort((x, y) => y.cur - x.cur)
     : [];
 
-  const trend =
-    traffic.status === 'live'
-      ? {
-          labels: period.trail.map((month) => month.short),
-          organic: period.trail.map((month) => {
-            const report = traffic.byKey[month.key];
-            return report ? channelSessions(report, isOrganic) : null;
-          }),
-          paid: period.trail.map((month) => {
-            const report = traffic.byKey[month.key];
-            return report ? channelSessions(report, isPaid) : null;
-          }),
-        }
-      : null;
+  const trend = grid
+    ? {
+        labels: period.trail.map((month) => month.short),
+        organic: period.trail.map((month) => grid.cells[month.key]?.['Organic Search']?.sessions ?? null),
+        paid: period.trail.map((month) => grid.cells[month.key]?.['Paid Traffic']?.sessions ?? null),
+      }
+    : null;
 
   const notes: OverviewData['notes'] = [];
-  if (traffic.status !== 'live') notes.push({ source: 'Google Analytics', text: traffic.note });
-  if (ads.status !== 'live') notes.push({ source: 'Google Ads', text: ads.note });
+  if (wbTraffic) {
+    notes.push({
+      source: 'Google Analytics',
+      text: `Website figures for ${period.month.label} are the imported workbook's Google Analysis tab (${provenance(imported.from.analytics?.[period.month.key])}); GA4's live figures are under Google Analytics → GA4 detail.`,
+    });
+  } else if (traffic.status !== 'live') notes.push({ source: 'Google Analytics', text: traffic.note });
+  if (adsFrom === 'workbook') {
+    notes.push({
+      source: 'Google Ads',
+      text: `Google Ads figures for ${period.month.label} are the imported workbook's campaign tab (${provenance(imported.from.ads?.[period.month.key])}); the live account is under Google Ads → Live detail.`,
+    });
+  } else if (ads.status !== 'live') notes.push({ source: 'Google Ads', text: ads.note });
   if (positions.status !== 'live') notes.push({ source: 'Rankings', text: positions.note });
   else
     notes.push({
@@ -639,12 +721,14 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     ai,
     social,
     imported,
+    gaSource,
+    adsSource: adsFrom,
     kpis,
     metrics,
     channels,
     trend,
     notes,
     brief: buildBrief(metrics, period),
-    live: traffic.status === 'live' || ads.status === 'live' || positions.status === 'live' || social.status === 'live' || yelpNow || gbpNow,
+    live: gaSource != null || adsFrom != null || positions.status === 'live' || social.status === 'live' || yelpNow || gbpNow,
   };
 }

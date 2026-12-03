@@ -117,8 +117,8 @@ export function AiResultsTable({ rows, promptLabel, domain }: { rows: AiResultRo
             </tr>
           </thead>
           <tbody>
-            {shown.map((row) => (
-              <tr key={row.id}>
+            {shown.map((row, i) => (
+              <tr key={`${row.id}-${i}`}>
                 <td style={{ minWidth: 260 }}>{row.prompt}</td>
                 {topics.length > 0 && <td>{row.topic ?? '—'}</td>}
                 <td>
@@ -142,7 +142,7 @@ export function AiResultsTable({ rows, promptLabel, domain }: { rows: AiResultRo
                 <td>{row.error ? '—' : row.mentioned ? <span className="pill blue">Named</span> : <span className="pill gray">No</span>}</td>
                 <td>
                   <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {row.sources.slice(0, 3).map((source) => (
+                    {[...new Set(row.sources)].slice(0, 3).map((source) => (
                       <span key={source} className="src" style={source === domain || source.endsWith(`.${domain}`) ? { background: '#DCFCE7', color: '#166534' } : undefined}>
                         {source}
                       </span>

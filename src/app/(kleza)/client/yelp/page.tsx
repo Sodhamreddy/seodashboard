@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzKpiStrip, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
-import { buildBrief, loadClientContext } from '@/lib/kleza/data';
-import { importGap, provenance, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import { buildBrief, clientPeriod, loadClientContext } from '@/lib/kleza/data';
+import { importGap, provenance, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { monthOf, periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { monthOf, periodQuery } from '@/lib/kleza/period';
 import { KzCallLog, KzYelpTable } from '@/components/kleza/KzSheets';
 
 export const metadata: Metadata = { title: 'Yelp Ads · Kleza Reports' };
@@ -25,7 +25,7 @@ export default async function YelpPage({
 }: {
   searchParams?: { month?: string | string[]; compare?: string | string[] };
 }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const { month, compare } = period;
   const ctx = await loadClientContext();
   const imported = await loadImported(ctx.domain);
@@ -72,15 +72,14 @@ export default async function YelpPage({
   }
 
   const y = yelpMetrics(imported, period);
-  const kpis = [y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.avgCall, y.cpl];
-  const brief = buildBrief([y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.avgCall, y.cpl], period);
+  // The tab's own columns only: cost per lead is not in it.
+  const brief = buildBrief([y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.avgCall], period);
   const trail = period.trail;
   const labels = trail.map((t) => t.short);
   const at = (pick: (r: NonNullable<typeof cur>) => number | null) => trail.map((t) => (imported.yelp[t.key] ? pick(imported.yelp[t.key]) : null));
 
   const summary = (
     <>
-      <KzKpiStrip metrics={kpis} compareShort={compare.short} />
       <div className="split">
         <KzChipCard
           title="Trend"
@@ -141,7 +140,8 @@ export default async function YelpPage({
           </div>
         </aside>
       </div>
-      <KzCard title="Yelp Ad Report" sub="Every imported month up to this one, as the workbook lays it out · green/red against the month before">
+
+      <KzCard title="Yelp Ad Report" sub="As sent to the client · every imported month up to this one, as the workbook lays it out · green/red against the month before">
         <KzYelpTable
           rows={Object.keys(imported.yelp)
             .filter((key) => key <= month.key)
@@ -149,9 +149,6 @@ export default async function YelpPage({
             .slice(-6)
             .map((key) => ({ month: monthOf(key), y: imported.yelp[key] }))}
         />
-      </KzCard>
-      <KzCard title={`${month.label} vs ${compare.label}`} sub="Yelp Ads · as recorded; average call length from Yelp’s call log">
-        <KzMetricTable metrics={kpis} curLabel={month.short} prevLabel={compare.short} />
       </KzCard>
     </>
   );
@@ -179,8 +176,9 @@ export default async function YelpPage({
         title="Yelp Ads"
         subtitle={`${ctx.name} · leads, calls and clicks from Yelp`}
         notes={[
-          { source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[month.key])}.` },
+          { source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[month.key])} — the figures the client was sent.` },
           { source: 'Calls', text: 'Phone numbers arrive masked from Yelp and are shown as recorded.' },
+          ...workbookChecks(imported, 'yelp', month.key),
         ]}
         views={['Summary', 'Calls received']}
         panels={[summary, calls]}

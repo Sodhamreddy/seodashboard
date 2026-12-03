@@ -4,10 +4,10 @@
  * alike. A month that was never imported is `missing` with a reason that
  * names the latest imported month — never a zero.
  */
-import type { GbpMonth, SerpImport, SocialMonthImport, SocialPlatform, YelpMonth } from './workbook';
+import type { CampaignRow, ChannelRow, GbpMonth, SerpImport, SocialFigures, SocialMonthImport, SocialPlatform, WorkbookData, YelpMonth } from './workbook';
 import type { ImportedView, ImportRef } from './imports';
 import { missing, type Metric, type MetricFormat } from './metrics';
-import { monthOf, type Month, type Period } from './period';
+import { monthOf, shiftMonth, type Month, type Period } from './period';
 
 export function latestKey(byKey: Record<string, unknown>): string | null {
   return Object.keys(byKey).sort().pop() ?? null;
@@ -47,6 +47,111 @@ export function importedMetric<T>(
     seriesLabels: period.trail.map((month) => month.short),
     format,
     better,
+  };
+}
+
+/* ── Google Analytics (the workbook's "Google Analysis" tab) ─────────── */
+
+const round2 = (value: number) => Number(value.toFixed(2));
+
+/**
+ * The tab's "Total" row as the sheet works it out: users and sessions added
+ * up, bounce rate and engagement rate the plain average of the channels'
+ * rates — so the dashboard shows the figure the client was sent.
+ */
+export function workbookChannelTotal(rows: ChannelRow[]) {
+  const sum = (pick: (row: ChannelRow) => number | null) => {
+    const values = rows.map(pick).filter((v): v is number => v != null);
+    return values.length ? values.reduce((a, b) => a + b, 0) : null;
+  };
+  const bounce = avgOf(rows.map((row) => row.bounceRate));
+  const engagement = avgOf(rows.map((row) => row.engagementRate));
+  return {
+    users: sum((row) => row.users),
+    sessions: sum((row) => row.sessions),
+    bounceRate: bounce == null ? null : round2(bounce),
+    engagementRate: engagement != null ? round2(engagement) : bounce != null ? round2(100 - bounce) : null,
+  };
+}
+
+/** Sessions on one of the workbook's channel rows ("Organic Search"). */
+const rowSessions = (name: string) => (rows: ChannelRow[]) => rows.find((row) => row.channel.toLowerCase() === name.toLowerCase())?.sessions ?? null;
+
+/**
+ * Website figures as the imported workbook records them. Used for every month
+ * the workbook covers, in place of GA4's live figures, so the KPI cards, the
+ * report and the email carry the numbers the client was sent.
+ */
+export function analyticsImportMetrics(view: ImportedView, period: Period): Record<string, Metric> {
+  const source = 'Google Analytics (workbook)';
+  const m = (key: string, label: string, pick: (rows: ChannelRow[]) => number | null, format: MetricFormat = 'int', better: Metric['better'] = 'up') =>
+    importedMetric(key, label, source, view.analytics, pick, period, format, better);
+  return {
+    users: m('users', 'Website users', (rows) => workbookChannelTotal(rows).users),
+    sessions: m('sessions', 'Sessions', (rows) => workbookChannelTotal(rows).sessions),
+    bounce: m('bounce', 'Bounce rate', (rows) => workbookChannelTotal(rows).bounceRate, 'pct', 'down'),
+    engagement: m('engagement', 'Engagement rate', (rows) => workbookChannelTotal(rows).engagementRate, 'pct'),
+    organic: m('organic', 'Organic sessions', rowSessions('Organic Search')),
+    paid: m('paid', 'Paid sessions', rowSessions('Paid Traffic')),
+    direct: m('direct', 'Direct sessions', rowSessions('Direct')),
+    social: m('socialSessions', 'Social sessions', rowSessions('Social')),
+  };
+}
+
+/* ── Google Ads (the workbook's campaign tab) ────────────────────────── */
+
+export type CampaignTotals = {
+  impressions: number | null;
+  clicks: number | null;
+  views: number | null;
+  cost: number | null;
+  conversions: number | null;
+  calls: number | null;
+  /** 0–100 */
+  ctr: number | null;
+  avgCost: number | null;
+};
+
+/**
+ * The tab's "Total: Campaigns" row as the sheet works it out: impressions,
+ * clicks, views, cost, conversions and calls added up (blanks count as 0);
+ * CTR and avg. cost the plain average of the campaigns' own.
+ */
+export function workbookCampaignTotal(rows: CampaignRow[]): CampaignTotals {
+  const sum = (pick: (row: CampaignRow) => number | null) => (rows.length ? round2(rows.reduce((s, row) => s + (pick(row) ?? 0), 0)) : null);
+  const ctr = avgOf(rows.map((row) => row.ctr));
+  const avgCost = avgOf(rows.map((row) => row.avgCost));
+  return {
+    impressions: sum((row) => row.impressions),
+    clicks: sum((row) => row.clicks),
+    views: sum((row) => row.views),
+    cost: sum((row) => row.cost),
+    conversions: sum((row) => row.conversions),
+    calls: sum((row) => row.phoneCalls),
+    ctr: ctr == null ? null : round2(ctr),
+    avgCost: avgCost == null ? null : round2(avgCost),
+  };
+}
+
+/**
+ * Google Ads as the imported workbook records it, under the live metrics'
+ * keys: used for every month the workbook covers, so the screen, the report
+ * and the email carry the figures the client was sent.
+ */
+export function adsImportMetrics(view: ImportedView, period: Period): Record<string, Metric> {
+  const source = 'Google Ads (workbook)';
+  const byKey = Object.fromEntries(Object.entries(view.ads).filter(([, rows]) => rows.length));
+  const m = (key: string, label: string, pick: (t: CampaignTotals) => number | null, format: MetricFormat = 'int', better: Metric['better'] = 'up') =>
+    importedMetric(key, label, source, byKey, (rows) => pick(workbookCampaignTotal(rows)), period, format, better);
+  return {
+    impressions: m('impressions', 'Ads impressions', (t) => t.impressions),
+    clicks: m('clicks', 'Google Ads clicks', (t) => t.clicks),
+    ctr: m('ctr', 'Ads CTR', (t) => t.ctr, 'pct'),
+    cpc: m('cpc', 'Avg. cost', (t) => t.avgCost, 'money2', 'down'),
+    spend: m('spend', 'Ads spend', (t) => t.cost, 'money2', 'none'),
+    conversions: m('conversions', 'Ads conversions', (t) => t.conversions, 'dec'),
+    cpa: m('cpa', 'Cost / conversion', (t) => (t.cost != null && t.conversions ? t.cost / t.conversions : null), 'money2', 'down'),
+    calls: m('adsCalls', 'Ads phone calls', (t) => t.calls),
   };
 }
 
@@ -96,6 +201,24 @@ export const platformOf = (month: SocialMonthImport | undefined, platform: strin
 /** Platforms the Meta connection does not cover. */
 export const OFF_META = ['X (Twitter)', 'LinkedIn', 'TikTok', 'YouTube'];
 
+/**
+ * A platform's comparison month as the month's own block shows it: its
+ * summary box's second row when the comparison is the month right before,
+ * each blank (Instagram's box has no engagements) filled from that month's
+ * own block.
+ */
+export function platformBefore(view: ImportedView, platform: string, month: Month, compare: Month): SocialFigures | null {
+  const own = platformOf(view.social[compare.key], platform);
+  const box = compare.key === shiftMonth(month.key, 1) ? (platformOf(view.social[month.key], platform)?.prev ?? null) : null;
+  if (!own && !box) return null;
+  return {
+    reach: box?.reach ?? own?.reach ?? null,
+    engagements: box?.engagements ?? own?.engagements ?? null,
+    rate: box?.rate ?? own?.rate ?? null,
+    followers: box?.followers ?? own?.followers ?? null,
+  };
+}
+
 export function socialImportMetrics(view: ImportedView, period: Period, platforms: string[]): Metric[] {
   return platforms.flatMap((platform) => {
     const field = (pick: (p: SocialPlatform) => number | null) => (month: SocialMonthImport) => {
@@ -104,13 +227,33 @@ export function socialImportMetrics(view: ImportedView, period: Period, platform
     };
     if (!Object.values(view.social).some((month) => platformOf(month, platform))) return [];
     const short = platform.replace(' (Twitter)', '');
+    const before = platformBefore(view, platform, period.month, period.compare);
+    // The comparison is the month's block's own (its summary box), as the client saw it.
+    const withBefore = (metric: Metric, value: number | null | undefined): Metric =>
+      metric.status === 'live' && value != null ? { ...metric, prev: value } : metric;
     return [
-      importedMetric(`${short}Eng`, `${short} engagements`, platform, view.social, field((p) => p.engagements), period),
-      importedMetric(`${short}Reach`, `${short} ${platformOf(view.social[period.month.key], platform)?.measure ?? 'reach'}`, platform, view.social, field((p) => p.reach), period),
-      importedMetric(`${short}Followers`, `${short} followers`, platform, view.social, field((p) => p.followers), period),
+      withBefore(importedMetric(`${short}Eng`, `${short} engagements`, platform, view.social, field((p) => p.engagements), period), before?.engagements),
+      withBefore(
+        importedMetric(`${short}Reach`, `${short} ${platformOf(view.social[period.month.key], platform)?.measure ?? 'reach'}`, platform, view.social, field((p) => p.reach), period),
+        before?.reach,
+      ),
+      withBefore(importedMetric(`${short}Followers`, `${short} followers`, platform, view.social, field((p) => p.followers), period), before?.followers),
       // A figure the workbook does not record for this platform (TikTok engagements) is left out, not shown as "—".
     ].filter((metric) => metric.status !== 'live' || metric.value != null || metric.prev != null);
   });
+}
+
+/**
+ * What the import flagged on a section's tab (a total that does not add up, a
+ * figure in the wrong column), as data notes for the screen showing that
+ * month. Only the newest upload's checks are kept, so a month that came from
+ * an earlier upload has none. SERP and AI SERP use the month key ''.
+ */
+export function workbookChecks(view: ImportedView, section: keyof WorkbookData, monthKey: string): { source: string; text: string }[] {
+  const ref = view.from[section]?.[monthKey];
+  const upload = view.latest && ref && view.latest.id === ref.id ? view.latest : null;
+  const tab = upload?.sheets.find((sheet) => sheet.section === section)?.sheet;
+  return (upload?.warnings.filter((w) => w.sheet === tab) ?? []).map((w) => ({ source: 'Workbook check', text: `${w.issue} ${w.resolution}.` }));
 }
 
 /** "Assured DM Report October 2026.xlsx, uploaded 1 Dec 2026" */

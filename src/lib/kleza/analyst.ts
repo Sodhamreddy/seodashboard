@@ -10,6 +10,7 @@ import type { OverviewData } from './data';
 import { NOT_CONNECTED } from './data';
 import { gbpMetrics, yelpMetrics } from './imported-metrics';
 import { change, fmt, fmtPrev, isLive, movement, type Metric } from './metrics';
+import { campaignMonth } from './sheets';
 
 export type AnswerRow = { m: string; c: string; p: string; t: string; cls: string };
 
@@ -104,8 +105,8 @@ function recommendations(data: OverviewData, byKey: Record<string, Metric>): str
   if (tone('clicks') === 'good' && tone('conversions') !== 'bad') recs.push('Ads clicks grew without losing conversions — consider shifting budget to the best campaign.');
   if (data.ai.status === 'live' && data.ai.cited === 0) recs.push('AI assistants do not cite the site yet: add clear, quotable answers to the buyer questions on key pages.');
   if (data.ai.status !== 'live') recs.push('Run an AI visibility check so next month’s report includes AI search.');
-  if (data.ads.status !== 'live') recs.push('Connect Google Ads for this client to report paid performance.');
-  if (data.traffic.status !== 'live') recs.push('Connect Google Analytics for this client — traffic is the base of the report.');
+  if (!data.adsSource) recs.push('Connect Google Ads for this client to report paid performance.');
+  if (!data.gaSource) recs.push('Connect Google Analytics for this client — traffic is the base of the report.');
   return recs.slice(0, 5);
 }
 
@@ -158,13 +159,15 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   };
 
   // Traffic
-  if (data.traffic.status === 'live') {
-    const trafficRows = ['users', 'newUsers', 'sessions', 'pageviews', 'bounce', 'avgSession', 'organic', 'paid', 'direct']
+  if (data.gaSource) {
+    // A month from the workbook has no new users, pageviews or session length.
+    const trafficRows = ['users', 'newUsers', 'sessions', 'pageviews', 'bounce', 'engagement', 'avgSession', 'organic', 'paid', 'direct', 'socialSessions']
       .map((key) => byKey[key])
-      .filter(isLive);
+      .filter((metric): metric is Metric => metric != null && isLive(metric));
+    const gaLabel = data.gaSource === 'workbook' ? 'Google Analytics (workbook)' : data.traffic.provider;
     const users = byKey.users;
     answers.traffic = {
-      ...blank('How did website traffic do?', data.traffic.provider),
+      ...blank('How did website traffic do?', gaLabel),
       summary: isLive(users)
         ? `Website users went ${movement(users)} (${change(users)?.text ?? 'no change'}) in ${M}.`
         : `Google Analytics has no users for ${M}.`,
@@ -174,7 +177,7 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
     };
     const top = data.channels[0];
     answers.topchannel = {
-      ...blank('Which channel brought the most visitors?', data.traffic.provider),
+      ...blank('Which channel brought the most visitors?', gaLabel),
       summary: top
         ? `${top.channel} brought the most sessions in ${M}: ${top.cur.toLocaleString('en-US')}${top.prev != null ? ` (vs ${top.prev.toLocaleString('en-US')} in ${C})` : ''}.`
         : `No channel data for ${M}.`,
@@ -186,31 +189,34 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
     answers.topchannel = { ...answers.traffic, q: 'Which channel brought the most visitors?' };
   }
 
-  // Google Ads
-  if (data.ads.status === 'live') {
-    const adsRows = ['impressions', 'clicks', 'ctr', 'cpc', 'spend', 'conversions', 'cpa'].map((key) => byKey[key]).filter(isLive);
-    const report = data.ads.byKey[period.month.key];
-    const campaigns = (report?.campaigns ?? []).filter((c) => c.clicks > 0).sort((a, b) => b.clicks - a.clicks).slice(0, 6);
+  // Google Ads: the workbook's tab for a month it covers, else the live account.
+  if (data.adsSource) {
+    const adsLabel = data.adsSource === 'workbook' ? 'Google Ads (workbook)' : data.ads.provider;
+    const adsRows = ['impressions', 'clicks', 'ctr', 'cpc', 'spend', 'conversions', 'cpa', 'adsCalls'].map((key) => byKey[key]).filter((m): m is Metric => m != null && isLive(m));
+    const table = campaignMonth(data.ads, data.imported, period.month, data.adsSource);
+    const lines = table?.campaigns ?? [];
+    const campaigns = lines.filter((c) => (c.clicks ?? 0) > 0).sort((a, b) => (b.clicks ?? 0) - (a.clicks ?? 0)).slice(0, 6);
+    const per = data.adsSource === 'workbook' ? 'average cost across campaigns' : 'per click';
     answers.ads = {
-      ...blank('How did Google Ads perform?', data.ads.provider),
+      ...blank('How did Google Ads perform?', adsLabel),
       summary: isLive(byKey.clicks)
-        ? `Google Ads delivered ${fmt(byKey.clicks)} clicks in ${M} (${change(byKey.clicks)?.text ?? 'no change'}) at ${fmt(byKey.cpc)} per click.`
+        ? `Google Ads delivered ${fmt(byKey.clicks)} clicks in ${M} (${change(byKey.clicks)?.text ?? 'no change'})${isLive(byKey.cpc) ? ` at ${fmt(byKey.cpc)} ${per}` : ''}.`
         : `No Google Ads activity in ${M}.`,
       rows: adsRows.map(row),
       barsTitle: `Clicks by campaign · ${period.month.short}`,
-      bars: bars(campaigns.map((c) => ({ label: c.name, value: c.clicks, display: c.clicks.toLocaleString('en-US') }))),
+      bars: bars(campaigns.map((c) => ({ label: c.name, value: c.clicks ?? 0, display: (c.clicks ?? 0).toLocaleString('en-US') }))),
     };
     answers.adspend = {
-      ...blank('How much did we spend on Google Ads?', data.ads.provider),
+      ...blank('How much did we spend on Google Ads?', adsLabel),
       summary: isLive(byKey.spend) ? `Spend was ${fmt(byKey.spend)} in ${M}, against ${fmtPrev(byKey.spend)} in ${C}.` : `No spend recorded in ${M}.`,
-      rows: ['spend', 'cpc', 'cpa', 'conversions'].map((key) => byKey[key]).filter(isLive).map(row),
+      rows: ['spend', 'cpc', 'cpa', 'conversions'].map((key) => byKey[key]).filter((m): m is Metric => m != null && isLive(m)).map(row),
       barsTitle: `Spend by campaign · ${period.month.short}`,
       bars: bars(
-        (report?.campaigns ?? [])
-          .filter((c) => c.spend > 0)
-          .sort((a, b) => b.spend - a.spend)
+        lines
+          .filter((c) => (c.cost ?? 0) > 0)
+          .sort((a, b) => (b.cost ?? 0) - (a.cost ?? 0))
           .slice(0, 6)
-          .map((c) => ({ label: c.name, value: c.spend, display: `$${c.spend.toFixed(2)}` })),
+          .map((c) => ({ label: c.name, value: c.cost ?? 0, display: `$${(c.cost ?? 0).toFixed(2)}` })),
       ),
     };
   } else {

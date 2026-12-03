@@ -72,9 +72,9 @@ export type CampaignRow = {
   impressions: number | null;
   clicks: number | null;
   views: number | null;
-  /** 0–100, recomputed from clicks and impressions. */
+  /** 0–100, as the sheet records it (clicks ÷ impressions when blank). */
   ctr: number | null;
-  /** Cost per click, recomputed. */
+  /** Google Ads' "Avg. cost" (per interaction: a view for video), as recorded. */
   avgCost: number | null;
   cost: number | null;
   conversions: number | null;
@@ -88,7 +88,7 @@ export type YelpMonth = {
   spend: number | null;
   leads: number | null;
   calls: number | null;
-  /** The call log's average when there is a log, else the recorded figure. */
+  /** The sheet's "Avg Call"; the call log's average only when that is blank. */
   avgCallSeconds: number | null;
   recordedAvgCallSeconds: number | null;
 };
@@ -107,6 +107,9 @@ export type SocialPost = {
   engagements: number | null;
 };
 
+/** A platform's month as a summary box records it. */
+export type SocialFigures = { reach: number | null; engagements: number | null; rate: number | null; followers: number | null };
+
 export type SocialPlatform = {
   platform: string;
   /** What `reach` counts on this platform. */
@@ -118,8 +121,13 @@ export type SocialPlatform = {
   engagements: number | null;
   /** Null when the platform's table has no reactions/likes column. */
   reactions: number | null;
-  /** engagements ÷ reach, 0–100. */
+  /** E.Rate, 0–100: the summary box's, else engagements ÷ reach. */
   rate: number | null;
+  /**
+   * The month before as this month's block records it (its summary box's
+   * second row), for the block's own comparison. Absent without a box.
+   */
+  prev?: SocialFigures | null;
 };
 
 export type BoostedPost = { platform: string; post: string; reach: number | null; budget: number | null };
@@ -147,6 +155,12 @@ export type WorkbookData = {
   serp: SerpImport | null;
   aiSerp: AiSerpImport | null;
 };
+
+/**
+ * Bumped when parsing changes what a stored upload would hold; uploads read
+ * by an older parser are read again from their saved file on next load.
+ */
+export const PARSER_VERSION = 2;
 
 export type ParsedWorkbook = {
   data: WorkbookData;
@@ -441,8 +455,8 @@ function parseAds(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarning
         impressions,
         clicks,
         views: num(row[col('views', 'video views')]),
-        ctr: impressions && clicks != null ? Number(((clicks / impressions) * 100).toFixed(2)) : null,
-        avgCost: clicks && cost != null ? Number((cost / clicks).toFixed(2)) : null,
+        ctr: pct(row[col('ctr')]) ?? (impressions && clicks != null ? Number(((clicks / impressions) * 100).toFixed(2)) : null),
+        avgCost: num(row[col('avg cost', 'avg cpc')]) ?? (clicks && cost != null ? Number((cost / clicks).toFixed(2)) : null),
         cost,
         conversions: num(row[col('conversions', 'conv')]),
         phoneCalls: num(row[col('phone calls')]),
@@ -459,7 +473,7 @@ function parseAds(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarning
       warn({
         severity: 'medium',
         issue: `${monthLong(key)} total CTR ${recordedCtr.toFixed(2)}% averages the campaigns’ CTRs; impressions and clicks give ${ctr.toFixed(2)}%.`,
-        resolution: 'Recomputed',
+        resolution: 'Shown as the sheet works it out',
       });
     }
   }
@@ -480,8 +494,8 @@ function parseAds(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarning
       { excel: 'Impr.', field: 'impressions', transform: 'Integer' },
       { excel: 'Clicks', field: 'clicks', transform: 'Integer' },
       { excel: 'views', field: 'video_views', transform: '"-" → empty' },
-      { excel: 'CTR', field: 'ctr', transform: 'Recomputed' },
-      { excel: 'Avg. cost', field: 'avg_cpc', transform: 'Recomputed' },
+      { excel: 'CTR', field: 'ctr', transform: '0.0391 → 3.91%' },
+      { excel: 'Avg. cost', field: 'avg_cost', transform: 'Decimal' },
       { excel: 'Cost', field: 'cost', transform: 'Decimal' },
       { excel: 'Conversions', field: 'conversions', transform: 'Blank → not recorded' },
       { excel: 'Phone calls', field: 'phone_calls', transform: 'Blank → not recorded' },
@@ -550,7 +564,7 @@ function parseYelp(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarnin
     if (key && !/calls received/i.test(s)) logMonth = key;
   }
 
-  // The log is the better source for call length; say where they disagree.
+  // The sheet's "Avg Call" is what the client was sent; say where its log disagrees.
   for (const [key, log] of Object.entries(data.yelpCalls)) {
     const timed = log.filter((call) => call.seconds != null);
     const avg = timed.length ? timed.reduce((s, call) => s + call.seconds!, 0) / timed.length : null;
@@ -569,10 +583,10 @@ function parseYelp(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarnin
           rec === longest
             ? `${monthLong(key)} “Avg Call” ${dur(rec)} is the longest call; the log’s average is ${dur(avg)}.`
             : `${monthLong(key)} “Avg Call” ${dur(rec)} doesn’t match its log (${dur(avg)}).`,
-        resolution: 'Shown: the call-log average',
+        resolution: 'Shown as recorded',
       });
     }
-    summary.avgCallSeconds = Math.round(avg);
+    if (rec == null) summary.avgCallSeconds = Math.round(avg);
     if (summary.calls != null && summary.calls !== log.length) {
       warn({ severity: 'medium', issue: `${monthLong(key)}: ${summary.calls} calls recorded, ${log.length} in the log.`, resolution: 'Shown as recorded' });
     }
@@ -592,7 +606,7 @@ function parseYelp(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarnin
       { excel: 'Ad spend', field: 'spend', transform: 'Decimal' },
       { excel: 'Leads', field: 'leads', transform: 'Integer' },
       { excel: 'Calls', field: 'calls', transform: 'Integer' },
-      { excel: 'Avg Call', field: 'avg_call', transform: '"1min 47sec" → 107 s; call-log average preferred' },
+      { excel: 'Avg Call', field: 'avg_call', transform: '"1min 47sec" → 107 s; the log’s average when blank' },
       { excel: 'Calls Received (log)', field: 'calls[]', transform: 'Date · masked number · duration' },
     ],
   };
@@ -632,6 +646,8 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
   const byMonth = new Map<string, Map<string, Bucket>>();
   const followers = new Map<string, Map<string, number>>(); // month → platform → followers
   const prevFollowers: { platform: string; month: string; value: number; block: string }[] = [];
+  // month → platform → the block's summary box: its month, and the month before.
+  const summaries = new Map<string, Map<string, { cur: SocialFigures; prev: SocialFigures | null }>>();
   let postCount = 0;
   let misplaced = 0;
   const misplacedPlatforms = new Set<string>();
@@ -713,22 +729,40 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
         postCount++;
       }
 
-      // The block's summary box (right side) against the post total.
+      // The block's summary box (right side): this month's row, then the month before.
       const posts = byMonth.get(block.month)?.get(platform)?.posts ?? [];
       const postEng = posts.reduce((sum, p) => sum + (p.engagements ?? 0), 0);
       for (let rr = 0; rr < rows.length; rr++) {
         if (platformOf(text(rows[rr][s + 9])) !== platform) continue;
         if (monthKeyOf(rows[rr][s + 10], Number(block.month.slice(0, 4))) !== block.month) continue;
         const summaryCols = headerColumns(rows[rr - 1] ?? [], s + 9, s + 16);
-        const eng = num(rows[rr][pick(summaryCols, 'engagements', 'engagement')]);
-        if (eng != null && posts.length && Math.abs(eng - postEng) > 2) {
+        const figures = (row: Cell[] | undefined): SocialFigures | null => {
+          if (!row) return null;
+          const f = {
+            reach: num(row[pick(summaryCols, 'reach', 'impressions')]),
+            engagements: num(row[pick(summaryCols, 'engagements', 'engagement')]),
+            rate: pct(row[pick(summaryCols, 'erate', 'e rate', 'engagement rate')]),
+            followers: num(row[pick(summaryCols, 'followers')]),
+          };
+          return Object.values(f).some((v) => v != null) ? f : null;
+        };
+        const cur = figures(rows[rr]);
+        // "December" under a January block is the year before.
+        const named = monthKeyOf(rows[rr + 1]?.[s + 10], Number(block.month.slice(0, 4)));
+        const prevKey = named && named >= block.month ? `${Number(named.slice(0, 4)) - 1}${named.slice(4)}` : named;
+        const prev = prevKey ? figures(rows[rr + 1]) : null;
+        if (cur) {
+          const map = summaries.get(block.month) ?? new Map();
+          map.set(platform, { cur, prev });
+          summaries.set(block.month, map);
+        }
+        if (cur?.engagements != null && posts.length && Math.abs(cur.engagements - postEng) > 2) {
           warn({
             severity: 'medium',
-            issue: `${platform} ${monthLong(block.month)} engagements: summary ${int(eng)} vs posts ${int(postEng)}.`,
-            resolution: 'Post total used',
+            issue: `${platform} ${monthLong(block.month)} engagements: summary ${int(cur.engagements)} vs posts ${int(postEng)}.`,
+            resolution: 'Shown: the summary’s figure',
           });
         }
-        // The other month in the box (the one before) is checked by that month's block.
         break;
       }
       if (recordedTotal != null && posts.length && Math.abs(recordedTotal - postEng) > 2 && engCol >= 0) {
@@ -765,15 +799,20 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
         bucket.posts.some((p) => p[f] != null) ? bucket.posts.reduce((s, p) => s + (p[f] ?? 0), 0) : null;
       const engagements = total('engagements');
       const reactions = total('reactions');
+      // The month's summary box, where there is one, is what the client saw.
+      const box = summaries.get(key)?.get(platform);
+      const shownReach = box?.cur.reach ?? reach;
+      const shownEng = box?.cur.engagements ?? engagements;
       month.platforms.push({
         platform,
         measure: bucket.measure,
-        followers: followers.get(key)?.get(platform) ?? null,
+        followers: box?.cur.followers ?? followers.get(key)?.get(platform) ?? null,
         posts: bucket.posts,
-        reach,
-        engagements,
+        reach: shownReach,
+        engagements: shownEng,
         reactions,
-        rate: reach && engagements != null ? Number(((engagements / reach) * 100).toFixed(2)) : null,
+        rate: box?.cur.rate ?? (shownReach && shownEng != null ? Number(((shownEng / shownReach) * 100).toFixed(2)) : null),
+        prev: box?.prev ?? null,
       });
     }
   }
@@ -798,7 +837,7 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
       warn({
         severity: 'medium',
         issue: `${entry.platform} ${monthLong(entry.month)} followers differ between blocks (${int(own)} vs ${int(entry.value)}).`,
-        resolution: `Shown: the ${monthLong(entry.month)} block’s figure`,
+        resolution: 'Shown as each block records it',
       });
     }
   }
@@ -841,7 +880,7 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
       { excel: 'Reach / Impressions', field: 'post.reach', transform: 'Integer' },
       { excel: 'Reactions / Likes', field: 'post.reactions', transform: 'Integer' },
       { excel: 'Engagements', field: 'post.engagements', transform: 'Integer' },
-      { excel: 'E.Rate', field: '—', transform: 'Recomputed: engagements ÷ reach' },
+      { excel: 'Summary box', field: 'reach · engagements · E.Rate · followers', transform: 'The month’s figures, as recorded' },
       { excel: 'Page Followers', field: 'followers', transform: 'Integer' },
       { excel: 'Boost Ad tables', field: 'boosted[]', transform: 'Post · reach · budget' },
     ],

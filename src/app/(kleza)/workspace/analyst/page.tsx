@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzScreen } from '@/components/kleza/KzScreen';
 import { buildAnalyst } from '@/lib/kleza/analyst';
-import { loadOverview } from '@/lib/kleza/data';
-import { resolvePeriod } from '@/lib/kleza/period';
+import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { AnalystChat } from './AnalystChat';
 
 export const metadata: Metadata = { title: 'AI Marketing Analyst · Kleza Reports' };
@@ -14,7 +13,7 @@ export default async function AnalystPage({
 }: {
   searchParams?: { month?: string | string[]; compare?: string | string[] };
 }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const data = await loadOverview(period);
   const pack = buildAnalyst(data);
 

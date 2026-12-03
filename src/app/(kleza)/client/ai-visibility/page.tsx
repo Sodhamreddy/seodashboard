@@ -7,9 +7,9 @@ import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { AI_ENGINES, sourceLeaderboard, type AiRunMode, type AiRunPoint } from '@/lib/ai-visibility';
-import { loadClientContext } from '@/lib/kleza/data';
+import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
 import type { Metric, MetricFormat } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { periodQuery } from '@/lib/kleza/period';
 import { bareDomain, loadAiVisibility } from '@/lib/providers/aiVisibility';
 import { AiResultsTable, type AiResultRow } from './AiResultsTable';
 import {
@@ -65,7 +65,7 @@ function PlatformStrip({ engines }: { engines: EngineState[] }) {
 }
 
 export default async function AiVisibilityPage({ searchParams }: { searchParams?: Search }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
   const store = await loadAiVisibility(ctx.domain);
   const domain = bareDomain(ctx.domain);

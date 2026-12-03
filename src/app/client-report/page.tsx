@@ -5,7 +5,8 @@ import { AutoPrint } from './AutoPrint';
 import { ReportFocus } from './ReportFocus';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
-import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
+// The report keeps the fixed-frame charts it was designed with.
+import { KzHBars, KzLineChartPrint as KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
 import { cityRankingGroups, cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
@@ -185,18 +186,20 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     },
 
     traffic: () => {
-      if (data.traffic.status !== 'live') {
+      if (!data.gaSource) {
         return (
           <KzCard title="Website traffic" sub="Google Analytics 4">
             <NotConnected source="Google Analytics" note={data.traffic.note} />
           </KzCard>
         );
       }
-      const metrics = liveOnly(pick('users', 'newUsers', 'sessions', 'pageviews', 'bounce', 'avgSession'));
+      // The workbook records users, sessions, bounce and engagement rate; GA4 adds new users and session length.
+      const metrics = liveOnly(pick('users', 'newUsers', 'sessions', 'bounce', 'engagement', 'avgSession'));
       const users = byKey.users;
       const sessions = byKey.sessions;
+      const source = data.gaSource === 'workbook' ? 'Google Analytics' : data.traffic.provider;
       return (
-        <KzCard title="Website traffic" sub={`${data.traffic.provider} · ${vs}`}>
+        <KzCard title="Website traffic" sub={`${source} · ${vs}`}>
           <div className="rpt-stack">
             <KzKpiStrip metrics={metrics} compareShort={compare.short} />
             {users && sessions && (
@@ -216,45 +219,55 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     },
 
     channels: () => {
-      if (data.traffic.status !== 'live') {
-        return (
-          <KzCard title="Traffic by channel" sub="Google Analytics 4">
-            <NotConnected source="Google Analytics" note={data.traffic.note} />
-          </KzCard>
-        );
-      }
-      const grid = channelGrid(data.traffic, period);
+      const grid = channelGrid(data.traffic, data.imported, period);
       if (!grid) {
         return (
-          <KzCard title="Traffic by channel" sub={data.traffic.provider}>
-            <p className="rpt-nc">Google Analytics recorded no sessions for {month.label}.</p>
+          <KzCard title="Traffic by channel" sub="Google Analytics 4">
+            {data.traffic.status !== 'live' ? (
+              <NotConnected source="Google Analytics" note={data.traffic.note} />
+            ) : (
+              <p className="rpt-nc">Google Analytics recorded no sessions for {month.label}.</p>
+            )}
           </KzCard>
         );
       }
+      const sub =
+        grid.source === 'workbook'
+          ? 'Google Analytics · users coloured against the month before · Total: users and sessions added up, rates averaged across the channels'
+          : `${data.traffic.provider} · users coloured against the month before · Total = the site’s unique users`;
       return (
-        <KzCard title="Traffic by channel · last three months" sub={`${data.traffic.provider} · users coloured against the month before · Total = the site’s unique users`}>
+        <KzCard title="Traffic by channel · last three months" sub={sub}>
           <div className="rpt-stack">
             <KzChannelGrid grid={grid} />
-            {KzChannelCharts({ grid, height: 160 }).users}
+            {KzChannelCharts({ grid, height: 160, print: true }).users}
           </div>
         </KzCard>
       );
     },
 
     ads: () => {
-      if (data.ads.status !== 'live') {
+      if (!data.adsSource) {
         return (
           <KzCard title="Google Ads" sub="Paid search">
-            <NotConnected source="Google Ads" note={data.ads.note} />
+            {data.ads.status !== 'live' ? (
+              <NotConnected source="Google Ads" note={data.ads.note} />
+            ) : (
+              <p className="rpt-nc">Google Ads returned no report for {month.label}.</p>
+            )}
           </KzCard>
         );
       }
-      const metrics = liveOnly(pick('clicks', 'impressions', 'ctr', 'cpc', 'spend', 'conversions', 'cpa'));
+      // The workbook's tab when it covers the month: its own figures, totals worked out as it does.
+      const fromWorkbook = data.adsSource === 'workbook';
+      const metrics = liveOnly(pick('clicks', 'impressions', 'ctr', 'cpc', 'spend', 'conversions', 'cpa', ...(fromWorkbook ? ['adsCalls'] : [])));
       const clicks = byKey.clicks;
       const conversions = byKey.conversions;
-      const tables = campaignMonths(data.ads, period);
+      const tables = campaignMonths(data.ads, data.imported, period);
+      const sub = fromWorkbook
+        ? `Google Ads · ${vs} · Total: campaigns added up, CTR and avg. cost averaged across the campaigns`
+        : `${data.ads.provider} · ${vs}`;
       return (
-        <KzCard title="Google Ads" sub={`${data.ads.provider} · ${vs}`}>
+        <KzCard title="Google Ads" sub={sub}>
           <div className="rpt-stack">
             <KzKpiStrip metrics={metrics} compareShort={compare.short} />
             {clicks && conversions && (
@@ -317,7 +330,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       return (
         <KzCard title="Google Business Profile" sub={`Calls and website visits from the listing · ${vs}`}>
           <div className="rpt-stack">
-            <KzKpiStrip metrics={liveOnly([g.calls, g.visits, g.actions])} compareShort={compare.short} />
+            <KzKpiStrip metrics={liveOnly([g.calls, g.visits])} compareShort={compare.short} />
             <div className="tbl-wrap">
               <table className="tbl sh-grid">
                 <thead>
@@ -361,7 +374,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       return (
         <KzCard title="Yelp Ads" sub={`Yelp Ad Report · ${vs}`}>
           <div className="rpt-stack">
-            <KzKpiStrip metrics={liveOnly([y.leads, y.calls, y.clicks, y.spend, y.cpl, y.avgCall])} compareShort={compare.short} />
+            <KzKpiStrip metrics={liveOnly([y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.avgCall])} compareShort={compare.short} />
             <KzYelpTable rows={rows} />
             {calls?.length ? <KzCallLog month={month} calls={calls} /> : null}
           </div>
@@ -617,16 +630,20 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const imp = data.imported;
   const importedSocial = Boolean(imp.social[month.key]?.platforms.length);
   const sources: { label: string; live: boolean; detail: string; imported?: boolean }[] = [
-    { label: 'Website traffic', live: data.traffic.status === 'live', detail: data.traffic.provider },
-    { label: 'Google Ads', live: data.ads.status === 'live', detail: data.ads.provider },
+    data.gaSource === 'workbook'
+      ? { label: 'Website traffic', live: true, detail: 'monthly workbook', imported: true }
+      : { label: 'Website traffic', live: data.traffic.status === 'live', detail: data.traffic.provider },
+    data.adsSource === 'workbook'
+      ? { label: 'Google Ads', live: true, detail: 'monthly workbook', imported: true }
+      : { label: 'Google Ads', live: data.ads.status === 'live', detail: data.ads.provider },
     { label: 'Rankings', live: data.positions.status === 'live', detail: data.positions.source },
     { label: 'AI visibility', live: data.ai.status === 'live', detail: 'Gemini' },
     { label: 'Yelp Ads', live: Boolean(imp.yelp[month.key]), detail: 'monthly workbook', imported: true },
     { label: 'Business Profile', live: Boolean(imp.gbp[month.key]), detail: 'monthly workbook', imported: true },
-    data.social.status === 'live'
-      ? { label: 'Social media', live: true, detail: data.social.page?.name ?? 'Facebook + Instagram' }
-      : { label: 'Social media', live: importedSocial, detail: 'monthly workbook', imported: true },
-    ...(data.social.status === 'live' && importedSocial ? [{ label: 'Other social platforms', live: true, detail: 'monthly workbook', imported: true }] : []),
+    // A month the workbook covers is reported from it for every platform.
+    importedSocial || data.social.status !== 'live'
+      ? { label: 'Social media', live: importedSocial, detail: 'monthly workbook', imported: true }
+      : { label: 'Social media', live: true, detail: data.social.page?.name ?? 'Facebook + Instagram' },
     ...(imp.serp ? [{ label: 'City rankings', live: Boolean(cityRankingSummary(imp.serp, period)), detail: 'monthly workbook', imported: true }] : []),
   ];
   const liveSources = sources.filter((source) => source.live).map((source) => source.label);

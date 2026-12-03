@@ -5,10 +5,10 @@ import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzHBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzScreen } from '@/components/kleza/KzScreen';
-import { loadClientContext } from '@/lib/kleza/data';
-import { provenance } from '@/lib/kleza/imported-metrics';
+import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
+import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { periodQuery } from '@/lib/kleza/period';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
 import { ImportedGbp } from './ImportedGbp';
 
@@ -30,7 +30,7 @@ export default async function BusinessProfilePage({
 }: {
   searchParams?: { month?: string | string[]; compare?: string | string[] };
 }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
   const [result, imported] = await Promise.all([
     getGmbReviews(ctx.domain).catch((error: unknown) => ({
@@ -59,6 +59,7 @@ export default async function BusinessProfilePage({
           source: 'Business Profile',
           text: 'Calls, website visits and direction requests need the Business Profile Performance API or an imported workbook.',
         },
+    ...workbookChecks(imported, 'gbp', period.month.key),
   ];
 
   const reviews = report ? (
@@ -174,8 +175,9 @@ export default async function BusinessProfilePage({
         title="Google Business Profile"
         subtitle={report ? `${report.location.title} · reviews` : 'Calls and website visits from the Google listing'}
         notes={notes}
-        views={hasImport && !report ? ['Calls & visits', 'Reviews'] : ['Reviews', 'Calls & visits']}
-        panels={hasImport && !report ? [calls, reviews] : [reviews, calls]}
+        // The workbook's GMB Report table, as the client was sent it, opens first when it covers the month.
+        views={(hasImport && !report) || imported.gbp[period.month.key] ? ['Calls & visits', 'Reviews'] : ['Reviews', 'Calls & visits']}
+        panels={(hasImport && !report) || imported.gbp[period.month.key] ? [calls, reviews] : [reviews, calls]}
       />
       <KzAnalystDrawer tab="Google Business Profile" query={`client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`} />
     </>

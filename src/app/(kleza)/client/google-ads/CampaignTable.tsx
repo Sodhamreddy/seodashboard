@@ -2,8 +2,10 @@
 
 /**
  * The Campaigns view's table: month, status and sort controls over the
- * campaigns Google Ads reported for each loaded month. The page passes plain
- * rows; filtering, sorting and the total row happen here.
+ * campaigns that ran in each loaded month — any impressions, clicks, cost,
+ * conversions, views or calls. Campaigns with none that month are left out,
+ * with a line saying how many. The page passes plain rows; filtering,
+ * sorting and the total row happen here.
  */
 import { useMemo, useState } from 'react';
 import { formatValue } from '@/lib/kleza/metrics';
@@ -51,6 +53,10 @@ const STATUS: Record<CampaignStatus, { label: string; cls: string }> = {
 };
 
 const int = (value: number) => formatValue(value, 'int');
+
+/** Anything at all in the month: a campaign that sat idle is not listed. */
+const ran = (row: CampaignRow) =>
+  row.impressions > 0 || row.clicks > 0 || row.spend > 0 || row.conversions > 0 || (row.videoViews ?? 0) > 0 || (row.phoneCalls ?? 0) > 0;
 const money = (value: number) => formatValue(value, 'money2');
 
 export function CampaignTable({ months, initial }: { months: CampaignMonth[]; initial: string }) {
@@ -60,12 +66,15 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
 
   const current = months.find((m) => m.key === monthKey);
 
+  const active = useMemo(() => (current?.campaigns ?? []).filter(ran), [current]);
+  const idle = (current?.campaigns.length ?? 0) - active.length;
+
   const rows = useMemo(
     () =>
-      (current?.campaigns ?? [])
+      active
         .filter((row) => status === 'all' || row.status === status)
         .sort((a, b) => b[sort] - a[sort] || b.spend - a.spend),
-    [current, status, sort],
+    [active, status, sort],
   );
 
   // Rates are recomputed from the sums, not averaged across campaigns.
@@ -138,7 +147,7 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
               <tr>
                 <td colSpan={12} className="foot-note" style={{ textAlign: 'center', padding: 20 }}>
                   {current
-                    ? `No ${status === 'all' ? '' : `${STATUS[status].label.toLowerCase()} `}campaigns with activity in ${current.label}.`
+                    ? `No ${status === 'all' ? '' : `${STATUS[status].label.toLowerCase()} `}campaigns ran in ${current.label}.`
                     : 'No Google Ads report for this month.'}
                 </td>
               </tr>
@@ -190,6 +199,11 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
           </tbody>
         </table>
       </div>
+      {current && idle > 0 && (
+        <p className="foot-note" style={{ margin: '8px 0 0' }}>
+          {idle} {idle === 1 ? 'campaign' : 'campaigns'} with no impressions, clicks or cost in {current.label} {idle === 1 ? 'is' : 'are'} not listed.
+        </p>
+      )}
     </>
   );
 }

@@ -20,8 +20,8 @@ export const REPORT_SECTIONS = [
   // In the order the report prints them.
   { key: 'summary', label: 'Executive summary', hint: 'The month in brief, wins and concerns' },
   { key: 'kpis', label: 'KPIs', hint: 'Headline figures against the comparison month' },
-  { key: 'traffic', label: 'Website traffic', hint: 'GA4 users and sessions' },
-  { key: 'channels', label: 'Channels', hint: 'GA4 sessions by channel' },
+  { key: 'traffic', label: 'Website traffic', hint: 'Users, sessions, bounce and engagement rate' },
+  { key: 'channels', label: 'Channels', hint: 'Default channel grouping, last three months' },
   { key: 'ads', label: 'Google Ads', hint: 'Clicks, spend, conversions, campaigns' },
   { key: 'social', label: 'Social media', hint: 'Facebook, Instagram, X, LinkedIn and more' },
   { key: 'gbp', label: 'Business Profile', hint: 'Calls and website visits from the Google listing' },

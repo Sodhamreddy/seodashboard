@@ -1,16 +1,18 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KZ_COLORS, KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
-import { adsMetrics, buildBrief, loadAds, loadClientContext, periodMonths, warmOtherClients, type AdsByMonth } from '@/lib/kleza/data';
-import { formatValue, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
-import type { AdsReport } from '@/lib/providers/ads';
-import { campaignMonths as campaignMonthTables } from '@/lib/kleza/sheets';
 import { KzAdsMonthChart, KzCampaignMonths } from '@/components/kleza/KzSheets';
+import { adsMetrics, buildBrief, clientPeriod, loadAds, loadClientContext, periodMonths, warmOtherClients } from '@/lib/kleza/data';
+import { adsImportMetrics, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
+import { loadImported } from '@/lib/kleza/imports';
+import { formatValue, type Metric } from '@/lib/kleza/metrics';
+import { periodQuery } from '@/lib/kleza/period';
+import { adsSource, campaignMonths as campaignMonthTables, type CampaignLine } from '@/lib/kleza/sheets';
+import type { AdsReport } from '@/lib/providers/ads';
 import { CampaignTable, type CampaignMonth } from './CampaignTable';
 
 export const metadata: Metadata = { title: 'Google Ads · Kleza Reports' };
@@ -18,7 +20,7 @@ export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
 
-const VIEWS = ['Summary', 'Campaigns', 'Last 3 months'];
+const VIEWS = ['Summary', 'Last 3 months', 'Live detail'];
 
 const int = (value: number | null) => formatValue(value, 'int');
 const money = (value: number | null) => formatValue(value, 'money2');
@@ -26,21 +28,6 @@ const money = (value: number | null) => formatValue(value, 'money2');
 const moneyTick = (value: number) =>
   value >= 100 ? `$${Math.round(value).toLocaleString('en-US')}` : `$${value.toFixed(2)}`;
 const pctTick = (value: number) => `${Number(value.toFixed(2))}%`;
-
-/**
- * Cost per conversion, only where there were conversions. The report's own
- * `summary.cpa` divides by max(1, conversions), which turns a month with no
- * conversions into "cost per conversion = all of the spend".
- */
-function costPerConversion(ads: AdsByMonth, period: Period, base: Metric): Metric {
-  const label = 'Cost / conv.';
-  if (base.status !== 'live') return { ...base, label };
-  const at = (month: Month) => {
-    const report = ads.byKey[month.key];
-    return report && report.summary.conversions > 0 ? report.summary.spend / report.summary.conversions : null;
-  };
-  return { ...base, label, value: at(period.month), prev: at(period.compare), series: period.trail.map(at) };
-}
 
 /** Horizontal bars with a muted second figure, as the canvas's campaign chart. */
 function SpendBars({ rows }: { rows: { label: string; value: number; note: string }[] }) {
@@ -64,23 +51,27 @@ function SpendBars({ rows }: { rows: { label: string; value: number; note: strin
   );
 }
 
-const conv = (value: number) => `${formatValue(value, 'dec')} conv.`;
+const conv = (value: number | null) => `${formatValue(value ?? 0, 'dec')} conv.`;
 
 export default async function GoogleAdsPage({ searchParams }: { searchParams?: Search }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const { month, compare, trail } = period;
   const ctx = await loadClientContext();
   warmOtherClients(ctx, period);
   const months = periodMonths(period);
-  const ads = await loadAds(ctx.domain, months);
+  const [ads, imported] = await Promise.all([loadAds(ctx.domain, months), loadImported(ctx.domain)]);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
+  // The workbook's Google Ads tab for a month it covers (what the client was sent), else Google Ads live.
+  const source = adsSource(ads, imported, month);
+  const fromWorkbook = source === 'workbook';
+  const hasWorkbookAds = Object.values(imported.ads).some((rows) => rows.length);
 
   const bar = (
     <KzClientBar
       clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
       domain={ctx.domain}
       name={ctx.name}
-      live={ads.status === 'live'}
+      live={source != null}
       month={month}
       compare={compare}
       options={period.options}
@@ -88,49 +79,58 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   );
   const drawer = <KzAnalystDrawer tab="Google Ads" query={query} />;
 
-  /* ── Not connected: the header, and the fix instead of numbers ───────── */
-  if (ads.status !== 'live') {
-    const empty = (
-      <KzNotConnected title="Google Ads is not connected" action={{ href: '/settings', label: 'Open Settings' }}>
-        {ads.note}
-      </KzNotConnected>
-    );
+  const noMonth = (
+    <KzNotConnected title={`No Google Ads data for ${month.label}`}>
+      Google Ads returned no live report for {month.label}
+      {hasWorkbookAds ? ', and no imported workbook covers it' : ''}. Pick another month, or check the account under Settings.
+    </KzNotConnected>
+  );
+  const notConnected = (
+    <KzNotConnected title="Google Ads is not connected" action={{ href: '/settings', label: 'Open Settings' }}>
+      {ads.note}
+      {hasWorkbookAds ? '' : ' Or import the month’s workbook under Data Import.'}
+    </KzNotConnected>
+  );
+
+  /* ── Neither the workbook nor Google Ads has the month ───────────────── */
+  if (!source) {
+    const empty = ads.status !== 'live' && !hasWorkbookAds ? notConnected : noMonth;
     return (
       <>
         {bar}
         <KzScreen
           title="Google Ads"
           subtitle="Paid campaigns"
-          notes={[{ source: 'Google Ads', text: ads.note }]}
+          notes={[{ source: 'Google Ads', text: ads.note || `No figures for ${month.label}.` }]}
           views={VIEWS}
-          panels={[empty, empty, empty]}
+          panels={[empty, empty, ads.status === 'live' ? noMonth : notConnected]}
         />
         {drawer}
       </>
     );
   }
 
-  /* ── Figures ─────────────────────────────────────────────────────────── */
-  const a = adsMetrics(ads, period);
+  /* ── Figures: the month's source, as the client sees them ─────────────── */
+  const a = fromWorkbook ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
   const clicks = { ...a.clicks, label: 'Clicks' };
   const impressions = { ...a.impressions, label: 'Impressions' };
   const ctr = { ...a.ctr, label: 'CTR' };
-  const cpc = { ...a.cpc, label: 'Avg. CPC' };
-  const spend = { ...a.spend, label: 'Spend' };
+  const cpc = { ...a.cpc, label: fromWorkbook ? 'Avg. cost' : 'Avg. CPC' };
+  const spend = { ...a.spend, label: fromWorkbook ? 'Cost' : 'Spend' };
   const conversions = { ...a.conversions, label: 'Conversions' };
-  const cpa = costPerConversion(ads, period, a.cpa);
-  const kpis = [clicks, impressions, ctr, cpc, spend, conversions, cpa];
+  const cpa = { ...a.cpa, label: 'Cost / conv.' };
+  const calls = { ...a.calls, label: 'Phone calls' };
+  const headline = [clicks, impressions, ctr, cpc, spend, conversions, cpa, calls];
 
-  const cur = ads.byKey[month.key];
-  const account = cur ?? Object.values(ads.byKey).find((r): r is AdsReport => r != null) ?? null;
+  const tables = campaignMonthTables(ads, imported, period);
+  const table = tables.find((t) => t.month.key === month.key) ?? null;
+  const campaigns: CampaignLine[] = table ? [...table.campaigns].sort((x, y) => (y.cost ?? 0) - (x.cost ?? 0)) : [];
+  const file = imported.from.ads?.[month.key];
+  const sourceLine = fromWorkbook ? `As sent to the client · ${file?.file ?? 'imported workbook'}` : `${ads.provider} · live`;
+  const totalLine = fromWorkbook
+    ? 'Total: impressions, clicks, views, cost, conversions and phone calls added up; CTR and avg. cost averaged across the campaigns, as the workbook works them out.'
+    : 'Total: the campaigns that ran, added up; CTR = clicks ÷ impressions and avg. cost = cost ÷ clicks. Budget and bid strategy are each campaign’s current settings.';
   const labels = trail.map((m) => m.short);
-  const campaigns = cur ? [...cur.campaigns].sort((x, y) => y.spend - x.spend) : [];
-
-  const noMonth = (
-    <KzNotConnected title={`No Google Ads data for ${month.label}`}>
-      Google Ads returned no live report for {month.label}. Pick another month, or check the account under Settings.
-    </KzNotConnected>
-  );
 
   /* ── Trend chips ─────────────────────────────────────────────────────── */
   const chips: string[] = [];
@@ -138,29 +138,26 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const line = (name: string, metric: Metric, format?: (value: number) => string, color?: string) => (
     <KzLineChart label={`${name} by month`} labels={labels} format={format} series={[{ name, values: metric.series, color }]} />
   );
-
   chips.push('Clicks');
   panels.push(line('Clicks', clicks));
   chips.push('Impressions');
   panels.push(line('Impressions', impressions));
   chips.push('CTR');
   panels.push(line('CTR', ctr, pctTick));
-  chips.push('CPC');
-  panels.push(line('Avg. CPC (lower is better)', cpc, moneyTick, KZ_COLORS[1]));
-  chips.push('Spend');
-  panels.push(<KzBarChart label="Spend by month" categories={labels} format={moneyTick} series={[{ name: 'Spend', values: spend.series }]} />);
+  chips.push(fromWorkbook ? 'Avg. cost' : 'CPC');
+  panels.push(line(`${cpc.label} (lower is better)`, cpc, moneyTick, KZ_COLORS[1]));
+  chips.push(spend.label);
+  panels.push(<KzBarChart label={`${spend.label} by month`} categories={labels} format={moneyTick} series={[{ name: spend.label, values: spend.series }]} />);
   chips.push('Conversions');
   panels.push(line('Conversions', conversions, undefined, KZ_COLORS[2]));
   chips.push('By campaign');
-  const spent = campaigns.filter((c) => c.spend > 0);
+  const spent = campaigns.filter((c) => (c.cost ?? 0) > 0);
   panels.push(
-    !cur ? (
-      noMonth
-    ) : spent.length ? (
+    spent.length ? (
       <>
-        <SpendBars rows={spent.slice(0, 8).map((c) => ({ label: c.name, value: c.spend, note: conv(c.conversions) }))} />
+        <SpendBars rows={spent.slice(0, 8).map((c) => ({ label: c.name, value: c.cost ?? 0, note: conv(c.conversions) }))} />
         <p className="foot-note" style={{ margin: '14px 0 0' }}>
-          Spend by campaign in {month.label}
+          {spend.label} by campaign in {month.label}
           {spent.length > 8 ? ` · top 8 of ${spent.length}` : ''}
         </p>
       </>
@@ -170,57 +167,20 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   );
 
   /* ── Insight: the month's movements and campaigns, from the same figures ─ */
-  const brief = buildBrief(kpis, period);
+  const brief = buildBrief(headline, period);
   const best = campaigns
-    .filter((c) => c.conversions > 0)
-    .sort((x, y) => x.spend / x.conversions - y.spend / y.conversions)[0];
-  const wasted = campaigns.filter((c) => c.spend > 0 && c.conversions === 0).slice(0, 2);
+    .filter((c) => (c.conversions ?? 0) > 0 && c.cost != null)
+    .sort((x, y) => x.cost! / x.conversions! - y.cost! / y.conversions!)[0];
+  const wasted = campaigns.filter((c) => (c.cost ?? 0) > 0 && !c.conversions && c.type !== 'Video').slice(0, 2);
   const good = [
-    ...(best ? [`${best.name}: ${formatValue(best.conversions, 'dec')} conversions at ${money(best.spend / best.conversions)} each`] : []),
+    ...(best ? [`${best.name}: ${formatValue(best.conversions, 'dec')} conversions at ${money(best.cost! / best.conversions!)} each`] : []),
     ...brief.good,
   ].slice(0, 4);
-  const watch = [...wasted.map((c) => `${c.name}: ${money(c.spend)} spent, 0 conversions`), ...brief.watch].slice(0, 4);
+  const watch = [...wasted.map((c) => `${c.name}: ${money(c.cost)} spent, 0 conversions`), ...brief.watch].slice(0, 4);
 
-  /* ── Search terms ────────────────────────────────────────────────────── */
-  const terms = cur?.searchTerms ?? [];
-  const termsCard = cur ? (
-    <KzCard title="Top search terms" sub={`${month.label} · by cost · Search campaigns only`}>
-      {terms.length ? (
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Search term</th>
-                <th className="num">Clicks</th>
-                <th className="num">Cost</th>
-                <th className="num">Avg. CPC</th>
-                <th className="num">Conv.</th>
-              </tr>
-            </thead>
-            <tbody>
-              {terms.map((term) => (
-                <tr key={term.term}>
-                  <td>{term.term}</td>
-                  <td className="num">{int(term.clicks)}</td>
-                  <td className="num">{money(term.cost)}</td>
-                  <td className="num">{term.clicks > 0 ? money(term.cost / term.clicks) : '—'}</td>
-                  <td className="num">{formatValue(term.conversions, 'dec')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="foot-note">Google Ads reported no search terms for {month.label}.</p>
-      )}
-    </KzCard>
-  ) : null;
-
-  /* ── Views ───────────────────────────────────────────────────────────── */
+  /* ── Summary: trend and insight, then the month's campaign table ─────── */
   const summary = (
     <>
-      <KzKpiStrip metrics={kpis} compareShort={compare.short} />
-
       <div className="split">
         <KzChipCard title="Trend" sub={`${trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`} chips={chips} panels={panels} />
 
@@ -258,81 +218,149 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
           </div>
         </aside>
       </div>
-    </>
-  );
 
-  // Every loaded month with a live report, newest first, for the table's month picker.
-  const campaignMonths: CampaignMonth[] = [...months]
-    .reverse()
-    .flatMap((m) => {
-      const report = ads.byKey[m.key];
-      if (!report) return [];
-      return [
-        {
-          key: m.key,
-          label: `${m.short} ${m.key.slice(0, 4)}`,
-          campaigns: report.campaigns.map((c) => ({
-            id: c.id,
-            name: c.name,
-            channel: c.channel,
-            status: c.status,
-            dailyBudget: c.dailyBudget,
-            impressions: c.impressions,
-            clicks: c.clicks,
-            ctr: c.ctr,
-            cpc: c.cpc,
-            spend: c.spend,
-            conversions: c.conversions,
-            bidStrategy: c.bidStrategy,
-            budgetPeriod: c.budgetPeriod,
-            phoneCalls: c.phoneCalls,
-            videoViews: c.videoViews,
-          })),
-        },
-      ];
-    });
-
-  const campaignView = (
-    <>
-      <KzCard title="Campaigns" sub="Status and budget are each campaign’s current settings; conversions are Google Ads’ conversions column">
-        {campaignMonths.length ? <CampaignTable key={month.key} months={campaignMonths} initial={month.key} /> : noMonth}
+      <KzCard title="Campaigns" sub={sourceLine}>
+        {table ? <KzCampaignMonths tables={[table]} /> : noMonth}
+        <p className="foot-note" style={{ margin: '6px 0 0' }}>
+          {totalLine}
+        </p>
       </KzCard>
-      {termsCard}
+
     </>
   );
 
-  /* ── Admin data notes ────────────────────────────────────────────────── */
-  const notes: DataNote[] = [];
-  if (account) notes.push({ source: 'Google Ads account', text: `Customer ${account.customerId} via ${ads.provider}.` });
-  const gaps = months.filter((m) => !ads.byKey[m.key]);
-  if (gaps.length) {
-    notes.push({ source: 'Google Ads', text: `No live report came back for ${gaps.map((m) => m.label).join(', ')}; those months show “—”.` });
-  }
-  notes.push({
-    source: 'Not shown',
-    text: 'The design’s phone calls and video views are left out: the Google Ads connection does not fetch call or view metrics yet.',
-  });
-  notes.push({
-    source: 'Campaigns',
-    text: 'Status (paused/enabled) and daily budget are today’s settings, not the month’s. “Limited by budget” means the campaign lost search impression share to budget in that month. Campaigns with no activity in a month are not listed.',
-  });
-  notes.push({ source: 'Cost / conv.', text: 'Spend divided by conversions; blank for a month with no conversions.' });
-  notes.push({ source: 'Search terms', text: 'Top 25 by cost from the search terms report; Performance Max terms are not included.' });
-
-  // The workbook's Google Ads layout: one campaign table per month, with totals.
-  const tables = campaignMonthTables(ads, period);
+  /* ── Last 3 months: the workbook's monthly tables ────────────────────── */
   const threeMonths = tables.length ? (
     <>
       <KzCard title="Clicks, conversions and calls by month" sub={`${[...tables].reverse().map((t) => t.month.short).join(' · ')} ${month.key.slice(0, 4)}`}>
         <KzAdsMonthChart tables={tables} />
       </KzCard>
-      <KzCard title="Campaigns · last three months" sub="Campaigns that ran in each month · budget and bid strategy are the current settings · CTR and avg. cost recomputed from the totals">
+      <KzCard title="Campaigns · last three months" sub={sourceLine}>
         <KzCampaignMonths tables={tables} />
+        <p className="foot-note" style={{ margin: '6px 0 0' }}>
+          {totalLine}
+        </p>
+      </KzCard>
+      <KzCard title={`${month.label} vs ${compare.label}`} sub={fromWorkbook ? 'The Total: Campaigns rows' : 'Google Ads live'}>
+        <KzMetricTable metrics={headline} curLabel={month.short} prevLabel={compare.short} />
       </KzCard>
     </>
   ) : (
     noMonth
   );
+
+  /* ── Live detail: the account as Google Ads reports it now ───────────── */
+  const live = ads.status === 'live' ? ads.byKey[month.key] : null;
+  const detailNote = fromWorkbook ? ' · live Google Ads, not the workbook figures the client was sent' : '';
+  // Every loaded month with a live report, newest first, for the table's month picker.
+  const liveMonths: CampaignMonth[] =
+    ads.status === 'live'
+      ? [...months].reverse().flatMap((m) => {
+          const report = ads.byKey[m.key];
+          if (!report) return [];
+          return [
+            {
+              key: m.key,
+              label: `${m.short} ${m.key.slice(0, 4)}`,
+              campaigns: report.campaigns.map((c) => ({
+                id: c.id,
+                name: c.name,
+                channel: c.channel,
+                status: c.status,
+                dailyBudget: c.dailyBudget,
+                impressions: c.impressions,
+                clicks: c.clicks,
+                ctr: c.ctr,
+                cpc: c.cpc,
+                spend: c.spend,
+                conversions: c.conversions,
+                bidStrategy: c.bidStrategy,
+                budgetPeriod: c.budgetPeriod,
+                phoneCalls: c.phoneCalls,
+                videoViews: c.videoViews,
+              })),
+            },
+          ];
+        })
+      : [];
+  const terms = live?.searchTerms ?? [];
+  let detail: ReactNode;
+  if (ads.status !== 'live') {
+    detail = notConnected;
+  } else if (!liveMonths.length) {
+    detail = noMonth;
+  } else {
+    detail = (
+      <>
+        <KzCard title="Campaigns" sub={`Google Ads live · status and budget are each campaign’s current settings${detailNote}`}>
+          <CampaignTable key={month.key} months={liveMonths} initial={live ? month.key : liveMonths[0].key} />
+        </KzCard>
+        {live && (
+          <KzCard title="Top search terms" sub={`${month.label} · by cost · Search campaigns only${detailNote}`}>
+            {terms.length ? (
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th>Search term</th>
+                      <th className="num">Clicks</th>
+                      <th className="num">Cost</th>
+                      <th className="num">Avg. CPC</th>
+                      <th className="num">Conv.</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {terms.map((term) => (
+                      <tr key={term.term}>
+                        <td>{term.term}</td>
+                        <td className="num">{int(term.clicks)}</td>
+                        <td className="num">{money(term.cost)}</td>
+                        <td className="num">{term.clicks > 0 ? money(term.cost / term.clicks) : '—'}</td>
+                        <td className="num">{formatValue(term.conversions, 'dec')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="foot-note">Google Ads reported no search terms for {month.label}.</p>
+            )}
+          </KzCard>
+        )}
+      </>
+    );
+  }
+
+  /* ── Admin data notes ────────────────────────────────────────────────── */
+  const notes: DataNote[] = [];
+  if (fromWorkbook) {
+    notes.push({
+      source: 'Source',
+      text: `${month.label} is shown as the imported workbook’s Google Ads tab records it (${provenance(file)}) — the figures the client was sent. The live account is under Live detail.`,
+    });
+    // What the import flagged on that tab (a total that averages rates, a status in the bid strategy column).
+    notes.push(...workbookChecks(imported, 'ads', month.key));
+  } else {
+    if (hasWorkbookAds) {
+      notes.push({ source: 'Source', text: `No workbook covers ${month.label}, so it is Google Ads live. Import that month’s workbook under Data Import to show the client’s figures.` });
+    }
+    notes.push({
+      source: 'Campaigns',
+      text: 'Status (paused/enabled) and daily budget are today’s settings, not the month’s. Campaigns with no activity in a month are not listed.',
+    });
+    notes.push({ source: 'Cost / conv.', text: 'Spend divided by conversions; blank for a month with no conversions.' });
+  }
+  const account = ads.status === 'live' ? (live ?? Object.values(ads.byKey).find((r): r is AdsReport => r != null) ?? null) : null;
+  if (account) notes.push({ source: 'Google Ads account', text: `Customer ${account.customerId} via ${ads.provider}.` });
+  else if (ads.status !== 'live') notes.push({ source: 'Google Ads', text: ads.note });
+  const gaps = trail.filter((m) => !tables.some((t) => t.month.key === m.key));
+  if (gaps.length) {
+    notes.push({
+      source: fromWorkbook ? 'Workbook' : 'Google Ads',
+      text: `No ${fromWorkbook ? 'workbook figures' : 'live report'} for ${gaps.map((m) => m.label).join(', ')}; ${gaps.length === 1 ? 'that month is' : 'those months are'} left out of the three-month view.`,
+    });
+  }
+  if (ads.status === 'live') notes.push({ source: 'Search terms', text: 'Live detail: top 25 by cost from the search terms report; Performance Max terms are not included.' });
 
   return (
     <>
@@ -342,7 +370,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         subtitle={`Paid campaigns · ${month.label}`}
         notes={notes}
         views={VIEWS}
-        panels={[summary, campaignView, threeMonths]}
+        panels={[summary, threeMonths, detail]}
       />
       {drawer}
     </>

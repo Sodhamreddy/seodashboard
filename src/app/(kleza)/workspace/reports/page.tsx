@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzWorkspaceBar } from '@/components/kleza/KzClientBar';
-import { loadOverview } from '@/lib/kleza/data';
-import { resolvePeriod } from '@/lib/kleza/period';
+import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { smtpSettings } from '@/lib/kleza/mailer';
 import { emailDraft } from '@/lib/kleza/report-email';
 import { cityRankingSummary, importGap } from '@/lib/kleza/imported-metrics';
@@ -23,8 +22,8 @@ export default async function ReportsPage({
 }: {
   searchParams?: { client?: string | string[]; month?: string | string[]; compare?: string | string[] };
 }) {
-  const period = resolvePeriod(searchParams);
   const asked = Array.isArray(searchParams?.client) ? searchParams?.client[0] : searchParams?.client;
+  const period = await clientPeriod(searchParams, asked || null);
   const [data, history] = await Promise.all([loadOverview(period, asked || null), listReports()]);
 
   const smtp = smtpSettings();
@@ -35,9 +34,9 @@ export default async function ReportsPage({
     summary: ready(anyLive, 'No connected source has data for this month.'),
     kpis: ready(anyLive, 'No connected source has data for this month.'),
     metrics: ready(anyLive, 'No connected source has data for this month.'),
-    traffic: ready(data.traffic.status === 'live', data.traffic.note),
+    traffic: ready(data.gaSource != null, data.traffic.note || `No website figures for ${period.month.label}.`),
     channels: ready(data.channels.length > 0, data.traffic.note || 'GA4 has no channel data for this month.'),
-    ads: ready(data.ads.status === 'live', data.ads.note),
+    ads: ready(data.adsSource != null, data.ads.note || `No Google Ads figures for ${period.month.label}.`),
     social: ready(data.social.status === 'live' || Boolean(imp.social[period.month.key]?.platforms.length), data.social.note || importGap('social', imp.social, period.month)),
     gbp: ready(Boolean(imp.gbp[period.month.key]), importGap('Business Profile', imp.gbp, period.month)),
     yelp: ready(Boolean(imp.yelp[period.month.key]), importGap('Yelp Ads', imp.yelp, period.month)),
@@ -51,8 +50,8 @@ export default async function ReportsPage({
   } satisfies Record<ReportSectionKey, { ready: boolean; note: string }>;
 
   const liveSources = [
-    data.traffic.status === 'live' && 'GA4',
-    data.ads.status === 'live' && 'Google Ads',
+    data.gaSource === 'ga4' && 'GA4',
+    data.adsSource === 'live' && 'Google Ads',
     data.positions.status === 'live' && data.positions.source,
     data.ai.status === 'live' && 'Gemini checks',
     data.social.status === 'live' && 'Facebook + Instagram',

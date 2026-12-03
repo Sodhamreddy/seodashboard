@@ -6,10 +6,11 @@ import { KzCard, KzChange, KzKpi, KzNotConnected } from '@/components/kleza/KzBl
 import { KZ_COLORS, KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
-import { loadClientContext } from '@/lib/kleza/data';
+import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
+import { cityRankingSummary, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import type { Metric } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { periodQuery } from '@/lib/kleza/period';
 import { ImportedRankings } from './ImportedRankings';
 import { RankingsTable } from './RankingsTable';
 import { byKeyword, byLocation, formatPos, loadRankings, shortDay, summarize, type RankRow, type Rankings } from './rankings';
@@ -65,12 +66,20 @@ function notes(data: Rankings, tracked: number): DataNote[] {
 }
 
 export default async function LocalRankingsPage({ searchParams }: { searchParams?: Search }) {
-  const period = resolvePeriod(searchParams);
+  const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
   const tracked = ctx.client?.keywords ?? [];
   const [data, imported] = await Promise.all([loadRankings(ctx.domain, tracked), loadImported(ctx.domain)]);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
   const cityView = imported.serp ? <ImportedRankings view={imported} period={period} domain={ctx.domain} /> : null;
+  // The workbook's SERP tab, as the client was sent it, opens first when it has a scan for the month.
+  const cityFirst = Boolean(imported.serp && cityRankingSummary(imported.serp, period));
+  const cityNotes = imported.serp
+    ? [
+        { source: 'City keywords', text: `The imported workbook’s SERP tab (${provenance(imported.from.serp?.[''])}).` },
+        ...workbookChecks(imported, 'serp', ''),
+      ]
+    : [];
 
   const bar = (
     <KzClientBar
@@ -91,7 +100,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         <KzScreen
           title="Local Rankings"
           subtitle="Google positions for the keywords tracked for this client"
-          notes={notes(data, tracked.length)}
+          notes={[...cityNotes, ...notes(data, tracked.length)]}
           views={cityView ? ['City keywords', 'Rank checks'] : undefined}
           panels={[
             ...(cityView ? [cityView] : []),
@@ -202,6 +211,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   panels.push(
     <>
       <KzBarChart
+        keep="column"
         label="Keywords by position band"
         categories={data.buckets.map((b) => b.label)}
         series={[
@@ -424,9 +434,21 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
             ? `${s.tracked} keyword positions across ${data.locations.length} ${data.locations.length === 1 ? 'location' : 'locations'} · latest run ${shortDay(data.at ?? '')}`
             : `${s.tracked} Search Console queries · last 28 days`
         }
-        notes={notes(data, tracked.length)}
-        views={cityView ? ['Summary', 'Keywords', 'Locations', 'City keywords'] : ['Summary', 'Keywords', 'Locations']}
-        panels={cityView ? [summary, keywordView, locationView, cityView] : [summary, keywordView, locationView]}
+        notes={[...cityNotes, ...notes(data, tracked.length)]}
+        views={
+          cityView
+            ? cityFirst
+              ? ['City keywords', 'Summary', 'Keywords', 'Locations']
+              : ['Summary', 'Keywords', 'Locations', 'City keywords']
+            : ['Summary', 'Keywords', 'Locations']
+        }
+        panels={
+          cityView
+            ? cityFirst
+              ? [cityView, summary, keywordView, locationView]
+              : [summary, keywordView, locationView, cityView]
+            : [summary, keywordView, locationView]
+        }
       />
       <KzAnalystDrawer tab="Local Rankings" query={query} />
     </>

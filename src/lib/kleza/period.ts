@@ -78,15 +78,24 @@ function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function resolvePeriod(params?: {
-  month?: string | string[];
-  compare?: string | string[];
-}): Period {
+/**
+ * `fallback` is the month shown when the URL names none: the client's latest
+ * shared report month (lib/kleza/data.ts `clientPeriod`), else the latest
+ * complete month.
+ */
+export function resolvePeriod(
+  params?: {
+    month?: string | string[];
+    compare?: string | string[];
+  },
+  fallback?: string | null,
+): Period {
   const options = monthOptions();
   const allowed = new Set(options.map((option) => option.key));
 
   const askedMonth = first(params?.month);
-  const monthKey = askedMonth && allowed.has(askedMonth) ? askedMonth : options[0].key;
+  const monthKey =
+    askedMonth && allowed.has(askedMonth) ? askedMonth : fallback && allowed.has(fallback) ? fallback : options[0].key;
 
   // Comparing a month with itself or with a later month is not a comparison.
   const askedCompare = first(params?.compare);
