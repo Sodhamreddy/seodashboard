@@ -8,20 +8,11 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, loadClientContext } from '@/lib/kleza/data';
 import { importGap, provenance, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { formatValue } from '@/lib/kleza/metrics';
 import { monthOf, periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { KzCallLog, KzYelpTable } from '@/components/kleza/KzSheets';
 
 export const metadata: Metadata = { title: 'Yelp Ads · Kleza Reports' };
 export const dynamic = 'force-dynamic';
-
-const dur = (s: number | null) => formatValue(s, 'dur');
-const callTime = (at: string) => {
-  const [date, time] = at.split(' ');
-  const d = new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-  if (!time) return d;
-  const [h, m] = time.split(':').map(Number);
-  return `${d}, ${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-};
 
 /**
  * Yelp Ads: leads, calls, clicks, impressions, cost per click and call length
@@ -150,6 +141,15 @@ export default async function YelpPage({
           </div>
         </aside>
       </div>
+      <KzCard title="Yelp Ad Report" sub="Every imported month up to this one, as the workbook lays it out · green/red against the month before">
+        <KzYelpTable
+          rows={Object.keys(imported.yelp)
+            .filter((key) => key <= month.key)
+            .sort()
+            .slice(-6)
+            .map((key) => ({ month: monthOf(key), y: imported.yelp[key] }))}
+        />
+      </KzCard>
       <KzCard title={`${month.label} vs ${compare.label}`} sub="Yelp Ads · as recorded; average call length from Yelp’s call log">
         <KzMetricTable metrics={kpis} curLabel={month.short} prevLabel={compare.short} />
       </KzCard>
@@ -162,35 +162,11 @@ export default async function YelpPage({
     .reverse();
   const calls = logMonths.length ? (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {logMonths.map((key) => {
-        const log = imported.yelpCalls[key];
-        const timed = log.filter((c) => c.seconds != null);
-        const avg = timed.length ? timed.reduce((s, c) => s + c.seconds!, 0) / timed.length : null;
-        return (
-          <KzCard key={key} title={`${monthOf(key).label}`} sub={`${log.length} call${log.length === 1 ? '' : 's'} · average ${dur(avg)}`}>
-            <div className="tbl-wrap">
-              <table className="tbl" style={{ minWidth: 0 }}>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Phone</th>
-                    <th className="num">Duration</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {log.map((call, i) => (
-                    <tr key={`${call.at}-${i}`}>
-                      <td>{callTime(call.at)}</td>
-                      <td>{call.phone}</td>
-                      <td className="num">{dur(call.seconds)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </KzCard>
-        );
-      })}
+      {logMonths.map((key) => (
+        <section key={key} className="card">
+          <KzCallLog month={monthOf(key)} calls={imported.yelpCalls[key]} />
+        </section>
+      ))}
     </div>
   ) : (
     <KzNotConnected title="No call log imported">The workbook’s Yelp Ads tab has no “Calls Received” list up to {month.label}.</KzNotConnected>

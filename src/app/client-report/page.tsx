@@ -5,11 +5,26 @@ import { AutoPrint } from './AutoPrint';
 import { ReportFocus } from './ReportFocus';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
 import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
-import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
+import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
-import { cityRankingGroups, cityRankingSummary, gbpMetrics, OFF_META, platformOf, yelpMetrics } from '@/lib/kleza/imported-metrics';
-import { change, fmt, type Metric } from '@/lib/kleza/metrics';
+import { cityRankingGroups, cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import { campaignMonths, channelGrid, platformSheets, workbookSheets } from '@/lib/kleza/sheets';
+import {
+  followerLine,
+  KzBoostTable,
+  KzCallLog,
+  KzCampaignMonths,
+  KzChannelCharts,
+  KzChannelGrid,
+  KzCityLegend,
+  KzCityPivot,
+  KzPlatformPosts,
+  KzPlatformSummary,
+  KzYelpTable,
+  monthSpan,
+} from '@/components/kleza/KzSheets';
+import { fmt, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import {
   getReport,
@@ -99,12 +114,6 @@ function MissingLine({ metrics }: { metrics: Metric[] }) {
       <span>{sources.join(', ')} — no figures are reported for {sources.length === 1 ? 'this source' : 'these sources'}.</span>
     </p>
   );
-}
-
-function ChangeText({ value, prev }: { value: number; prev: number | null }) {
-  const delta = change({ value, prev, format: 'int', better: 'up' });
-  if (!delta) return <span className="chg flat">—</span>;
-  return <span className={`chg ${delta.tone}`}>{delta.text}</span>;
 }
 
 function posClass(position: number | null) {
@@ -214,55 +223,19 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
           </KzCard>
         );
       }
-      if (!data.channels.length) {
+      const grid = channelGrid(data.traffic, period);
+      if (!grid) {
         return (
           <KzCard title="Traffic by channel" sub={data.traffic.provider}>
             <p className="rpt-nc">Google Analytics recorded no sessions for {month.label}.</p>
           </KzCard>
         );
       }
-      const top = data.channels.slice(0, 6);
-      const total = data.channels.reduce((sum, row) => sum + row.cur, 0);
       return (
-        <KzCard title="Traffic by channel" sub={`Sessions · ${vs}`}>
+        <KzCard title="Traffic by channel · last three months" sub={`${data.traffic.provider} · users coloured against the month before · Total = the site’s unique users`}>
           <div className="rpt-stack">
-            <KzBarChart
-              height={180}
-              label="Sessions by channel"
-              categories={top.map((row) => row.channel)}
-              series={[
-                { name: compare.label, values: top.map((row) => row.prev) },
-                { name: month.label, values: top.map((row) => row.cur) },
-              ]}
-            />
-            <div className="tbl-wrap">
-              <table className="tbl">
-                <thead>
-                  <tr>
-                    <th>Channel</th>
-                    <th className="num">{month.short}</th>
-                    <th className="num">{compare.short}</th>
-                    <th className="num">Change</th>
-                    <th className="num">Share</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.channels.map((row) => (
-                    <tr key={row.channel}>
-                      <td>{row.channel}</td>
-                      <td className="num">
-                        <b>{row.cur.toLocaleString('en-US')}</b>
-                      </td>
-                      <td className="num">{row.prev == null ? '—' : row.prev.toLocaleString('en-US')}</td>
-                      <td className="num">
-                        <ChangeText value={row.cur} prev={row.prev} />
-                      </td>
-                      <td className="num">{total > 0 ? `${((row.cur / total) * 100).toFixed(1)}%` : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <KzChannelGrid grid={grid} />
+            {KzChannelCharts({ grid, height: 160 }).users}
           </div>
         </KzCard>
       );
@@ -279,10 +252,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       const metrics = liveOnly(pick('clicks', 'impressions', 'ctr', 'cpc', 'spend', 'conversions', 'cpa'));
       const clicks = byKey.clicks;
       const conversions = byKey.conversions;
-      const campaigns = (data.ads.byKey[month.key]?.campaigns ?? [])
-        .filter((campaign) => campaign.spend > 0 || campaign.clicks > 0)
-        .sort((a, b) => b.spend - a.spend)
-        .slice(0, 10);
+      const tables = campaignMonths(data.ads, period);
       return (
         <KzCard title="Google Ads" sub={`${data.ads.provider} · ${vs}`}>
           <div className="rpt-stack">
@@ -298,39 +268,10 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
                 ]}
               />
             )}
-            {campaigns.length > 0 ? (
-              <div className="tbl-wrap">
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>Campaign · {month.short}</th>
-                      <th className="num">Spend</th>
-                      <th className="num">Clicks</th>
-                      <th className="num">CTR</th>
-                      <th className="num">Conv.</th>
-                      <th className="num">Cost / conv.</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {campaigns.map((campaign) => (
-                      <tr key={campaign.id || campaign.name}>
-                        <td>
-                          {campaign.name} <span className="src">{campaign.channel}</span>
-                        </td>
-                        <td className="num">
-                          <b>{fmt({ value: campaign.spend, format: 'money2' })}</b>
-                        </td>
-                        <td className="num">{fmt({ value: campaign.clicks, format: 'int' })}</td>
-                        <td className="num">{fmt({ value: campaign.ctr, format: 'pct' })}</td>
-                        <td className="num">{fmt({ value: campaign.conversions, format: 'dec' })}</td>
-                        <td className="num">{campaign.conversions > 0 ? fmt({ value: campaign.spend / campaign.conversions, format: 'money2' }) : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            {tables.length > 0 ? (
+              <KzCampaignMonths tables={tables} />
             ) : (
-              <p className="rpt-nc">No campaign had clicks or spend in {month.label}.</p>
+              <p className="rpt-nc">No campaign ran in {month.label}.</p>
             )}
           </div>
         </KzCard>
@@ -338,69 +279,31 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     },
 
     social: () => {
-      const live = data.social.status === 'live';
-      const imp = data.imported.social[month.key];
-      if (!live && !imp?.platforms.length) return null;
-      const liveMetrics = live ? liveOnly(pick('socialEng', 'socialViews', 'igReach', 'fbNewFollows', 'socialVisits')) : [];
-      // With Facebook and Instagram live, the workbook adds only the platforms Meta does not cover.
-      const rows = imp ? imp.platforms.filter((p) => !live || OFF_META.includes(p.platform)) : [];
-      const prevImp = data.imported.social[compare.key];
-      const page = data.social.page;
-      const boosted = imp?.boosted ?? [];
+      // A month the workbook covers is reported as the workbook has it (every
+      // platform); otherwise Facebook and Instagram come from Meta.
+      const fromWorkbook = Boolean(data.imported.social[month.key]?.platforms.length);
+      const sheets = fromWorkbook ? workbookSheets(data.imported, period) : platformSheets(data.social, data.imported, period);
+      if (!sheets.length) return null;
       return (
-        <KzCard
-          title="Social media"
-          sub={`${live && page ? `Facebook “${page.name}”${page.instagram ? ` · Instagram @${page.instagram.username}` : ''}${rows.length ? ' · ' : ''}` : ''}${rows.length ? rows.map((p) => p.platform).join(', ') : ''} · ${vs}`}
-        >
+        <KzCard title="Social media" sub={`${sheets.map((s) => s.platform).join(', ')} · ${vs}`}>
           <div className="rpt-stack">
-            {liveMetrics.length > 0 && <KzKpiStrip metrics={liveMetrics} compareShort={compare.short} />}
-            {rows.length > 0 && (
-              <div className="tbl-wrap">
-                <table className="tbl">
-                  <thead>
-                    <tr>
-                      <th>Platform</th>
-                      <th className="num">Followers</th>
-                      <th className="num">Posts</th>
-                      <th className="num">Reach / impr.</th>
-                      <th className="num">Engagements</th>
-                      <th className="num">{compare.short}</th>
-                      <th className="num">Change</th>
-                      <th className="num">Eng. rate</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((p) => {
-                      const before = platformOf(prevImp, p.platform);
-                      return (
-                        <tr key={p.platform}>
-                          <td>{p.platform}</td>
-                          <td className="num">{fmt({ value: p.followers, format: 'int' })}</td>
-                          <td className="num">{p.posts.length}</td>
-                          <td className="num">{fmt({ value: p.reach, format: 'int' })}</td>
-                          <td className="num">
-                            <b>{fmt({ value: p.engagements, format: 'int' })}</b>
-                          </td>
-                          <td className="num">{fmt({ value: before?.engagements ?? null, format: 'int' })}</td>
-                          <td className="num">{p.engagements != null ? <ChangeText value={p.engagements} prev={before?.engagements ?? null} /> : '—'}</td>
-                          <td className="num">{p.rate == null ? '—' : `${p.rate.toFixed(1)}%`}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+            {sheets.map((sheet) => (
+              <div key={sheet.platform} className="rpt-platform">
+                <div className="rpt-platform-h">
+                  <b>{sheet.platform}</b> <span className="muted">{followerLine(sheet, compare)}</span>
+                </div>
+                <div className="rpt-pair">
+                  <div className="rpt-stack">
+                    <KzPlatformSummary sheet={sheet} month={month} prev={compare} />
+                    <KzBoostTable sheet={sheet} month={month} />
+                  </div>
+                  <div>
+                    <div className="rpt-sub-h">Top posts · {sheet.posts.length} this month</div>
+                    <KzPlatformPosts sheet={sheet} limit={5} />
+                  </div>
+                </div>
               </div>
-            )}
-            {boosted.length > 0 && (
-              <p className="rpt-nc">
-                <span className="pill blue">Boosted</span>
-                <span>
-                  {boosted.length} boosted post{boosted.length === 1 ? '' : 's'} reached{' '}
-                  {fmt({ value: boosted.reduce((sum, b) => sum + (b.reach ?? 0), 0), format: 'int' })} people
-                  {imp?.fbAds?.amount != null ? ` · Facebook ads ${imp.fbAds.currency} ${fmt({ value: imp.fbAds.amount, format: 'dec' })}` : ''}.
-                </span>
-              </p>
-            )}
+            ))}
           </div>
         </KzCard>
       );
@@ -410,10 +313,41 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       const cur = data.imported.gbp[month.key];
       if (!cur) return null;
       const g = gbpMetrics(data.imported, period);
+      const rows = [...period.trail].reverse().filter((m) => data.imported.gbp[m.key]);
       return (
         <KzCard title="Google Business Profile" sub={`Calls and website visits from the listing · ${vs}`}>
           <div className="rpt-stack">
             <KzKpiStrip metrics={liveOnly([g.calls, g.visits, g.actions])} compareShort={compare.short} />
+            <div className="tbl-wrap">
+              <table className="tbl sh-grid">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th>Store code</th>
+                    <th>Business name</th>
+                    <th>Address</th>
+                    <th className="num">Phone calls</th>
+                    <th className="num">Website visits</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.flatMap((m) =>
+                    data.imported.gbp[m.key].locations.map((l) => (
+                      <tr key={`${m.key}-${l.store}`}>
+                        <td>
+                          <b>{monthSpan(m)}</b>
+                        </td>
+                        <td>{l.store}</td>
+                        <td>{l.name}</td>
+                        <td>{l.address}</td>
+                        <td className="num">{fmt({ value: l.calls, format: 'int' })}</td>
+                        <td className="num">{fmt({ value: l.visits, format: 'int' })}</td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </KzCard>
       );
@@ -422,10 +356,14 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     yelp: () => {
       if (!data.imported.yelp[month.key]) return null;
       const y = yelpMetrics(data.imported, period);
+      const rows = period.trail.filter((m) => data.imported.yelp[m.key]).map((m) => ({ month: m, y: data.imported.yelp[m.key] }));
+      const calls = data.imported.yelpCalls[month.key];
       return (
-        <KzCard title="Yelp Ads" sub={`Leads, calls and clicks · ${vs}`}>
+        <KzCard title="Yelp Ads" sub={`Yelp Ad Report · ${vs}`}>
           <div className="rpt-stack">
             <KzKpiStrip metrics={liveOnly([y.leads, y.calls, y.clicks, y.spend, y.cpl, y.avgCall])} compareShort={compare.short} />
+            <KzYelpTable rows={rows} />
+            {calls?.length ? <KzCallLog month={month} calls={calls} /> : null}
           </div>
         </KzCard>
       );
@@ -435,34 +373,10 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       const serp = data.imported.serp;
       const s = serp ? cityRankingSummary(serp, period) : null;
       if (!serp || !s) return null;
-      const { keywords, cities } = cityRankingGroups(serp, s.latest, s.prev);
+      const { keywords } = cityRankingGroups(serp, s.latest, s.prev);
       const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
       const prevLabel = s.prev >= 0 ? day(serp.scans[s.prev]) : '—';
       const p2 = (v: number | null) => (v == null ? '—' : v.toFixed(2));
-      const cityTable = (title: string, list: typeof cities) => (
-        <div className="tbl-wrap">
-          <table className="tbl" style={{ minWidth: 0 }}>
-            <thead>
-              <tr>
-                <th>{title}</th>
-                <th className="num">{day(serp.scans[s.latest])}</th>
-                <th className="num">{prevLabel}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.map((c) => (
-                <tr key={c.name}>
-                  <td>{c.name}</td>
-                  <td className="num">
-                    <b>{p2(c.now)}</b>
-                  </td>
-                  <td className="num">{p2(c.before)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      );
       return (
         <KzCard
           title="Local rankings by city"
@@ -513,10 +427,8 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
                 </tbody>
               </table>
             </div>
-            <div className="rpt-pair">
-              {cityTable('Strongest cities', cities.slice(0, 5))}
-              {cityTable('Cities to work on', [...cities].reverse().slice(0, 5))}
-            </div>
+            <KzCityPivot serp={serp} latest={s.latest} prev={s.prev} />
+            <KzCityLegend />
           </div>
         </KzCard>
       );
@@ -801,7 +713,8 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
           ))}
 
         {section('social')}
-        {pair(section('gbp'), section('yelp'))}
+        {section('gbp')}
+        {section('yelp')}
         {/* Short sections side by side: two half pages instead of two pages. */}
         {pair(section('rankings'), section('ai'))}
         {section('local')}

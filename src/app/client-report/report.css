@@ -44,6 +44,13 @@
 .kz .rpt-sources li {display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;border:1px solid #EEF2F6;border-radius:9px;padding:8px 10px}
 .kz .rpt-imprint {font-size:12px;color:#64748B;text-align:center;margin:4px 0 0}
 
+/* Social media: one block per platform, as the workbook's SM Insights tab. */
+.kz .rpt-platform {border-top:1px solid #EEF2F6;padding-top:10px}
+.kz .rpt-platform:first-child {border-top:0;padding-top:0}
+.kz .rpt-platform-h {font-size:14px;margin-bottom:8px}
+.kz .rpt-platform-h .muted {font-size:12.5px;margin-left:6px}
+.kz .rpt-sub-h {font-size:12px;font-weight:600;color:#475569;margin:0 0 6px}
+
 /* Short sections side by side. */
 .kz .rpt-pair {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
 .kz .rpt-appendix .card-h h3::before {content:"Appendix · ";color:#64748B;font-weight:500}
@@ -77,6 +84,13 @@
   .kz.rpt-root .rpt-appendix .src {font-size:9.5px;padding:1px 5px}
   /* The cover and every page's footer already name the client, month and preparer; alone on a last page it would be a blank sheet. */
   .kz.rpt-root .rpt-imprint {display:none}
+  .kz.rpt-root .rpt-sources {grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* Workbook-style tables are wide: smaller type so three months fit across A4. */
+  .kz.rpt-root .sh-grid, .kz.rpt-root .sh-ads {font-size:9.5px}
+  .kz.rpt-root .sh-grid th, .kz.rpt-root .sh-grid td, .kz.rpt-root .sh-ads th, .kz.rpt-root .sh-ads td {padding:3px 5px}
+  .kz.rpt-root .rpt-platform {break-inside:avoid}
+  .kz.rpt-root .rpt-platform-h {font-size:12px;margin-bottom:5px}
+  .kz.rpt-root .sh-legend {font-size:9.5px;margin-top:4px}
   .kz.rpt-root .tbl-wrap {overflow:visible}
   .kz.rpt-root .legend {font-size:10.5px;margin-bottom:2px}
   .kz.rpt-root .chart {max-height:190px}

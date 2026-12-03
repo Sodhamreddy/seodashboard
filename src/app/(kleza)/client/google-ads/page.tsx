@@ -9,6 +9,8 @@ import { adsMetrics, buildBrief, loadAds, loadClientContext, periodMonths, warmO
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import type { AdsReport } from '@/lib/providers/ads';
+import { campaignMonths as campaignMonthTables } from '@/lib/kleza/sheets';
+import { KzAdsMonthChart, KzCampaignMonths } from '@/components/kleza/KzSheets';
 import { CampaignTable, type CampaignMonth } from './CampaignTable';
 
 export const metadata: Metadata = { title: 'Google Ads · Kleza Reports' };
@@ -16,7 +18,7 @@ export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
 
-const VIEWS = ['Summary', 'Campaigns'];
+const VIEWS = ['Summary', 'Campaigns', 'Last 3 months'];
 
 const int = (value: number | null) => formatValue(value, 'int');
 const money = (value: number | null) => formatValue(value, 'money2');
@@ -101,7 +103,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
           subtitle="Paid campaigns"
           notes={[{ source: 'Google Ads', text: ads.note }]}
           views={VIEWS}
-          panels={[empty, empty]}
+          panels={[empty, empty, empty]}
         />
         {drawer}
       </>
@@ -317,6 +319,21 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   notes.push({ source: 'Cost / conv.', text: 'Spend divided by conversions; blank for a month with no conversions.' });
   notes.push({ source: 'Search terms', text: 'Top 25 by cost from the search terms report; Performance Max terms are not included.' });
 
+  // The workbook's Google Ads layout: one campaign table per month, with totals.
+  const tables = campaignMonthTables(ads, period);
+  const threeMonths = tables.length ? (
+    <>
+      <KzCard title="Clicks, conversions and calls by month" sub={`${[...tables].reverse().map((t) => t.month.short).join(' · ')} ${month.key.slice(0, 4)}`}>
+        <KzAdsMonthChart tables={tables} />
+      </KzCard>
+      <KzCard title="Campaigns · last three months" sub="Campaigns that ran in each month · budget and bid strategy are the current settings · CTR and avg. cost recomputed from the totals">
+        <KzCampaignMonths tables={tables} />
+      </KzCard>
+    </>
+  ) : (
+    noMonth
+  );
+
   return (
     <>
       {bar}
@@ -325,7 +342,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         subtitle={`Paid campaigns · ${month.label}`}
         notes={notes}
         views={VIEWS}
-        panels={[summary, campaignView]}
+        panels={[summary, campaignView, threeMonths]}
       />
       {drawer}
     </>

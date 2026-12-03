@@ -329,3 +329,34 @@
 .kz .imp-cols summary {cursor:pointer;font-size:13.5px}
 .kz .imp-cols details[open] summary {margin-bottom:10px}
 .kz .imp-cols code {font-size:12px;background:#F1F5F9;border-radius:5px;padding:1px 5px}
+
+/* Workbook-style tables (KzSheets): month headers, green/red against the month before. */
+.kz .sh-stack {display:flex;flex-direction:column;gap:12px}
+.kz .sh-grid th, .kz .sh-ads th {white-space:nowrap}
+.kz .tbl th.sh-month {text-align:center;background:#EEF2F7;color:#0F172A;font-weight:700;border-left:1px solid #E2E8F0}
+.kz .tbl th.sh-month.sh-left {text-align:left;border-left:0}
+.kz .sh-grid .sh-first {border-left:1px solid #E2E8F0}
+.kz .tbl td.sh-up {background:#DCFCE7;color:#166534;font-weight:600}
+.kz .tbl td.sh-down {background:#FEE2E2;color:#B91C1C;font-weight:600}
+.kz .sh-change td {font-size:12.5px}
+.kz .tbl td.sh-pos.good {background:#DCFCE7;color:#166534}
+.kz .tbl td.sh-pos.mid {background:#FEF3C7;color:#92400E}
+.kz .tbl td.sh-pos.bad {background:#FEE2E2;color:#B91C1C;font-weight:600}
+.kz .sh-city-h td {background:#F1F5F9;font-weight:700;color:#334155}
+.kz .sh-legend {margin:8px 0 0;font-size:12px;color:#64748B;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.kz .sh-legend span {display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:-8px}
+.kz .sh-legend .sh-up {background:#DCFCE7;border:1px solid #86EFAC}
+.kz .sh-legend .sh-down {background:#FEE2E2;border:1px solid #FCA5A5}
+.kz .sh-legend .sh-pos.good {background:#DCFCE7;border:1px solid #86EFAC}
+.kz .sh-legend .sh-pos.mid {background:#FEF3C7;border:1px solid #FCD34D}
+.kz .sh-legend .sh-pos.bad {background:#FEE2E2;border:1px solid #FCA5A5}
+.kz .sh-platform {display:grid;gap:12px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}
+.kz .sh-grid th, .kz .sh-grid td, .kz .sh-ads th, .kz .sh-ads td {padding:8px 9px}
+.kz .sh-ads {font-size:13px}
+.kz .sh-meta {font-size:11.5px;margin-top:1px}
+/* The total row keeps its green/red. */
+.kz .tbl tr.total td.sh-up {background:#DCFCE7}
+.kz .tbl tr.total td.sh-down {background:#FEE2E2}
+@media (max-width:1100px) {
+  .kz .sh-platform {grid-template-columns:minmax(0,1fr)}
+}

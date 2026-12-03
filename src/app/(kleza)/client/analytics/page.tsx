@@ -8,6 +8,8 @@ import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/k
 import { buildBrief, loadClientContext, loadTraffic, periodMonths, trafficMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { channelGrid } from '@/lib/kleza/sheets';
+import { KzChannelCharts, KzChannelGrid, KzToneLegend } from '@/components/kleza/KzSheets';
 import type { Ga4Report } from '@/lib/providers/ga4';
 
 export const metadata: Metadata = { title: 'Google Analytics · Kleza Reports' };
@@ -15,7 +17,7 @@ export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
 
-const VIEWS = ['Summary', 'Channel table'];
+const VIEWS = ['Summary', 'Last 3 months', 'Channel table'];
 
 /**
  * ga4.ts asks GA4 for the top 8 channels and top 10 landing pages. A channel
@@ -105,7 +107,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
           subtitle="Website traffic by channel"
           notes={[{ source: 'Google Analytics', text: traffic.note }]}
           views={VIEWS}
-          panels={[empty, empty]}
+          panels={[empty, empty, empty]}
         />
         {drawer}
       </>
@@ -504,6 +506,29 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   });
   notes.push({ source: 'Landing pages', text: 'Top 10 landing pages per month; the comparison column is blank for pages outside the earlier month’s top 10.' });
 
+  // The workbook's Google Analysis layout: channels × the last three months.
+  const grid = channelGrid(traffic, period);
+  const gridCharts = grid ? KzChannelCharts({ grid }) : null;
+  const threeMonths = grid ? (
+    <>
+      <KzCard
+        title="Channels · last three months"
+        sub={`Users, sessions, bounce rate and engagement rate by default channel grouping · users coloured against the month before · Total = the site’s unique users`}
+      >
+        <KzChannelGrid grid={grid} />
+        <KzToneLegend />
+      </KzCard>
+      <KzChipCard
+        title="Channels by month"
+        sub={`${[...grid.months].reverse().map((m) => m.short).join(' · ')} ${month.key.slice(0, 4)} · top ${Math.min(6, grid.channels.length)} channels`}
+        chips={['Users', 'Engagement rate']}
+        panels={[gridCharts!.users, gridCharts!.engagement]}
+      />
+    </>
+  ) : (
+    noMonth
+  );
+
   return (
     <>
       {bar}
@@ -512,7 +537,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
         subtitle={`Website traffic by channel · ${month.label}`}
         notes={notes}
         views={VIEWS}
-        panels={[summary, channelTable]}
+        panels={[summary, threeMonths, channelTable]}
       />
       {drawer}
     </>

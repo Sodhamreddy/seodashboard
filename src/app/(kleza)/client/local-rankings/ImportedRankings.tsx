@@ -7,6 +7,7 @@
  * compared with the scan before. Server component.
  */
 import Link from 'next/link';
+import { KzCityGrid, KzCityLegend } from '@/components/kleza/KzSheets';
 import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { avgOf as avg, cityRankingSummary, provenance } from '@/lib/kleza/imported-metrics';
@@ -15,7 +16,6 @@ import { change } from '@/lib/kleza/metrics';
 import type { Period } from '@/lib/kleza/period';
 
 const scanDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-const p1 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(1));
 const p2 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2));
 /** Movement of a position in points, two decimals: "▼ 0.08" (down is better). */
 function posDelta(now: number | null, before: number | null) {
@@ -75,9 +75,6 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
       return { location, now: avg(rows.map((r) => r.positions[s.latest])), before: s.prev >= 0 ? avg(rows.map((r) => r.positions[s.prev])) : null, up, down, count: rows.length };
     })
     .sort((a, b) => (a.now ?? 99) - (b.now ?? 99));
-  const moved = serp.rows
-    .map((r) => ({ ...r, delta: s.prev >= 0 && r.positions[s.latest] != null && r.positions[s.prev] != null ? r.positions[s.latest]! - r.positions[s.prev]! : null }))
-    .sort((a, b) => (a.delta ?? 0) - (b.delta ?? 0));
 
   const Chg = ({ now, before }: { now: number | null; before: number | null }) => {
     const delta = posDelta(now, before);
@@ -181,45 +178,12 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
         </div>
       </KzCard>
 
-      <KzCard title="Keyword rankings" sub={`${serp.rows.length} keywords by city · biggest gains first`}>
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Keyword</th>
-                <th>Location</th>
-                {serp.scans.map((d, i) => (
-                  <th key={d || i} className="num">
-                    {scanDay(d)}
-                    {d > period.month.to ? '*' : ''}
-                  </th>
-                ))}
-                <th className="num">Change</th>
-              </tr>
-            </thead>
-            <tbody>
-              {moved.map((r, i) => (
-                <tr key={`${r.location}-${r.keyword}-${i}`}>
-                  <td>{r.keyword}</td>
-                  <td>{r.location}</td>
-                  {r.positions.map((v, j) => (
-                    <td key={j} className="num" style={j === s.latest ? { fontWeight: 700 } : undefined}>
-                      {p1(v)}
-                    </td>
-                  ))}
-                  <td className="num">
-                    <Chg now={r.positions[s.latest]} before={s.prev >= 0 ? r.positions[s.prev] : null} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {after.length > 0 && (
-          <p className="foot-note" style={{ margin: '10px 0 0' }}>
-            * After {period.month.label}; shown for reference.
-          </p>
-        )}
+      <KzCard
+        title="Keyword rankings by city"
+        sub={`${serp.rows.length} keywords · every scan, as the workbook lays it out${after.length ? ` · * after ${period.month.label}` : ''}`}
+      >
+        <KzCityGrid serp={serp} upTo={period.month.to} />
+        <KzCityLegend />
       </KzCard>
 
       <p className="foot-note" style={{ margin: 0 }}>

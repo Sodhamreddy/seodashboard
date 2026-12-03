@@ -23,7 +23,7 @@ import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
 import { diskCached, monthTtl } from './cache';
-import { gbpMetrics, OFF_META, provenance, socialImportMetrics, yelpMetrics } from './imported-metrics';
+import { gbpMetrics, importedMetric, OFF_META, provenance, socialImportMetrics, yelpMetrics } from './imported-metrics';
 import { loadImported, type ImportedView } from './imports';
 import { change, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import type { Month, Period } from './period';
@@ -542,7 +542,17 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   const position = positionMetric(positions);
 
   const sm = socialMetrics(social, period);
-  const socialKpi = social.status === 'live' ? sm.engagements : { ...NOT_CONNECTED.social, note: social.note };
+  // A month the workbook covers is reported as the workbook has it, every
+  // platform included; other months use Meta's live Facebook and Instagram.
+  const wbSocial = Boolean(imported.social[period.month.key]?.platforms.length);
+  const socialKpi = wbSocial
+    ? importedMetric('socialEng', 'Social engagements', 'Social (workbook)', imported.social, (r) => {
+        const values = r.platforms.map((p) => p.engagements).filter((v): v is number => v != null);
+        return values.length ? values.reduce((a, b) => a + b, 0) : null;
+      }, period)
+    : social.status === 'live'
+      ? sm.engagements
+      : { ...NOT_CONNECTED.social, note: social.note };
   // Yelp and Business Profile have no live connection: imported workbooks fill them.
   const y = yelpMetrics(imported, period);
   const g = gbpMetrics(imported, period);
@@ -550,14 +560,13 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   const hasGbp = Object.keys(imported.gbp).length > 0;
   const yelpNow = Boolean(imported.yelp[period.month.key]);
   const gbpNow = Boolean(imported.gbp[period.month.key]);
-  const offMeta = imported.social[period.month.key] ? socialImportMetrics(imported, period, OFF_META) : [];
+  const workbookSocial = wbSocial ? socialImportMetrics(imported, period, ['Facebook', 'Instagram', ...OFF_META]) : [];
   const kpis = [t.users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : NOT_CONNECTED.gbp];
   const metrics = [
     t.users, t.newUsers, t.sessions, t.pageviews, t.bounce, t.avgSession, t.organic, t.paid, t.direct,
     a.impressions, a.clicks, a.ctr, a.cpc, a.spend, a.conversions, a.cpa,
     position,
-    ...(social.status === 'live' ? [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits] : []),
-    ...offMeta,
+    ...(wbSocial ? [socialKpi, ...workbookSocial] : social.status === 'live' ? [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits] : []),
     ...(gbpNow ? [g.calls, g.visits] : []),
     ...(yelpNow ? [y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.cpl] : []),
   ];
@@ -602,14 +611,19 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
           : 'Average position is from Search Console (latest period vs the one before), not by calendar month.',
     });
   if (ai.status !== 'live') notes.push({ source: 'AI visibility', text: ai.note });
-  if (social.status === 'live') notes.push({ source: 'Social', text: `Facebook Page “${social.page?.name}”${social.page?.instagram ? ` and Instagram @${social.page.instagram.username}` : ''}.` });
+  if (social.status === 'live' && !wbSocial) notes.push({ source: 'Social', text: `Facebook Page “${social.page?.name}”${social.page?.instagram ? ` and Instagram @${social.page.instagram.username}` : ''}.` });
   if (yelpNow) notes.push({ source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[period.month.key])}.` });
   if (gbpNow) notes.push({ source: 'Business Profile', text: `Calls and visits imported from ${provenance(imported.from.gbp?.[period.month.key])}.` });
-  if (offMeta.length) notes.push({ source: 'Social', text: `X, LinkedIn and other platforms imported from ${provenance(imported.from.social?.[period.month.key])}.` });
+  if (wbSocial) {
+    notes.push({
+      source: 'Social',
+      text: `Every platform's figures for ${period.month.label} are the imported workbook's (${provenance(imported.from.social?.[period.month.key])}); Meta's live figures are on the Social Media screen.`,
+    });
+  }
   for (const metric of [
     ...(yelpNow ? [] : [hasYelp ? y.leads : NOT_CONNECTED.yelp]),
     ...(gbpNow ? [] : [hasGbp ? g.calls : NOT_CONNECTED.gbp]),
-    ...(social.status === 'live' ? [] : [{ ...NOT_CONNECTED.social, note: social.note }]),
+    ...(social.status === 'live' || wbSocial ? [] : [{ ...NOT_CONNECTED.social, note: social.note }]),
   ]) {
     notes.push({ source: metric.source, text: metric.note ?? '' });
   }

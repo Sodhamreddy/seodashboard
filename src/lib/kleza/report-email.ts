@@ -323,7 +323,12 @@ function platformBullet(p: SocialPlatform, before: SocialPlatform | undefined, p
           ? `${p.platform} grew from ${int(before.followers)} to ${plural(p.followers, 'follower')}`
           : `${p.platform} has ${plural(p.followers, 'follower')} (${int(before.followers)} in ${prevName})`;
   const reach = p.measure === 'reach' ? `a reach of ${int(p.reach)}` : `${int(p.reach)} impressions`;
-  if (p.engagements == null) return `${who}, with ${plural(p.posts.length, 'post')} and ${reach}.`;
+  if (p.engagements == null) {
+    const reachText = p.measure === 'reach' ? `a reach of ${int(p.reach)}` : `${int(p.reach)} impressions`;
+    return p.followers == null
+      ? `${p.platform} had ${plural(p.posts.length, 'post')} with ${reachText}.`
+      : `${who}, with ${plural(p.posts.length, 'post')} and ${reachText}.`;
+  }
   const rate = p.rate != null ? ` (${pct(p.rate)} engagement rate)` : '';
   const vs = before?.engagements != null ? `, ${versus(p.engagements, before.engagements, int)} in ${prevName}` : '';
   return `${who}, with ${reach} and ${plural(p.engagements, 'engagement')}${rate}${vs}.`;
@@ -335,9 +340,9 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
   const imp = data.imported.social[period.month.key];
   const impPrev = data.imported.social[period.compare.key];
   const live = social.status === 'live' && cur;
-  if (!live) {
-    // No Meta connection: the workbook's own figures for every platform.
-    if (!imp?.platforms.length) return null;
+  // A month the workbook covers is written from it, every platform included,
+  // so the email matches the report; other months use Meta's live figures.
+  if (imp?.platforms.length) {
     const bullets = imp.platforms.map((p) => platformBullet(p, platformOf(impPrev, p.platform), prevName));
     const top = imp.platforms
       .flatMap((p) => p.posts)
@@ -350,6 +355,7 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
     if (imp.boosted.length) bullets.push(`${plural(imp.boosted.length, 'post was', 'posts were')} boosted, reaching ${int(imp.boosted.reduce((s, b) => s + (b.reach ?? 0), 0))} people.`);
     return { title: 'Social Media', bullets };
   }
+  if (!live) return null;
   const prev = social.byKey[period.compare.key] ?? null;
   const bullets: string[] = [];
 

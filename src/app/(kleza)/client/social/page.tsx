@@ -33,6 +33,7 @@ export default async function SocialPage({
   const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain)]);
   const { month, compare } = period;
   const hasImport = Object.keys(imported.social).length > 0;
+  const monthImported = Boolean(imported.social[month.key]?.platforms.length);
   const allPlatforms = <ImportedSocial view={imported} period={period} domain={ctx.domain} />;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
 
@@ -199,8 +200,9 @@ export default async function SocialPage({
           { source: 'Social', text: `Meta Graph API · Page ${page.id}.` },
           { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
         ]}
-        views={hasImport ? ['Summary', 'Posts', 'All platforms'] : ['Summary', 'Posts']}
-        panels={hasImport ? [summary, posts, allPlatforms] : [summary, posts]}
+        // The month's report uses the workbook when it covers the month, so open on it.
+        views={monthImported ? ['All platforms', 'Meta summary', 'Meta posts'] : hasImport ? ['Summary', 'Posts', 'All platforms'] : ['Summary', 'Posts']}
+        panels={monthImported ? [allPlatforms, summary, posts] : hasImport ? [summary, posts, allPlatforms] : [summary, posts]}
       />
       <KzAnalystDrawer tab="Social Media" query={query} />
     </>
