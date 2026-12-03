@@ -77,7 +77,8 @@ export type Ga4Report = {
     /** Seconds. `format.duration` expects milliseconds, so callers scale it. */
     avgSessionSeconds: number;
   };
-  channels: { channel: string; sessions: number }[];
+  /** users and bounceRate (0–100) per channel; absent on reports cached before they were added. */
+  channels: { channel: string; sessions: number; users?: number; bounceRate?: number }[];
   pages: { path: string; sessions: number; bounceRate: number }[];
 };
 
@@ -379,9 +380,9 @@ export async function getGa4Report(
         runReport(property.id, accessToken, {
           dateRanges,
           dimensions: [{ name: 'sessionDefaultChannelGroup' }],
-          metrics: [{ name: 'sessions' }],
+          metrics: [{ name: 'sessions' }, { name: 'totalUsers' }, { name: 'bounceRate' }],
           orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
-          limit: 8,
+          limit: 10,
         }),
         runReport(property.id, accessToken, {
           dateRanges,
@@ -424,6 +425,8 @@ export async function getGa4Report(
         channels: channelRows.map((row) => ({
           channel: dim(row, 0) || 'Unassigned',
           sessions: num(row, 0),
+          users: num(row, 1),
+          bounceRate: Number((num(row, 2) * 100).toFixed(1)),
         })),
         pages: pageRows.map((row) => ({
           path: dim(row, 0) || '/',

@@ -38,6 +38,14 @@ export type Campaign = {
    * performance tables but must not contribute to this month's budget.
    */
   activeThisMonth: boolean;
+  /** "Maximize conversions", "Manual CPM"… (live accounts only). */
+  bidStrategy?: string;
+  /** "Daily" or "Custom period" (live accounts only). */
+  budgetPeriod?: string;
+  /** Calls from call ads and call extensions (live accounts only). */
+  phoneCalls?: number;
+  /** TrueView video views (live accounts only). */
+  videoViews?: number;
 };
 
 export type AdsReport = {
@@ -118,6 +126,15 @@ const CHANNEL_MAP: Record<string, Campaign['channel']> = {
   DEMAND_GEN: 'Display',
 };
 
+/** "MAXIMIZE_CONVERSIONS" → "Maximize conversions"; "TARGET_CPA" → "Target CPA". */
+function enumLabel(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || !raw || raw === 'UNSPECIFIED' || raw === 'UNKNOWN') return undefined;
+  const acronyms = new Set(['CPA', 'CPC', 'CPM', 'CPV', 'ROAS']);
+  const words = raw.split('_').map((w) => (acronyms.has(w) ? w : w.toLowerCase()));
+  const text = words.join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 function mapChannel(raw: string | undefined): Campaign['channel'] {
   return CHANNEL_MAP[raw ?? ''] ?? 'Search';
 }
@@ -169,11 +186,13 @@ async function fetchLiveAdsReport(
         customerId,
         `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type,
                 campaign.start_date_time, campaign.end_date_time,
+                campaign.bidding_strategy_type, campaign_budget.period,
                 campaign_budget.amount_micros,
                 metrics.cost_micros, metrics.impressions, metrics.clicks,
                 metrics.conversions, metrics.conversions_value,
                 metrics.ctr, metrics.average_cpc, metrics.search_impression_share,
-                metrics.search_budget_lost_impression_share
+                metrics.search_budget_lost_impression_share,
+                metrics.phone_calls, metrics.video_trueview_views
          FROM campaign
          WHERE segments.date BETWEEN '${start}' AND '${end}'`,
       ),
@@ -265,6 +284,11 @@ async function fetchLiveAdsReport(
         spendMtd: Number((mtdByCampaign.get(id) ?? 0).toFixed(2)),
         budgetMonthly: activeThisMonth ? Number((dailyBudget * activeDays).toFixed(2)) : 0,
         activeThisMonth,
+        bidStrategy: enumLabel(row.campaign?.biddingStrategyType),
+        budgetPeriod: enumLabel(row.campaignBudget?.period),
+        phoneCalls: Number(row.metrics?.phoneCalls ?? 0),
+        // Renamed from metrics.video_views in recent API versions.
+        videoViews: Number(row.metrics?.videoTrueviewViews ?? 0),
       };
       return campaign;
     });
@@ -294,12 +318,20 @@ async function fetchLiveAdsReport(
     conversions: Number(Number(row.metrics?.conversions ?? 0).toFixed(1)),
   }));
 
-  const searchTerms = searchTermRows.map((row: GaqlRow) => ({
-    term: String(row.searchTermView?.searchTerm ?? ''),
-    clicks: Number(row.metrics?.clicks ?? 0),
-    cost: Number(microsToUnits(row.metrics?.costMicros).toFixed(2)),
-    conversions: Number(Number(row.metrics?.conversions ?? 0).toFixed(1)),
-  }));
+  // search_term_view has a row per ad group, so one term can come back
+  // twice; the table wants one row per term.
+  const termTotals = new Map<string, { term: string; clicks: number; cost: number; conversions: number }>();
+  for (const row of searchTermRows as GaqlRow[]) {
+    const term = String(row.searchTermView?.searchTerm ?? '');
+    const entry = termTotals.get(term) ?? { term, clicks: 0, cost: 0, conversions: 0 };
+    entry.clicks += Number(row.metrics?.clicks ?? 0);
+    entry.cost += microsToUnits(row.metrics?.costMicros);
+    entry.conversions += Number(row.metrics?.conversions ?? 0);
+    termTotals.set(term, entry);
+  }
+  const searchTerms = [...termTotals.values()]
+    .map((t) => ({ ...t, cost: Number(t.cost.toFixed(2)), conversions: Number(t.conversions.toFixed(1)) }))
+    .sort((a, b) => b.cost - a.cost);
 
   return {
     domain,

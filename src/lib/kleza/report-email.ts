@@ -1,16 +1,20 @@
 /**
  * The email a client receives with their report, written the way an account
- * manager writes it: a short overview per channel — SEO / organic, Google
- * Ads, SERP, AI search, social media — then the PDF attached.
+ * manager writes it: a short overview per channel — SEO / organic, Google My
+ * Business, Google Ads, Yelp Ads, SERP, AI search, social media — then the PDF
+ * attached. Yelp, Business Profile, X / LinkedIn and the city rankings come
+ * from the client's imported monthly workbook.
  *
  * Every sentence is built from the same OverviewData as the report, so the
  * email can never disagree with it. A channel with no data for this client is
  * left out of the email (and listed in `skipped` for the Reports screen),
  * never filled with a placeholder figure.
  */
-import { channelSessions, isOrganic, NOT_CONNECTED, type OverviewData } from './data';
+import { channelSessions, isOrganic, type OverviewData } from './data';
 import { renderEmail, type EmailDraft, type EmailSection } from './email-render';
+import { cityRankingGroups, cityRankingSummary, costPerLead, gbpSum, OFF_META, platformOf } from './imported-metrics';
 import { formatValue } from './metrics';
+import type { SocialPlatform } from './workbook';
 import type { Ga4Report } from '@/lib/providers/ga4';
 import type { SocialPost } from '@/lib/providers/meta';
 
@@ -156,7 +160,10 @@ function topLine(top3: number, top10: number, of: string) {
 
 function serpSection(data: OverviewData): EmailSection | null {
   const p = data.positions;
-  if (p.status !== 'live' || p.value == null) return null;
+  if (p.status !== 'live' || p.value == null) {
+    const city = cityBullets(data);
+    return city.length ? { title: 'SERP Performance', bullets: city } : null;
+  }
   const bullets: string[] = [];
 
   if (p.source === 'SERP Agent' && p.summary) {
@@ -204,7 +211,81 @@ function serpSection(data: OverviewData): EmailSection | null {
     );
     if (p.top3 != null && p.top10 != null) bullets.push(topLine(p.top3, p.top10, ''));
   }
+  bullets.push(...cityBullets(data));
   return { title: 'SERP Performance', bullets };
+}
+
+/** The imported city keyword scans: movement, average, strongest cities. */
+function cityBullets(data: OverviewData): string[] {
+  const serp = data.imported.serp;
+  const s = serp ? cityRankingSummary(serp, data.period) : null;
+  if (!serp || !s) return [];
+  const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const p2 = (v: number) => v.toFixed(2);
+  const out: string[] = [];
+  const moved = s.prev >= 0 ? `: ${plural(s.improved, 'keyword')} improved, ${int(s.declined)} declined and ${int(s.unchanged)} held` : '';
+  out.push(`Local rankings were checked for ${plural(s.tracked, 'keyword')} across ${int(s.locations)} cities on ${day(serp.scans[s.latest])}${moved}.`);
+  if (s.average != null) {
+    out.push(
+      s.prevAverage != null
+        ? `The average recorded position ${s.average < s.prevAverage ? 'improved' : s.average > s.prevAverage ? 'moved' : 'held'} ${
+            s.average === s.prevAverage ? `at ${p2(s.average)}` : `from ${p2(s.prevAverage)} to ${p2(s.average)}`
+          }, with ${plural(s.ones ?? 0, 'keyword')} at 1.x.`
+        : `The average recorded position is ${p2(s.average)}, with ${plural(s.ones ?? 0, 'keyword')} at 1.x.`,
+    );
+  }
+  const { cities } = cityRankingGroups(serp, s.latest, s.prev);
+  const best = cities.filter((c) => c.now != null).slice(0, 3);
+  if (best.length) out.push(`Strongest cities: ${list(best.map((c) => `${c.name.replace(/, MI$/, '')} (${p2(c.now!)})`))}.`);
+  return out;
+}
+
+/* ── Google My Business (imported) ───────────────────────────────────── */
+
+function gbpSection(data: OverviewData, prevName: string): EmailSection | null {
+  const { gbp } = data.imported;
+  const cur = gbp[data.period.month.key];
+  if (!cur) return null;
+  const prev = gbp[data.period.compare.key];
+  const calls = gbpSum(cur, 'calls');
+  const visits = gbpSum(cur, 'visits');
+  if (calls == null && visits == null) return null;
+  const where = cur.locations.length > 1 ? ` across ${int(cur.locations.length)} locations` : '';
+  const parts = [calls != null && plural(calls, 'phone call'), visits != null && plural(visits, 'website visit')].filter(Boolean) as string[];
+  const bullets = [`The Google Business Profile listing received ${list(parts)}${where} in ${data.period.month.label.replace(/\s+\d{4}$/, '')}.`];
+  if (prev) {
+    const pc = gbpSum(prev, 'calls');
+    const pv = gbpSum(prev, 'visits');
+    const was = [pc != null && plural(pc, 'call'), pv != null && plural(pv, 'visit')].filter(Boolean) as string[];
+    if (was.length) bullets.push(`That compares with ${list(was)} in ${prevName}.`);
+  }
+  return { title: 'Google My Business (GMB)', bullets };
+}
+
+/* ── Yelp Ads (imported) ─────────────────────────────────────────────── */
+
+function yelpSection(data: OverviewData, prevName: string): EmailSection | null {
+  const cur = data.imported.yelp[data.period.month.key];
+  if (!cur) return null;
+  const prev = data.imported.yelp[data.period.compare.key] ?? null;
+  const bullets: string[] = [];
+  if (cur.impressions != null && cur.clicks != null) {
+    bullets.push(
+      `Yelp ads delivered ${plural(cur.clicks, 'click')} from ${plural(cur.impressions, 'impression')}${cur.cpc != null ? ` at an average of ${money(cur.cpc)} per click` : ''}${
+        cur.spend != null ? ` on ${money(cur.spend)} of spend` : ''
+      }${prev?.clicks != null ? `, ${versus(cur.clicks, prev.clicks, int)} clicks in ${prevName}` : ''}.`,
+    );
+  }
+  if (cur.leads != null || cur.calls != null) {
+    const got = [cur.leads != null && plural(cur.leads, 'lead'), cur.calls != null && plural(cur.calls, 'call')].filter(Boolean) as string[];
+    const cpl = costPerLead(cur);
+    bullets.push(
+      `The ads generated ${list(got)}${prev?.leads != null && cur.leads != null ? ` (${versus(cur.leads, prev.leads, int)} leads in ${prevName})` : ''}${
+        cpl != null ? `, at ${money(cpl)} per lead` : ''
+      }${cur.avgCallSeconds != null ? `; calls averaged ${formatValue(cur.avgCallSeconds, 'dur')}` : ''}.`,
+    );
+  }
+  return bullets.length ? { title: 'Yelp Ads', bullets } : null;
 }
 
 /* ── AI search ───────────────────────────────────────────────────────── */
@@ -231,10 +312,44 @@ function postName(post: SocialPost) {
   return `“${firstLine.length > 60 ? `${firstLine.slice(0, 57).trimEnd()}…` : firstLine}”`;
 }
 
+/** One sentence per platform from the imported SM Insights tab. */
+function platformBullet(p: SocialPlatform, before: SocialPlatform | undefined, prevName: string) {
+  const who =
+    p.followers == null
+      ? p.platform
+      : before?.followers == null || before.followers === p.followers
+        ? `${p.platform} has ${plural(p.followers, 'follower')}`
+        : before.followers < p.followers
+          ? `${p.platform} grew from ${int(before.followers)} to ${plural(p.followers, 'follower')}`
+          : `${p.platform} has ${plural(p.followers, 'follower')} (${int(before.followers)} in ${prevName})`;
+  const reach = p.measure === 'reach' ? `a reach of ${int(p.reach)}` : `${int(p.reach)} impressions`;
+  if (p.engagements == null) return `${who}, with ${plural(p.posts.length, 'post')} and ${reach}.`;
+  const rate = p.rate != null ? ` (${pct(p.rate)} engagement rate)` : '';
+  const vs = before?.engagements != null ? `, ${versus(p.engagements, before.engagements, int)} in ${prevName}` : '';
+  return `${who}, with ${reach} and ${plural(p.engagements, 'engagement')}${rate}${vs}.`;
+}
+
 function socialSection(data: OverviewData, prevName: string): EmailSection | null {
   const { social, period } = data;
   const cur = social.byKey[period.month.key];
-  if (social.status !== 'live' || !cur) return null;
+  const imp = data.imported.social[period.month.key];
+  const impPrev = data.imported.social[period.compare.key];
+  const live = social.status === 'live' && cur;
+  if (!live) {
+    // No Meta connection: the workbook's own figures for every platform.
+    if (!imp?.platforms.length) return null;
+    const bullets = imp.platforms.map((p) => platformBullet(p, platformOf(impPrev, p.platform), prevName));
+    const top = imp.platforms
+      .flatMap((p) => p.posts)
+      .filter((post) => (post.engagements ?? 0) > 0)
+      .sort((a, b) => (b.engagements ?? 0) - (a.engagements ?? 0))
+      .slice(0, 3);
+    if (top.length) {
+      bullets.push(`Top-performing posts included ${list(top.map((post) => `“${post.category}” on ${post.platform} (${plural(post.engagements ?? 0, 'engagement')})`))}.`);
+    }
+    if (imp.boosted.length) bullets.push(`${plural(imp.boosted.length, 'post was', 'posts were')} boosted, reaching ${int(imp.boosted.reduce((s, b) => s + (b.reach ?? 0), 0))} people.`);
+    return { title: 'Social Media', bullets };
+  }
   const prev = social.byKey[period.compare.key] ?? null;
   const bullets: string[] = [];
 
@@ -269,6 +384,11 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
     );
   }
 
+  // Platforms Meta does not cover, from the imported workbook.
+  for (const p of imp?.platforms ?? []) {
+    if (OFF_META.includes(p.platform) && (p.engagements != null || p.followers != null)) bullets.push(platformBullet(p, platformOf(impPrev, p.platform), prevName));
+  }
+
   const top = cur.posts.filter((post) => post.engagement > 0).slice(0, 3);
   if (top.length) {
     bullets.push(
@@ -288,19 +408,18 @@ export function emailDraft(data: OverviewData): EmailDraft {
   // "September" within the year, "December 2025" across it.
   const prevName = sameYear ? period.compare.label.replace(/\s+\d{4}$/, '') : period.compare.label;
 
+  // In the order of the agency's own emails: organic, GMB, ads, Yelp, SERP, AI, social.
   const parts: [string, EmailSection | null][] = [
     ['Google Analytics', seoSection(data, prevName)],
+    ['Business Profile', gbpSection(data, prevName)],
     ['Google Ads', adsSection(data, prevName)],
+    ['Yelp Ads', yelpSection(data, prevName)],
     ['Rankings', serpSection(data)],
     ['AI visibility', aiSection(data)],
-    ['Facebook / Instagram', socialSection(data, prevName)],
+    ['Social media', socialSection(data, prevName)],
   ];
   const sections = parts.map(([, section]) => section).filter((section): section is EmailSection => Boolean(section?.bullets.length));
-  const skipped = [
-    ...parts.filter(([, section]) => !section?.bullets.length).map(([name]) => name),
-    NOT_CONNECTED.gbp.source,
-    NOT_CONNECTED.yelp.source,
-  ];
+  const skipped = parts.filter(([, section]) => !section?.bullets.length).map(([name]) => name);
   const hasSocial = sections.some((section) => section.title === 'Social Media');
 
   return {

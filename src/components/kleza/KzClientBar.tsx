@@ -188,8 +188,9 @@ export function KzWorkspaceBar({
   return (
     <header className="bar">
       <div className="client">
-        <div className="c-logo" style={{ background: '#0F172A', color: '#fff' }} aria-hidden="true">
-          K
+        <div className="c-logo" style={{ background: '#fff', border: '1px solid #E2E8F0' }} aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file */}
+          <img src="/brand/kleza-mark.png" alt="" width={34} height={18} />
         </div>
         <div>
           <div className="c-row">

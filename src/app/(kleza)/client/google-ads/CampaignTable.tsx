@@ -24,6 +24,11 @@ export type CampaignRow = {
   cpc: number;
   spend: number;
   conversions: number;
+  /** Live accounts only: "Maximize conversions", "Daily", calls, TrueView views. */
+  bidStrategy?: string;
+  budgetPeriod?: string;
+  phoneCalls?: number;
+  videoViews?: number;
 };
 
 export type CampaignMonth = { key: string; label: string; campaigns: CampaignRow[] };
@@ -70,8 +75,10 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
       clicks: sum.clicks + row.clicks,
       spend: sum.spend + row.spend,
       conversions: sum.conversions + row.conversions,
+      views: sum.views + (row.videoViews ?? 0),
+      calls: sum.calls + (row.phoneCalls ?? 0),
     }),
-    { impressions: 0, clicks: 0, spend: 0, conversions: 0 },
+    { impressions: 0, clicks: 0, spend: 0, conversions: 0, views: 0, calls: 0 },
   );
 
   return (
@@ -122,12 +129,14 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
               <th className="num">Avg. CPC</th>
               <th className="num">Cost</th>
               <th className="num">Conv.</th>
+              <th className="num">Views</th>
+              <th className="num">Calls</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={10} className="foot-note" style={{ textAlign: 'center', padding: 20 }}>
+                <td colSpan={12} className="foot-note" style={{ textAlign: 'center', padding: 20 }}>
                   {current
                     ? `No ${status === 'all' ? '' : `${STATUS[status].label.toLowerCase()} `}campaigns with activity in ${current.label}.`
                     : 'No Google Ads report for this month.'}
@@ -142,14 +151,21 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
                   <td>
                     <b>{row.name}</b>
                   </td>
-                  <td>{row.channel}</td>
-                  <td>{row.dailyBudget > 0 ? `${money(row.dailyBudget)}/day` : '—'}</td>
+                  <td>
+                    {row.channel}
+                    {row.bidStrategy && <div className="muted" style={{ fontSize: 12 }}>{row.bidStrategy}</div>}
+                  </td>
+                  <td>
+                    {row.dailyBudget > 0 ? `${money(row.dailyBudget)}${row.budgetPeriod && row.budgetPeriod !== 'Daily' ? ` · ${row.budgetPeriod.toLowerCase()}` : '/day'}` : '—'}
+                  </td>
                   <td className="num">{int(row.impressions)}</td>
                   <td className="num">{int(row.clicks)}</td>
                   <td className="num">{row.impressions > 0 ? formatValue(row.ctr, 'pct') : '—'}</td>
                   <td className="num">{row.clicks > 0 ? money(row.cpc) : '—'}</td>
                   <td className="num">{money(row.spend)}</td>
                   <td className="num">{formatValue(row.conversions, 'dec')}</td>
+                  <td className="num">{row.videoViews ? int(row.videoViews) : '—'}</td>
+                  <td className="num">{row.phoneCalls ? int(row.phoneCalls) : '—'}</td>
                 </tr>
               ))
             )}
@@ -167,6 +183,8 @@ export function CampaignTable({ months, initial }: { months: CampaignMonth[]; in
                 <td className="num">{total.clicks > 0 ? money(total.spend / total.clicks) : '—'}</td>
                 <td className="num">{money(total.spend)}</td>
                 <td className="num">{formatValue(total.conversions, 'dec')}</td>
+                <td className="num">{total.views ? int(total.views) : '—'}</td>
+                <td className="num">{total.calls ? int(total.calls) : '—'}</td>
               </tr>
             )}
           </tbody>

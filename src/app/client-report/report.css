@@ -71,6 +71,12 @@
   .kz.rpt-root .bd, .kz.rpt-root .k-dir, .kz.rpt-root .k-f {font-size:10px}
   .kz.rpt-root .tbl {font-size:11px;min-width:0 !important}
   .kz.rpt-root .tbl th, .kz.rpt-root .tbl td {padding:4px 8px}
+  /* The appendix lists every metric: one row each, as tight as stays readable. */
+  .kz.rpt-root .rpt-appendix .tbl {font-size:10.5px}
+  .kz.rpt-root .rpt-appendix .tbl th, .kz.rpt-root .rpt-appendix .tbl td {padding:2.5px 8px}
+  .kz.rpt-root .rpt-appendix .src {font-size:9.5px;padding:1px 5px}
+  /* The cover and every page's footer already name the client, month and preparer; alone on a last page it would be a blank sheet. */
+  .kz.rpt-root .rpt-imprint {display:none}
   .kz.rpt-root .tbl-wrap {overflow:visible}
   .kz.rpt-root .legend {font-size:10.5px;margin-bottom:2px}
   .kz.rpt-root .chart {max-height:190px}

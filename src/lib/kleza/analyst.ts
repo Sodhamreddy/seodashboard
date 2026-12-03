@@ -8,6 +8,7 @@
  */
 import type { OverviewData } from './data';
 import { NOT_CONNECTED } from './data';
+import { gbpMetrics, yelpMetrics } from './imported-metrics';
 import { change, fmt, fmtPrev, isLive, movement, type Metric } from './metrics';
 
 export type AnswerRow = { m: string; c: string; p: string; t: string; cls: string };
@@ -257,7 +258,21 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
     answers.aivis = { ...blank('Are AI assistants recommending us?', 'Gemini'), none: true, summary: data.ai.note };
   }
 
-  answers.yelp = notConnected('How did Yelp do?', NOT_CONNECTED.yelp);
+  // Yelp and Business Profile: the imported monthly workbook, when it has this month.
+  const yelpRows = Object.values(yelpMetrics(data.imported, period)).filter(isLive);
+  if (yelpRows.length) {
+    const leads = yelpMetrics(data.imported, period).leads;
+    answers.yelp = {
+      ...blank('How did Yelp do?', 'Yelp Ads (imported)'),
+      summary: isLive(leads)
+        ? `Yelp ads brought ${fmt(leads)} leads in ${M} (${change(leads)?.text ?? 'no change'} on ${C}).`
+        : `Yelp figures for ${M}.`,
+      rows: yelpRows.map(row),
+    };
+  } else {
+    const leads = yelpMetrics(data.imported, period).leads;
+    answers.yelp = notConnected('How did Yelp do?', Object.keys(data.imported.yelp).length ? leads : NOT_CONNECTED.yelp);
+  }
   const socialRows = ['socialEng', 'socialViews', 'igReach', 'fbNewFollows', 'socialVisits'].map((key) => byKey[key]).filter((m) => m && isLive(m));
   if (data.social.status === 'live' && socialRows.length) {
     const month = data.social.byKey[period.month.key];
@@ -274,7 +289,19 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   } else {
     answers.social = notConnected('How did social media do?', { ...NOT_CONNECTED.social, note: data.social.note });
   }
-  answers.gmb = notConnected('How did our Google Business Profile do?', NOT_CONNECTED.gbp);
+  const g = gbpMetrics(data.imported, period);
+  const gbpRows = [g.calls, g.visits, g.actions].filter(isLive);
+  if (gbpRows.length) {
+    answers.gmb = {
+      ...blank('How did our Google Business Profile do?', 'Business Profile (imported)'),
+      summary: isLive(g.calls)
+        ? `The listing drew ${fmt(g.calls)} phone calls${isLive(g.visits) ? ` and ${fmt(g.visits)} website visits` : ''} in ${M}.`
+        : `Business Profile figures for ${M}.`,
+      rows: gbpRows.map(row),
+    };
+  } else {
+    answers.gmb = notConnected('How did our Google Business Profile do?', Object.keys(data.imported.gbp).length ? g.calls : NOT_CONNECTED.gbp);
+  }
 
   return {
     client: data.ctx.name,

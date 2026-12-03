@@ -5,6 +5,7 @@ import { loadOverview } from '@/lib/kleza/data';
 import { resolvePeriod } from '@/lib/kleza/period';
 import { smtpSettings } from '@/lib/kleza/mailer';
 import { emailDraft } from '@/lib/kleza/report-email';
+import { cityRankingSummary, importGap } from '@/lib/kleza/imported-metrics';
 import { REPORT_SECTIONS, listReports, type ReportSectionKey } from '@/lib/kleza/reports';
 import { ReportBuilder, type SectionAvailability } from './ReportBuilder';
 
@@ -29,6 +30,7 @@ export default async function ReportsPage({
   const smtp = smtpSettings();
   const ready = (live: boolean, note: string) => ({ ready: live, note: live ? '' : note });
   const anyLive = data.live;
+  const imp = data.imported;
   const availability: SectionAvailability = {
     summary: ready(anyLive, 'No connected source has data for this month.'),
     kpis: ready(anyLive, 'No connected source has data for this month.'),
@@ -36,7 +38,14 @@ export default async function ReportsPage({
     traffic: ready(data.traffic.status === 'live', data.traffic.note),
     channels: ready(data.channels.length > 0, data.traffic.note || 'GA4 has no channel data for this month.'),
     ads: ready(data.ads.status === 'live', data.ads.note),
+    social: ready(data.social.status === 'live' || Boolean(imp.social[period.month.key]?.platforms.length), data.social.note || importGap('social', imp.social, period.month)),
+    gbp: ready(Boolean(imp.gbp[period.month.key]), importGap('Business Profile', imp.gbp, period.month)),
+    yelp: ready(Boolean(imp.yelp[period.month.key]), importGap('Yelp Ads', imp.yelp, period.month)),
     rankings: ready(data.positions.status === 'live', data.positions.note),
+    local: ready(
+      Boolean(imp.serp && cityRankingSummary(imp.serp, period)),
+      imp.serp ? `No city keyword scan by ${period.month.label}.` : 'No city keyword rankings imported (the workbook’s SERP tab).',
+    ),
     ai: ready(data.ai.status === 'live', data.ai.note),
     recs: ready(anyLive, 'Recommendations follow from the figures, and there are none yet.'),
   } satisfies Record<ReportSectionKey, { ready: boolean; note: string }>;
@@ -46,6 +55,8 @@ export default async function ReportsPage({
     data.ads.status === 'live' && 'Google Ads',
     data.positions.status === 'live' && data.positions.source,
     data.ai.status === 'live' && 'Gemini checks',
+    data.social.status === 'live' && 'Facebook + Instagram',
+    imp.months.includes(period.month.key) && 'Imported workbook',
   ].filter((source): source is string => Boolean(source));
 
   // A domain that is not in the roster can be previewed but not saved

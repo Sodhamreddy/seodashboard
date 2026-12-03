@@ -12,6 +12,9 @@
  *
  * Needs ANTHROPIC_API_KEY (or ANTHROPIC_AUTH_TOKEN). Server-only.
  */
+import { cityRankingGroups, cityRankingSummary } from './imported-metrics';
+import { loadImported } from './imports';
+import { aiSerpStale } from './workbook';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaTool } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { sourceLeaderboard } from '@/lib/ai-visibility';
@@ -389,7 +392,91 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
     },
   });
 
-  return [getMonthlyMetrics, getMonthDetail, getRankings, getAiVisibility, getSocialMetrics];
+  const getImportedWorkbook = betaTool({
+    name: 'get_imported_workbook',
+    description:
+      "Figures from this client's imported monthly Excel workbook (the agency's own report), per month: Google Business Profile (GMB) phone calls and website visits per location; Yelp Ads impressions, clicks, CPC, spend, leads, calls and average call length (from Yelp's call log); social media for every platform in the workbook — Facebook, Instagram, X (Twitter), LinkedIn, TikTok, YouTube — with followers, posts, reach or impressions, engagements, engagement rate, top posts by category, and boosted posts; city-by-city local keyword positions from dated SERP scans (positions as recorded, lower is better); and AI assistant answers (ChatGPT, Perplexity, Gemini) with their check date. Use it for any Yelp, GMB / Business Profile, X, LinkedIn, TikTok, YouTube or city-ranking question. Up to 12 months per call.",
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['from_month', 'to_month'],
+      properties: {
+        from_month: { type: 'string', description: 'First month, YYYY-MM.' },
+        to_month: { type: 'string', description: 'Last month, YYYY-MM.' },
+      },
+    },
+    run: async ({ from_month, to_month }) => {
+      record('get_imported_workbook', { from_month, to_month });
+      if (!MONTH.test(from_month) || !MONTH.test(to_month) || from_month > to_month) {
+        return JSON.stringify({ error: 'Months must be YYYY-MM with from_month <= to_month.' });
+      }
+      if (monthsBetween(from_month, to_month) > 12) return JSON.stringify({ error: 'At most 12 months per call.' });
+      const view = await loadImported(domain);
+      if (!view.months.length && !view.serp && !view.aiSerp) {
+        return JSON.stringify({ not_imported: 'No monthly workbook has been imported for this client (Data Import).' });
+      }
+      const keys = Array.from({ length: monthsBetween(from_month, to_month) }, (_, i) => {
+        const [y, m] = from_month.split('-').map(Number);
+        const date = new Date(Date.UTC(y, m - 1 + i, 1));
+        return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+      });
+      const serpSummary = view.serp
+        ? (() => {
+            const s = cityRankingSummary(view.serp, { month: monthOf(to_month) });
+            if (!s) return { note: `No scan on or before ${to_month}.` };
+            const groups = cityRankingGroups(view.serp, s.latest, s.prev);
+            return {
+              scan: view.serp.scans[s.latest],
+              previous_scan: s.prev >= 0 ? view.serp.scans[s.prev] : null,
+              keywords_tracked: s.tracked,
+              locations: s.locations,
+              improved: s.improved,
+              declined: s.declined,
+              unchanged: s.unchanged,
+              average_position: s.average,
+              previous_average_position: s.prevAverage,
+              by_keyword: groups.keywords,
+              by_city_best_first: groups.cities,
+              notation: 'Positions as recorded in the sheet (e.g. 1.1, 2.5); lower is better.',
+            };
+          })()
+        : null;
+      return JSON.stringify({
+        imported_months: view.months,
+        latest_upload: view.latest ? { file: view.latest.file, uploaded: view.latest.uploadedAt.slice(0, 10) } : null,
+        months: keys.map((key) => {
+          const social = view.social[key];
+          return {
+            month: key,
+            business_profile: view.gbp[key]?.locations ?? null,
+            yelp: view.yelp[key] ?? null,
+            yelp_calls_logged: view.yelpCalls[key]?.length ?? null,
+            social: social
+              ? {
+                  platforms: social.platforms.map((p) => ({
+                    platform: p.platform,
+                    followers: p.followers,
+                    posts: p.posts.length,
+                    [p.measure]: p.reach,
+                    engagements: p.engagements,
+                    engagement_rate_pct: p.rate,
+                    top_posts: [...p.posts].sort((a, b) => (b.engagements ?? 0) - (a.engagements ?? 0)).slice(0, 3),
+                  })),
+                  boosted_posts: social.boosted,
+                  facebook_ads: social.fbAds,
+                }
+              : null,
+          };
+        }),
+        city_rankings: serpSummary,
+        ai_answers: view.aiSerp
+          ? { checked: view.aiSerp.date, stale: aiSerpStale(view.aiSerp, to_month), questions: view.aiSerp.rows.length, rows: view.aiSerp.rows.slice(0, 40) }
+          : null,
+      });
+    },
+  });
+
+  return [getMonthlyMetrics, getMonthDetail, getRankings, getAiVisibility, getSocialMetrics, getImportedWorkbook];
 }
 
 export function analystSystemPrompt(ctx: ClientContext) {

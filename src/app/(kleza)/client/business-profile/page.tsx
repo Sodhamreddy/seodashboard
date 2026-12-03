@@ -6,8 +6,11 @@ import { KzHBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzScreen } from '@/components/kleza/KzScreen';
 import { loadClientContext } from '@/lib/kleza/data';
+import { provenance } from '@/lib/kleza/imported-metrics';
+import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
+import { ImportedGbp } from './ImportedGbp';
 
 export const metadata: Metadata = { title: 'Google Business Profile · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -17,10 +20,10 @@ const day = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /**
- * Business Profile: the reviews the app can already read through the Business
- * Profile API. Calls, website visits and directions come from the separate
- * Business Profile Performance API, which is not wired, so that view says so
- * rather than showing numbers.
+ * Business Profile: the reviews the app can read through the Business Profile
+ * API, and calls and website visits from the imported monthly workbook (the
+ * Performance API is not wired). Without an import, that view says so rather
+ * than showing numbers.
  */
 export default async function BusinessProfilePage({
   searchParams,
@@ -29,10 +32,14 @@ export default async function BusinessProfilePage({
 }) {
   const period = resolvePeriod(searchParams);
   const ctx = await loadClientContext();
-  const result = await getGmbReviews(ctx.domain).catch((error: unknown) => ({
-    kind: 'error' as const,
-    detail: String(error).slice(0, 200),
-  }));
+  const [result, imported] = await Promise.all([
+    getGmbReviews(ctx.domain).catch((error: unknown) => ({
+      kind: 'error' as const,
+      detail: String(error).slice(0, 200),
+    })),
+    loadImported(ctx.domain),
+  ]);
+  const hasImport = Object.keys(imported.gbp).length > 0;
   const report = isGmbFailure(result) ? null : result;
   const reason = isGmbFailure(result) ? gmbFailureReason(result) : '';
   const failed = !report;
@@ -41,10 +48,17 @@ export default async function BusinessProfilePage({
     report
       ? { source: 'Business Profile', text: `Reviews from the listing “${report.location.title}”.` }
       : { source: 'Business Profile', text: reason },
-    {
-      source: 'Business Profile',
-      text: 'Calls, website visits and direction requests need the Business Profile Performance API, which is not connected yet.',
-    },
+    hasImport
+      ? {
+          source: 'Calls & visits',
+          text: imported.gbp[period.month.key]
+            ? `Imported from ${provenance(imported.from.gbp?.[period.month.key])}. Profile views and directions are not in the workbook.`
+            : `No workbook figures for ${period.month.label}.`,
+        }
+      : {
+          source: 'Business Profile',
+          text: 'Calls, website visits and direction requests need the Business Profile Performance API or an imported workbook.',
+        },
   ];
 
   const reviews = report ? (
@@ -131,10 +145,16 @@ export default async function BusinessProfilePage({
     </KzNotConnected>
   );
 
-  const calls = (
-    <KzNotConnected title="Calls, visits and directions are not connected">
-      These come from Google’s Business Profile Performance API, which this app does not call yet. Once it does, this view
-      shows calls, website visits and direction requests for {period.month.label} against {period.compare.label}.
+  const calls = hasImport ? (
+    <ImportedGbp view={imported} period={period} domain={ctx.domain} />
+  ) : (
+    <KzNotConnected
+      title="Calls, visits and directions are not connected"
+      action={{ href: `/admin/import?client=${encodeURIComponent(ctx.domain)}`, label: 'Import a workbook' }}
+    >
+      These come from Google’s Business Profile Performance API, which this app does not call yet, or from the monthly
+      workbook’s GMB Report tab. Import it and this view shows calls and website visits for {period.month.label} against{' '}
+      {period.compare.label}.
     </KzNotConnected>
   );
 
@@ -144,18 +164,18 @@ export default async function BusinessProfilePage({
         clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
         domain={ctx.domain}
         name={ctx.name}
-        live={!failed}
+        live={!failed || Boolean(imported.gbp[period.month.key])}
         month={period.month}
         compare={period.compare}
         options={period.options}
-        showPeriod={false}
+        showPeriod={hasImport}
       />
       <KzScreen
         title="Google Business Profile"
-        subtitle={report ? `${report.location.title} · reviews` : 'Reviews, calls and visits from the Google listing'}
+        subtitle={report ? `${report.location.title} · reviews` : 'Calls and website visits from the Google listing'}
         notes={notes}
-        views={['Reviews', 'Calls & visits']}
-        panels={[reviews, calls]}
+        views={hasImport && !report ? ['Calls & visits', 'Reviews'] : ['Reviews', 'Calls & visits']}
+        panels={hasImport && !report ? [calls, reviews] : [reviews, calls]}
       />
       <KzAnalystDrawer tab="Google Business Profile" query={`client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`} />
     </>

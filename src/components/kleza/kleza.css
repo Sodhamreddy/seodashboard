@@ -318,3 +318,14 @@
 .kz .pp-paste {display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid #EEF2F6}
 .kz .pp-paste .fld {flex:1 1 280px;min-width:0}
 .kz .pp-paste .btn {min-height:40px}
+
+/* Data import: the drop area and the per-sheet column mappings. */
+.kz .imp-drop {display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 18px;border:1.5px dashed #CBD5E1;border-radius:12px;background:#F8FAFC;color:#334155;font-size:14px;transition:border-color .15s,background .15s}
+.kz .imp-drop svg {color:#64748B}
+.kz .imp-drop .muted {font-size:13px;max-width:520px}
+.kz .imp-drop.over {border-color:#1D4ED8;background:#EFF4FF}
+.kz .imp-cols {display:flex;flex-direction:column;gap:8px}
+.kz .imp-cols details {border:1px solid #EEF2F6;border-radius:10px;padding:10px 12px}
+.kz .imp-cols summary {cursor:pointer;font-size:13.5px}
+.kz .imp-cols details[open] summary {margin-bottom:10px}
+.kz .imp-cols code {font-size:12px;background:#F1F5F9;border-radius:5px;padding:1px 5px}

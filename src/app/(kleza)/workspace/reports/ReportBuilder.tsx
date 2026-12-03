@@ -668,7 +668,7 @@ export function ReportBuilder({
       </div>
       {email.skipped.length > 0 && (
         <p className="foot-note" style={{ margin: '12px 0 0' }}>
-          Not in this email: no data for {client.name} from {email.skipped.join(', ')}. Each appears here once it is connected.
+          Not in this email: no data for {client.name} from {email.skipped.join(', ')}. Each appears here once it is connected, or once that month’s workbook is imported under Data Import.
         </p>
       )}
     </section>

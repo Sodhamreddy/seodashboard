@@ -7,8 +7,10 @@ import { KZ_COLORS, KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { loadClientContext } from '@/lib/kleza/data';
+import { loadImported } from '@/lib/kleza/imports';
 import type { Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { ImportedRankings } from './ImportedRankings';
 import { RankingsTable } from './RankingsTable';
 import { byKeyword, byLocation, formatPos, loadRankings, shortDay, summarize, type RankRow, type Rankings } from './rankings';
 
@@ -66,15 +68,16 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   const period = resolvePeriod(searchParams);
   const ctx = await loadClientContext();
   const tracked = ctx.client?.keywords ?? [];
-  const data = await loadRankings(ctx.domain, tracked);
+  const [data, imported] = await Promise.all([loadRankings(ctx.domain, tracked), loadImported(ctx.domain)]);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
+  const cityView = imported.serp ? <ImportedRankings view={imported} period={period} domain={ctx.domain} /> : null;
 
   const bar = (
     <KzClientBar
       clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
       domain={ctx.domain}
       name={ctx.name}
-      live={data.status === 'live'}
+      live={data.status === 'live' || Boolean(imported.serp)}
       month={period.month}
       compare={period.compare}
       options={period.options}
@@ -89,7 +92,9 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
           title="Local Rankings"
           subtitle="Google positions for the keywords tracked for this client"
           notes={notes(data, tracked.length)}
+          views={cityView ? ['City keywords', 'Rank checks'] : undefined}
           panels={[
+            ...(cityView ? [cityView] : []),
             <KzNotConnected key="none" title="No rankings yet" action={{ href: '/serp', label: 'Run a rank check' }}>
               {data.note}
             </KzNotConnected>,
@@ -420,8 +425,8 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
             : `${s.tracked} Search Console queries · last 28 days`
         }
         notes={notes(data, tracked.length)}
-        views={['Summary', 'Keywords', 'Locations']}
-        panels={[summary, keywordView, locationView]}
+        views={cityView ? ['Summary', 'Keywords', 'Locations', 'City keywords'] : ['Summary', 'Keywords', 'Locations']}
+        panels={cityView ? [summary, keywordView, locationView, cityView] : [summary, keywordView, locationView]}
       />
       <KzAnalystDrawer tab="Local Rankings" query={query} />
     </>

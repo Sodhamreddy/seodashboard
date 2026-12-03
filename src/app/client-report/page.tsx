@@ -8,6 +8,7 @@ import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
+import { cityRankingGroups, cityRankingSummary, gbpMetrics, OFF_META, platformOf, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { change, fmt, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import {
@@ -336,6 +337,191 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       );
     },
 
+    social: () => {
+      const live = data.social.status === 'live';
+      const imp = data.imported.social[month.key];
+      if (!live && !imp?.platforms.length) return null;
+      const liveMetrics = live ? liveOnly(pick('socialEng', 'socialViews', 'igReach', 'fbNewFollows', 'socialVisits')) : [];
+      // With Facebook and Instagram live, the workbook adds only the platforms Meta does not cover.
+      const rows = imp ? imp.platforms.filter((p) => !live || OFF_META.includes(p.platform)) : [];
+      const prevImp = data.imported.social[compare.key];
+      const page = data.social.page;
+      const boosted = imp?.boosted ?? [];
+      return (
+        <KzCard
+          title="Social media"
+          sub={`${live && page ? `Facebook “${page.name}”${page.instagram ? ` · Instagram @${page.instagram.username}` : ''}${rows.length ? ' · ' : ''}` : ''}${rows.length ? rows.map((p) => p.platform).join(', ') : ''} · ${vs}`}
+        >
+          <div className="rpt-stack">
+            {liveMetrics.length > 0 && <KzKpiStrip metrics={liveMetrics} compareShort={compare.short} />}
+            {rows.length > 0 && (
+              <div className="tbl-wrap">
+                <table className="tbl">
+                  <thead>
+                    <tr>
+                      <th>Platform</th>
+                      <th className="num">Followers</th>
+                      <th className="num">Posts</th>
+                      <th className="num">Reach / impr.</th>
+                      <th className="num">Engagements</th>
+                      <th className="num">{compare.short}</th>
+                      <th className="num">Change</th>
+                      <th className="num">Eng. rate</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((p) => {
+                      const before = platformOf(prevImp, p.platform);
+                      return (
+                        <tr key={p.platform}>
+                          <td>{p.platform}</td>
+                          <td className="num">{fmt({ value: p.followers, format: 'int' })}</td>
+                          <td className="num">{p.posts.length}</td>
+                          <td className="num">{fmt({ value: p.reach, format: 'int' })}</td>
+                          <td className="num">
+                            <b>{fmt({ value: p.engagements, format: 'int' })}</b>
+                          </td>
+                          <td className="num">{fmt({ value: before?.engagements ?? null, format: 'int' })}</td>
+                          <td className="num">{p.engagements != null ? <ChangeText value={p.engagements} prev={before?.engagements ?? null} /> : '—'}</td>
+                          <td className="num">{p.rate == null ? '—' : `${p.rate.toFixed(1)}%`}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {boosted.length > 0 && (
+              <p className="rpt-nc">
+                <span className="pill blue">Boosted</span>
+                <span>
+                  {boosted.length} boosted post{boosted.length === 1 ? '' : 's'} reached{' '}
+                  {fmt({ value: boosted.reduce((sum, b) => sum + (b.reach ?? 0), 0), format: 'int' })} people
+                  {imp?.fbAds?.amount != null ? ` · Facebook ads ${imp.fbAds.currency} ${fmt({ value: imp.fbAds.amount, format: 'dec' })}` : ''}.
+                </span>
+              </p>
+            )}
+          </div>
+        </KzCard>
+      );
+    },
+
+    gbp: () => {
+      const cur = data.imported.gbp[month.key];
+      if (!cur) return null;
+      const g = gbpMetrics(data.imported, period);
+      return (
+        <KzCard title="Google Business Profile" sub={`Calls and website visits from the listing · ${vs}`}>
+          <div className="rpt-stack">
+            <KzKpiStrip metrics={liveOnly([g.calls, g.visits, g.actions])} compareShort={compare.short} />
+          </div>
+        </KzCard>
+      );
+    },
+
+    yelp: () => {
+      if (!data.imported.yelp[month.key]) return null;
+      const y = yelpMetrics(data.imported, period);
+      return (
+        <KzCard title="Yelp Ads" sub={`Leads, calls and clicks · ${vs}`}>
+          <div className="rpt-stack">
+            <KzKpiStrip metrics={liveOnly([y.leads, y.calls, y.clicks, y.spend, y.cpl, y.avgCall])} compareShort={compare.short} />
+          </div>
+        </KzCard>
+      );
+    },
+
+    local: () => {
+      const serp = data.imported.serp;
+      const s = serp ? cityRankingSummary(serp, period) : null;
+      if (!serp || !s) return null;
+      const { keywords, cities } = cityRankingGroups(serp, s.latest, s.prev);
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const prevLabel = s.prev >= 0 ? day(serp.scans[s.prev]) : '—';
+      const p2 = (v: number | null) => (v == null ? '—' : v.toFixed(2));
+      const cityTable = (title: string, list: typeof cities) => (
+        <div className="tbl-wrap">
+          <table className="tbl" style={{ minWidth: 0 }}>
+            <thead>
+              <tr>
+                <th>{title}</th>
+                <th className="num">{day(serp.scans[s.latest])}</th>
+                <th className="num">{prevLabel}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((c) => (
+                <tr key={c.name}>
+                  <td>{c.name}</td>
+                  <td className="num">
+                    <b>{p2(c.now)}</b>
+                  </td>
+                  <td className="num">{p2(c.before)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      return (
+        <KzCard
+          title="Local rankings by city"
+          sub={`${s.tracked} keywords across ${s.locations} locations · scan of ${day(serp.scans[s.latest])} against ${prevLabel} · positions as recorded, lower is better`}
+        >
+          <div className="rpt-stack">
+            <div className="stats">
+              <div className="stat">
+                <b className="good">{s.improved}</b>
+                <span>Improved</span>
+              </div>
+              <div className="stat">
+                <b className="bad">{s.declined}</b>
+                <span>Declined</span>
+              </div>
+              <div className="stat">
+                <b>{s.unchanged}</b>
+                <span>Unchanged</span>
+              </div>
+              <div className="stat">
+                <b>{p2(s.average)}</b>
+                <span>Average position ({prevLabel}: {p2(s.prevAverage)})</span>
+              </div>
+              <div className="stat">
+                <b>{s.ones ?? '—'}</b>
+                <span>Keywords at 1.x</span>
+              </div>
+            </div>
+            <div className="tbl-wrap">
+              <table className="tbl" style={{ minWidth: 0 }}>
+                <thead>
+                  <tr>
+                    <th>Keyword (average of all cities)</th>
+                    <th className="num">{day(serp.scans[s.latest])}</th>
+                    <th className="num">{prevLabel}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {keywords.map((k) => (
+                    <tr key={k.name}>
+                      <td>{k.name}</td>
+                      <td className="num">
+                        <b>{p2(k.now)}</b>
+                      </td>
+                      <td className="num">{p2(k.before)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="rpt-pair">
+              {cityTable('Strongest cities', cities.slice(0, 5))}
+              {cityTable('Cities to work on', [...cities].reverse().slice(0, 5))}
+            </div>
+          </div>
+        </KzCard>
+      );
+    },
+
     rankings: () => {
       const positions = data.positions;
       if (positions.status !== 'live') {
@@ -516,19 +702,30 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const prepared = longDate(entry?.createdAt ?? new Date().toISOString());
   const render = sectionsFor(data, recs);
 
-  const sources: { label: string; live: boolean; detail: string }[] = [
+  const imp = data.imported;
+  const importedSocial = Boolean(imp.social[month.key]?.platforms.length);
+  const sources: { label: string; live: boolean; detail: string; imported?: boolean }[] = [
     { label: 'Website traffic', live: data.traffic.status === 'live', detail: data.traffic.provider },
     { label: 'Google Ads', live: data.ads.status === 'live', detail: data.ads.provider },
     { label: 'Rankings', live: data.positions.status === 'live', detail: data.positions.source },
     { label: 'AI visibility', live: data.ai.status === 'live', detail: 'Gemini' },
-    { label: 'Yelp Ads', live: false, detail: 'Yelp Ads' },
-    { label: 'Business Profile', live: false, detail: 'Business Profile' },
-    { label: 'Social media', live: data.social.status === 'live', detail: data.social.page?.name ?? 'Facebook + Instagram' },
+    { label: 'Yelp Ads', live: Boolean(imp.yelp[month.key]), detail: 'monthly workbook', imported: true },
+    { label: 'Business Profile', live: Boolean(imp.gbp[month.key]), detail: 'monthly workbook', imported: true },
+    data.social.status === 'live'
+      ? { label: 'Social media', live: true, detail: data.social.page?.name ?? 'Facebook + Instagram' }
+      : { label: 'Social media', live: importedSocial, detail: 'monthly workbook', imported: true },
+    ...(data.social.status === 'live' && importedSocial ? [{ label: 'Other social platforms', live: true, detail: 'monthly workbook', imported: true }] : []),
+    ...(imp.serp ? [{ label: 'City rankings', live: Boolean(cityRankingSummary(imp.serp, period)), detail: 'monthly workbook', imported: true }] : []),
   ];
   const liveSources = sources.filter((source) => source.live).map((source) => source.label);
   const dataSources = <DataSources sources={sources} month={month} compare={compare} />;
-  // One section, marked so the preview's side tabs can show it on its own.
-  const section = (key: 'rankings' | 'ai' | 'recs') => (sections.includes(key) ? <div data-sec={key}>{render[key]()}</div> : null);
+  // One section, marked so the preview's side tabs can show it on its own;
+  // nothing at all when it is not chosen or has nothing to report.
+  const section = (key: ReportSectionKey) => {
+    if (!sections.includes(key)) return null;
+    const node = render[key]();
+    return node ? <div data-sec={key}>{node}</div> : null;
+  };
 
   return (
     <div className={embed ? 'kz rpt-root rpt-embed' : 'kz rpt-root'}>
@@ -603,9 +800,14 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
             </div>
           ))}
 
+        {section('social')}
+        {pair(section('gbp'), section('yelp'))}
         {/* Short sections side by side: two half pages instead of two pages. */}
         {pair(section('rankings'), section('ai'))}
-        {pair(section('recs'), <div data-sec="sources">{dataSources}</div>)}
+        {section('local')}
+        {section('recs')}
+        {/* Full width: the list runs two columns instead of one long one. */}
+        <div data-sec="sources">{dataSources}</div>
 
         {sections.includes('metrics') && (
           <div className="rpt-appendix" data-sec="metrics">
@@ -640,7 +842,7 @@ function DataSources({
   month,
   compare,
 }: {
-  sources: { label: string; live: boolean; detail: string }[];
+  sources: { label: string; live: boolean; detail: string; imported?: boolean }[];
   month: Month;
   compare: Month;
 }) {
@@ -650,13 +852,21 @@ function DataSources({
             {sources.map((source) => (
               <li key={source.label}>
                 <span>{source.label}</span>
-                {source.live ? <span className="pill green">Live · {source.detail}</span> : <span className="pill gray">Not connected</span>}
+                {source.live ? (
+                  source.imported ? (
+                    <span className="pill blue">Imported · {source.detail}</span>
+                  ) : (
+                    <span className="pill green">Live · {source.detail}</span>
+                  )
+                ) : (
+                  <span className="pill gray">Not connected</span>
+                )}
               </li>
             ))}
           </ul>
           <p className="foot-note" style={{ margin: '12px 0 0' }}>
-            Figures are pulled from the connected sources for {month.label} and {compare.label}. A source marked not connected
-            has no figures in this report rather than estimated ones. Rankings and AI visibility come from their latest checks.
+            {month.label} and {compare.label} figures from the connected sources and the client’s imported monthly workbook. A
+            source marked not connected has no figures here, never estimates.
           </p>
         </KzCard>
   );

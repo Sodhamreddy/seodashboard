@@ -21,7 +21,7 @@ const VIEWS = ['Summary', 'Channel table'];
  * ga4.ts asks GA4 for the top 8 channels and top 10 landing pages. A channel
  * missing from a report that hit the limit is unknown, not zero.
  */
-const CHANNEL_LIMIT = 8;
+const CHANNEL_LIMIT = 10;
 
 const int = (value: number | null) => formatValue(value, 'int');
 const pctTick = (value: number) => `${Number(value.toFixed(1))}%`;
@@ -407,6 +407,53 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
           noMonth
         )}
       </KzCard>
+
+      {cur && cur.channels.some((c) => c.users != null) && (
+        <KzCard
+          title="Channel quality"
+          sub={`Users, bounce rate and engagement rate by channel · ${month.label} vs ${compare.label} · engagement rate = 100% − bounce rate`}
+        >
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th className="num">{month.short} users</th>
+                  <th className="num">{compare.short} users</th>
+                  <th className="num">{month.short} bounce</th>
+                  <th className="num">{month.short} eng. rate</th>
+                  <th className="num">{compare.short} eng. rate</th>
+                  <th className="num">Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cur.channels.map((c) => {
+                  const before = prev?.channels.find((p) => p.channel === c.channel);
+                  const eng = c.bounceRate != null ? 100 - c.bounceRate : null;
+                  const engPrev = before?.bounceRate != null ? 100 - before.bounceRate : null;
+                  return (
+                    <tr key={c.channel}>
+                      <td>
+                        <b>{c.channel}</b>
+                      </td>
+                      <td className="num">{int(c.users ?? null)}</td>
+                      <td className="num">{int(before?.users ?? null)}</td>
+                      <td className="num">{c.bounceRate == null ? '—' : `${c.bounceRate.toFixed(1)}%`}</td>
+                      <td className="num">
+                        <b>{eng == null ? '—' : `${eng.toFixed(1)}%`}</b>
+                      </td>
+                      <td className="num">{engPrev == null ? '—' : `${engPrev.toFixed(1)}%`}</td>
+                      <td className="num">
+                        <KzChange metric={{ ...pair(`eng-${c.channel}`, eng, engPrev), format: 'pct' }} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </KzCard>
+      )}
 
       <KzCard title="Site totals" sub={`Every GA4 figure, ${month.label} vs ${compare.label}`}>
         <KzMetricTable

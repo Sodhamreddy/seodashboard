@@ -5,7 +5,9 @@ import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, loadClientContext, loadSocial, periodMonths, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
+import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
+import { ImportedSocial } from './ImportedSocial';
 import { PagePicker } from './PagePicker';
 import { PostsTable } from './PostsTable';
 
@@ -16,7 +18,9 @@ const n = (value: number | null | undefined) => (value == null ? '—' : value.t
 
 /**
  * Social Media: the client's Facebook Page and its linked Instagram Business
- * account, month against month, from the Meta Graph API (lib/providers/meta).
+ * account, month against month, from the Meta Graph API (lib/providers/meta);
+ * and, from the imported monthly workbook, every platform it records (X,
+ * LinkedIn, TikTok, YouTube too) with post categories and boosted posts.
  */
 export default async function SocialPage({
   searchParams,
@@ -26,8 +30,10 @@ export default async function SocialPage({
   const period = resolvePeriod(searchParams);
   const ctx = await loadClientContext();
   warmOtherClients(ctx, period);
-  const social = await loadSocial(ctx.domain, periodMonths(period));
+  const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain)]);
   const { month, compare } = period;
+  const hasImport = Object.keys(imported.social).length > 0;
+  const allPlatforms = <ImportedSocial view={imported} period={period} domain={ctx.domain} />;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
 
   const bar = (
@@ -35,7 +41,7 @@ export default async function SocialPage({
       clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
       domain={ctx.domain}
       name={ctx.name}
-      live={social.status === 'live'}
+      live={social.status === 'live' || Boolean(imported.social[month.key])}
       month={month}
       compare={compare}
       options={period.options}
@@ -48,9 +54,11 @@ export default async function SocialPage({
         {bar}
         <KzScreen
           title="Social Media"
-          subtitle="Facebook and Instagram, month against month"
+          subtitle={hasImport ? 'Every platform in the monthly workbook, month against month' : 'Facebook and Instagram, month against month'}
           notes={[{ source: 'Social', text: social.note }]}
+          views={hasImport ? ['All platforms', 'Connect Facebook'] : undefined}
           panels={[
+            ...(hasImport ? [allPlatforms] : []),
             <div key="nc" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <KzNotConnected title="Social media is not connected for this client">{social.note}</KzNotConnected>
               {social.pages.length > 0 && <PagePicker clientId={ctx.client?.id ?? null} clientName={ctx.name} pages={social.pages} />}
@@ -191,8 +199,8 @@ export default async function SocialPage({
           { source: 'Social', text: `Meta Graph API · Page ${page.id}.` },
           { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
         ]}
-        views={['Summary', 'Posts']}
-        panels={[summary, posts]}
+        views={hasImport ? ['Summary', 'Posts', 'All platforms'] : ['Summary', 'Posts']}
+        panels={hasImport ? [summary, posts, allPlatforms] : [summary, posts]}
       />
       <KzAnalystDrawer tab="Social Media" query={query} />
     </>

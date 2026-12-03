@@ -7,11 +7,13 @@ import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { sourceLeaderboard } from '@/lib/ai-visibility';
 import { loadClientContext } from '@/lib/kleza/data';
+import { loadImported } from '@/lib/kleza/imports';
 import { missing, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
 import { bareDomain, loadAiVisibility } from '@/lib/providers/aiVisibility';
 import { loadQuestions } from '@/lib/providers/aiQuestions';
 import { AiResultsTable, type AiResultRow } from '../ai-visibility/AiResultsTable';
+import { ImportedAiSerp } from './ImportedAiSerp';
 import {
   STALE_DAYS,
   answered,
@@ -40,7 +42,8 @@ export default async function AiSerpPage({
 }) {
   const period = resolvePeriod(searchParams);
   const ctx = await loadClientContext();
-  const [store, questionSet] = await Promise.all([loadAiVisibility(ctx.domain), loadQuestions(ctx.domain)]);
+  const [store, questionSet, imported] = await Promise.all([loadAiVisibility(ctx.domain), loadQuestions(ctx.domain), loadImported(ctx.domain)]);
+  const importedView = imported.aiSerp ? <ImportedAiSerp view={imported} period={period} domain={ctx.domain} /> : null;
   const engines = engineStates(store, 'questions');
   const withRuns = engines.filter((engine) => engine.state === 'run' && engine.run);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
@@ -67,7 +70,9 @@ export default async function AiSerpPage({
           title="AI SERP"
           subtitle="Buyer questions answered by AI assistants"
           notes={engines.map((engine) => ({ source: engine.label, text: engine.reason }))}
+          views={importedView ? ['Imported answers', 'Live check'] : undefined}
           panels={[
+            ...(importedView ? [importedView] : []),
             <KzNotConnected key="none" title="No buyer-question check has run yet" action={{ href: '/ai-overview', label: 'Run a check' }}>
               {questionSet
                 ? `${questionSet.questions.length} buyer questions are ready for ${ctx.name}. Run them on Gemini from AI Overview and the results appear here.`
@@ -281,8 +286,8 @@ export default async function AiSerpPage({
         title="AI SERP"
         subtitle={`Buyer questions answered by AI assistants${questionSet?.location ? ` · ${questionSet.location}` : ''}`}
         notes={notes}
-        views={['Summary', 'Questions']}
-        panels={[summary, questions]}
+        views={importedView ? ['Summary', 'Questions', 'Imported answers'] : ['Summary', 'Questions']}
+        panels={importedView ? [summary, questions, importedView] : [summary, questions]}
       />
       <KzAnalystDrawer tab="AI SERP" query={query} />
     </>

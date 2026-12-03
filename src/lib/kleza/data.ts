@@ -23,6 +23,8 @@ import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
 import { diskCached, monthTtl } from './cache';
+import { gbpMetrics, OFF_META, provenance, socialImportMetrics, yelpMetrics } from './imported-metrics';
+import { loadImported, type ImportedView } from './imports';
 import { change, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import type { Month, Period } from './period';
 
@@ -92,7 +94,8 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
       return report;
     };
     // Kept on disk per client and month (lib/kleza/cache.ts); failures are not.
-    reports.push(await diskCached(`ga4:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
+    // v2: channel rows carry users and bounce rate.
+    reports.push(await diskCached(`ga4v2:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
   }
   const live = reports.find((report) => report.data);
   const failed = reports.find((report) => !report.data);
@@ -127,7 +130,8 @@ export async function loadAds(domain: string, months: Month[]): Promise<AdsByMon
   const reports = await Promise.all(
     months.map((month) =>
       diskCached(
-        `ads:${domain}:${month.key}`,
+        // v2: campaigns carry bid strategy, budget period, calls and video views.
+        `adsv2:${domain}:${month.key}`,
         monthTtl(month.key),
         () => getAdsReport(domain, daysIn(month), { from: month.from, to: month.to }),
         usable,
@@ -450,6 +454,8 @@ export type OverviewData = {
   positions: Positions;
   ai: AiSummary;
   social: SocialByMonth;
+  /** Figures from imported monthly workbooks (Yelp, Business Profile, X, LinkedIn, city rankings). */
+  imported: ImportedView;
   kpis: Metric[];
   /** Every metric, for the All metrics table and the report. */
   metrics: Metric[];
@@ -522,12 +528,13 @@ export function warmOtherClients(ctx: ClientContext, period: Period) {
 export async function loadOverview(period: Period, domain?: string | null): Promise<OverviewData> {
   const ctx = await loadClientContext(domain);
   const months = periodMonths(period);
-  const [traffic, ads, positions, ai, social] = await Promise.all([
+  const [traffic, ads, positions, ai, social, imported] = await Promise.all([
     loadTraffic(ctx.domain, months),
     loadAds(ctx.domain, months),
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
     loadSocial(ctx.domain, months),
+    loadImported(ctx.domain),
   ]);
 
   const t = trafficMetrics(traffic, period);
@@ -536,12 +543,23 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
 
   const sm = socialMetrics(social, period);
   const socialKpi = social.status === 'live' ? sm.engagements : { ...NOT_CONNECTED.social, note: social.note };
-  const kpis = [t.users, position, a.clicks, socialKpi, NOT_CONNECTED.yelp, NOT_CONNECTED.gbp];
+  // Yelp and Business Profile have no live connection: imported workbooks fill them.
+  const y = yelpMetrics(imported, period);
+  const g = gbpMetrics(imported, period);
+  const hasYelp = Object.keys(imported.yelp).length > 0;
+  const hasGbp = Object.keys(imported.gbp).length > 0;
+  const yelpNow = Boolean(imported.yelp[period.month.key]);
+  const gbpNow = Boolean(imported.gbp[period.month.key]);
+  const offMeta = imported.social[period.month.key] ? socialImportMetrics(imported, period, OFF_META) : [];
+  const kpis = [t.users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : NOT_CONNECTED.gbp];
   const metrics = [
     t.users, t.newUsers, t.sessions, t.pageviews, t.bounce, t.avgSession, t.organic, t.paid, t.direct,
     a.impressions, a.clicks, a.ctr, a.cpc, a.spend, a.conversions, a.cpa,
     position,
     ...(social.status === 'live' ? [sm.engagements, sm.views, sm.igReach, sm.newFollows, sm.visits] : []),
+    ...offMeta,
+    ...(gbpNow ? [g.calls, g.visits] : []),
+    ...(yelpNow ? [y.leads, y.calls, y.clicks, y.impressions, y.cpc, y.spend, y.cpl] : []),
   ];
 
   const cur = traffic.byKey[period.month.key];
@@ -585,7 +603,14 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     });
   if (ai.status !== 'live') notes.push({ source: 'AI visibility', text: ai.note });
   if (social.status === 'live') notes.push({ source: 'Social', text: `Facebook Page “${social.page?.name}”${social.page?.instagram ? ` and Instagram @${social.page.instagram.username}` : ''}.` });
-  for (const metric of [NOT_CONNECTED.yelp, NOT_CONNECTED.gbp, ...(social.status === 'live' ? [] : [{ ...NOT_CONNECTED.social, note: social.note }])]) {
+  if (yelpNow) notes.push({ source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[period.month.key])}.` });
+  if (gbpNow) notes.push({ source: 'Business Profile', text: `Calls and visits imported from ${provenance(imported.from.gbp?.[period.month.key])}.` });
+  if (offMeta.length) notes.push({ source: 'Social', text: `X, LinkedIn and other platforms imported from ${provenance(imported.from.social?.[period.month.key])}.` });
+  for (const metric of [
+    ...(yelpNow ? [] : [hasYelp ? y.leads : NOT_CONNECTED.yelp]),
+    ...(gbpNow ? [] : [hasGbp ? g.calls : NOT_CONNECTED.gbp]),
+    ...(social.status === 'live' ? [] : [{ ...NOT_CONNECTED.social, note: social.note }]),
+  ]) {
     notes.push({ source: metric.source, text: metric.note ?? '' });
   }
 
@@ -599,12 +624,13 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     positions,
     ai,
     social,
+    imported,
     kpis,
     metrics,
     channels,
     trend,
     notes,
     brief: buildBrief(metrics, period),
-    live: traffic.status === 'live' || ads.status === 'live' || positions.status === 'live' || social.status === 'live',
+    live: traffic.status === 'live' || ads.status === 'live' || positions.status === 'live' || social.status === 'live' || yelpNow || gbpNow,
   };
 }

@@ -281,6 +281,10 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
             cpc: c.cpc,
             spend: c.spend,
             conversions: c.conversions,
+            bidStrategy: c.bidStrategy,
+            budgetPeriod: c.budgetPeriod,
+            phoneCalls: c.phoneCalls,
+            videoViews: c.videoViews,
           })),
         },
       ];
