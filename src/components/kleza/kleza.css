@@ -360,3 +360,125 @@
 @media (max-width:1100px) {
   .kz .sh-platform {grid-template-columns:minmax(0,1fr)}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ * Kleza theme. The canvas's layouts, dressed in the Kleza brand: a navy
+ * sidebar (as on the sign-in page), the lotus gradient as the accent,
+ * layered cards, colour-coded KPI cards and firmer table and tab styles.
+ * Sidebar rules apply wherever the sidebar is (it is never in the PDF);
+ * everything else is scoped to `.app`, the client screens' shell, so the
+ * printed report keeps its own plain, print-safe look.
+ * ══════════════════════════════════════════════════════════════════════ */
+.kz {
+  --kz-navy-900:#061A31;
+  --kz-navy-800:#0A2A4D;
+  --kz-navy-700:#0E3762;
+  --kz-ink:#0B1B33;
+  --kz-blue:#1D63D8;
+  --kz-line:#E3E9F2;
+  --kz-lotus:linear-gradient(90deg,#7EE0B5 0%,#3FC8D4 45%,#3BA7F0 75%,#1D63D8 100%);
+  --kz-shadow:0 1px 2px rgba(15,23,42,.04),0 14px 34px -24px rgba(15,39,71,.30);
+  --kz-shadow-hover:0 2px 4px rgba(15,23,42,.05),0 18px 40px -22px rgba(15,39,71,.38);
+}
+
+/* Sidebar */
+.kz .side {background:linear-gradient(180deg,var(--kz-navy-800) 0%,var(--kz-navy-900) 100%);border-right:0;color:#E2E8F0}
+.kz .side .brand-n {color:#fff}
+.kz .side .brand-s {color:rgba(255,255,255,.55)}
+.kz .side .logo {background:#fff;border:0;box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
+.kz .side .nav-g {color:rgba(255,255,255,.42);letter-spacing:.08em}
+.kz .side .nav {position:relative;color:rgba(226,232,240,.80);transition:background .15s,color .15s}
+.kz .side .nav svg {opacity:.8}
+.kz .side .nav:hover {background:rgba(255,255,255,.07);color:#fff}
+.kz .side .nav.active {background:linear-gradient(90deg,rgba(63,200,212,.20),rgba(59,167,240,.06));color:#fff;font-weight:600}
+.kz .side .nav.active svg {opacity:1;color:#7EE0D8}
+.kz .side .nav.active::before {content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#7EE0B5,#3BA7F0)}
+.kz .side .side-foot {border-top-color:rgba(255,255,255,.1)}
+.kz .side .who-n {color:#fff}
+.kz .side .who-r {color:rgba(255,255,255,.55)}
+.kz .side .av {background:linear-gradient(135deg,#3FC8D4,#1D63D8);color:#fff}
+.kz .out-btn {display:grid;place-items:center;width:36px;height:36px;border:none;border-radius:8px;background:transparent;color:rgba(255,255,255,.6);cursor:pointer}
+.kz .out-btn:hover {background:rgba(255,255,255,.08);color:#fff}
+
+/* Shell */
+.kz .app {background:#F3F6FB}
+.kz .app .main {background:radial-gradient(1100px 360px at 75% -140px,rgba(59,167,240,.12),transparent 70%),radial-gradient(700px 300px at 0% -120px,rgba(126,224,181,.10),transparent 70%)}
+
+/* Client header */
+.kz .app .bar {position:relative;overflow:hidden;border-color:var(--kz-line);border-radius:16px;box-shadow:var(--kz-shadow);padding-top:15px}
+.kz .app .bar::before {content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--kz-lotus)}
+.kz .app .bar .c-logo {background:linear-gradient(135deg,var(--kz-navy-700),var(--kz-blue));color:#fff;box-shadow:0 8px 18px -8px rgba(29,99,216,.7)}
+.kz .app .bar h1 {color:var(--kz-ink)}
+.kz .app .bar-ctrls select {border-color:#D5DEEA;background:#F8FAFD;border-radius:10px}
+.kz .app .bar-ctrls select:hover {border-color:#B8C6DA}
+
+/* Title row and tabs */
+.kz .app .title-row h2 {font-size:26px;letter-spacing:-.02em;color:var(--kz-ink)}
+.kz .app .seg {background:#E6ECF5;padding:4px;border-radius:12px}
+.kz .app .seg-b {color:#4A5A75}
+.kz .app .seg-b.on {background:var(--kz-navy-800);color:#fff;box-shadow:0 6px 14px -6px rgba(10,42,77,.6)}
+.kz .app .chip-b {border-color:#D9E2EE;color:#4A5A75}
+.kz .app .chip-b:hover {border-color:#B8C6DA;color:var(--kz-ink)}
+.kz .app .chip-b.on {background:var(--kz-navy-800);border-color:var(--kz-navy-800);color:#fff}
+
+/* Cards */
+.kz .app .card {border-color:var(--kz-line);border-radius:16px;box-shadow:var(--kz-shadow)}
+.kz .app .card > .card-h h3 {display:flex;align-items:center;gap:9px;font-size:15.5px;color:var(--kz-ink)}
+.kz .app .card > .card-h h3::before {content:"";flex:none;width:4px;height:17px;border-radius:4px;background:linear-gradient(180deg,#3FC8D4,var(--kz-blue))}
+.kz .app .card-sub {color:#64748B}
+
+/* KPI cards: a colour per card, a faint wash, a lift on hover. */
+.kz .app .k {position:relative;overflow:hidden;border-color:var(--kz-line);border-radius:16px;padding:15px 15px 13px;box-shadow:var(--kz-shadow);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--k-accent,#1D63D8) 7%,#fff) 0%,#fff 58%);transition:transform .15s,box-shadow .15s}
+.kz .app .k::before {content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--k-accent,#1D63D8)}
+.kz .app .k:hover {transform:translateY(-2px);box-shadow:var(--kz-shadow-hover)}
+.kz .app .kstrip > .k:nth-child(6n+1) {--k-accent:#1D63D8}
+.kz .app .kstrip > .k:nth-child(6n+2) {--k-accent:#0D9488}
+.kz .app .kstrip > .k:nth-child(6n+3) {--k-accent:#7C3AED}
+.kz .app .kstrip > .k:nth-child(6n+4) {--k-accent:#D97706}
+.kz .app .kstrip > .k:nth-child(6n+5) {--k-accent:#DB2777}
+.kz .app .kstrip > .k:nth-child(6n+6) {--k-accent:#0284C7}
+.kz .app .k-l {font-size:12.5px;font-weight:650;color:#4A5A75}
+.kz .app .k-n {font-size:25px;color:var(--kz-ink)}
+.kz .app .bd {border-radius:999px;padding:2px 7px;font-size:11.5px}
+.kz .app .k-v {gap:7px}
+.kz .app .kstrip {grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr))}
+
+/* Insight panel */
+.kz .app .ins {border-color:#D3E3F8;border-radius:16px;box-shadow:var(--kz-shadow);background:linear-gradient(165deg,#EEF6FF 0%,#FFFFFF 42%,#F0FBF7 100%)}
+
+/* Tables */
+.kz .app .tbl-wrap {border-color:var(--kz-line);border-radius:12px;background:#fff}
+.kz .app .tbl th {background:#F3F6FB;color:#3E4E68;font-size:12px;font-weight:650}
+.kz .app .tbl th.sh-month {font-size:12.5px;background:#E9EFF8;color:var(--kz-ink)}
+.kz .app .tbl tbody tr:hover td {box-shadow:inset 0 0 0 999px rgba(29,99,216,.035)}
+.kz .app .tbl tr.total td {background:#EDF2F9;color:var(--kz-ink)}
+
+/* Buttons */
+.kz .app .btn {border-color:#D5DEEA;border-radius:10px}
+.kz .app .btn:hover {border-color:#B8C6DA;background:#F8FAFD}
+.kz .app .btn.primary {background:linear-gradient(135deg,#2470E8,#1D4FB8);border-color:#1D58C8;box-shadow:0 8px 18px -10px rgba(29,99,216,.8)}
+.kz .app .btn.primary:hover {background:linear-gradient(135deg,#2D7BF2,#1E58C8);border-color:#1E58C8}
+.kz .app .btn.primary:disabled, .kz .app .btn.primary:disabled:hover {background:#1D4ED8;box-shadow:none}
+
+/* Empty states and the analyst button */
+.kz .app .empty {border-color:#C9D6E8;border-radius:16px;background:linear-gradient(180deg,#FFFFFF,#F7FAFE)}
+.kz .app .empty > svg {box-sizing:content-box;padding:12px;border-radius:50%;background:#EAF1FB}
+.kz .app .fab {background:linear-gradient(135deg,var(--kz-navy-800),#134A86);box-shadow:0 14px 34px -10px rgba(10,42,77,.55)}
+.kz .app .fab-ic {background:linear-gradient(135deg,#3FC8D4,var(--kz-blue))}
+
+/* Phones and small tablets: the sidebar becomes a sticky, scrolling strip
+   of the screens instead of a full-height list above the content. */
+@media (max-width:899px) {
+  .kz .app .side {position:sticky;top:0;z-index:30;flex:1 1 100%;flex-direction:row;align-items:center;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;box-shadow:0 8px 20px -12px rgba(6,26,49,.6)}
+  .kz .app .side::-webkit-scrollbar {display:none}
+  .kz .app .side .brand {flex:none;padding:0 6px 0 0}
+  .kz .app .side .brand > div:last-child {display:none}
+  .kz .app .side .nav-g {display:none}
+  .kz .app .side .nav {flex:none;min-height:36px;padding:7px 12px;border-radius:999px;white-space:nowrap;font-size:13px}
+  .kz .app .side .nav.active {background:rgba(255,255,255,.15)}
+  .kz .app .side .nav.active::before {display:none}
+  .kz .app .side .side-foot {flex:none;margin:0;padding:0 0 0 6px;border:0}
+  .kz .app .side .who {padding:0}
+  .kz .app .side .who > div:nth-child(2) {display:none}
+}

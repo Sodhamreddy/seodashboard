@@ -92,17 +92,7 @@ export function KzSidebar({
               type="submit"
               aria-label="Log out"
               title="Log out"
-              style={{
-                display: 'grid',
-                placeItems: 'center',
-                width: 36,
-                height: 36,
-                border: 'none',
-                borderRadius: 8,
-                background: 'transparent',
-                color: '#64748B',
-                cursor: 'pointer',
-              }}
+              className="out-btn"
             >
               <svg
                 width="17"
