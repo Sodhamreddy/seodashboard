@@ -7,11 +7,13 @@ import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { AI_ENGINES, sourceLeaderboard, type AiRunMode, type AiRunPoint } from '@/lib/ai-visibility';
+import { loadAiSearches, type AiSearchView } from '@/lib/kleza/ai-search';
 import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
 import type { Metric, MetricFormat } from '@/lib/kleza/metrics';
 import { periodQuery } from '@/lib/kleza/period';
 import { bareDomain, loadAiVisibility } from '@/lib/providers/aiVisibility';
 import { AiResultsTable, type AiResultRow } from './AiResultsTable';
+import { GscAiSearches } from './GscAiSearches';
 import {
   MODE_LABEL,
   STALE_DAYS,
@@ -82,20 +84,42 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   const primary = engines.find((engine) => engine.run);
   const run = primary?.run;
 
+  /*
+   * The month's AI-style searches from the client's own Search Console
+   * property: real figures for the chosen month, whether or not an AI check
+   * has run. Search Console has no AI Overview or AI Mode filter (it counts
+   * them inside web results), so this is the searches AI answers are built
+   * for, not a count of AI answers — the notes say so.
+   */
+  let gsc: AiSearchView | null = null;
+  let gscError: string | null = null;
+  try {
+    gsc = await loadAiSearches(ctx.domain, [...period.trail, period.compare]);
+  } catch (error) {
+    gscError = error instanceof Error ? error.message : 'Search Console request failed';
+  }
+  const gscView = <GscAiSearches view={gsc} error={gscError} period={period} domain={domain} />;
+
   const bar = (
     <KzClientBar
       clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
       domain={ctx.domain}
       name={ctx.name}
-      live={Boolean(run)}
+      live={Boolean(run || gsc)}
       month={period.month}
       compare={period.compare}
       options={period.options}
-      showPeriod={false}
+      showPeriod={Boolean(gsc)}
     />
   );
 
   const notes: DataNote[] = [];
+  if (gsc) {
+    notes.push({
+      source: 'Search Console',
+      text: `${period.month.label} against ${period.compare.label} from ${gsc.siteUrl}. Search Console counts AI Overviews and AI Mode inside ordinary web results and has no filter for them, so it cannot say which searches showed an AI answer. The Search Console view lists the searches AI answers are built for: assistant-style prompts, questions and searches of eight words or more.`,
+    });
+  }
   for (const engine of engines) if (!engine.run) notes.push({ source: engine.label, text: engine.reason });
 
   if (!primary || !run) {
@@ -105,9 +129,11 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
         {bar}
         <KzScreen
           title="AI Visibility"
-          subtitle="Whether AI answer engines cite this site"
+          subtitle="AI-style searches from Search Console, and whether AI answer engines cite this site"
           notes={notes}
+          views={['Search Console', 'AI answer check']}
           panels={[
+            gscView,
             <>
               <KzNotConnected title="No AI visibility check has run yet" action={{ href: '/ai-overview', label: 'Run a check' }}>
                 Run a grounded check from AI Overview: Gemini is asked each prompt with Google Search on, and the sources it cites are recorded.
@@ -396,10 +422,10 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
       {bar}
       <KzScreen
         title="AI Visibility"
-        subtitle={`Whether AI answer engines cite ${ctx.name} · latest check ${fmtDay(run.at)}`}
+        subtitle={`AI-style searches from Search Console, and whether AI answer engines cite ${ctx.name} · latest check ${fmtDay(run.at)}`}
         notes={notes}
-        views={['Latest run', 'Run history']}
-        panels={[latest, archive]}
+        views={['Search Console', 'Latest run', 'Run history']}
+        panels={[gscView, latest, archive]}
       />
       <KzAnalystDrawer tab="AI Visibility" query={query} />
     </>

@@ -58,13 +58,15 @@ export function KzChat({ V }: { V: any }) {
           </div>
           {" "}
           <div style={{ padding: "12px 14px", borderTop: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: "10px" }}>
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-              {(V.cSugg || []).map((s: any, i0: number) => (
-                <Fragment key={i0}>
-                  <button className="btn sm" style={{ fontWeight: "500", fontSize: "12.5px", height: "auto", minHeight: "32px", padding: "5px 10px", whiteSpace: "normal", textAlign: "left" }} onClick={s?.go}>{s?.q}</button>
-                </Fragment>
-              ))}
-            </div>
+            {V.cSugg?.length ? (
+              <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                {V.cSugg.map((s: any, i0: number) => (
+                  <Fragment key={i0}>
+                    <button className="btn sm" style={{ fontWeight: "500", fontSize: "12.5px", height: "auto", minHeight: "32px", padding: "5px 10px", whiteSpace: "normal", textAlign: "left" }} onClick={s?.go}>{s?.q}</button>
+                  </Fragment>
+                ))}
+              </div>
+            ) : null}
             {V.cListening ? (
               <>
                 <div style={{ display: "flex", gap: "10px", alignItems: "center", fontSize: "13px", fontWeight: "600", color: "#B91C1C" }}>

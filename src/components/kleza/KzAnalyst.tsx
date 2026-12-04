@@ -309,7 +309,8 @@ export function useAnalyst(pack: AnalystPack | null, tab: string, loading = fals
     cMonth: pack?.month ?? 'this month’s',
     cCurShort: pack?.curShort ?? 'Now',
     cPrevShort: pack?.prevShort ?? 'Before',
-    cSugg: (pack?.order ?? []).slice(0, 4).map((key) => ({ q: answers[key]?.q, go: () => ask(key) })),
+    // Starter questions until the first question is asked; after that each answer brings its own follow-ups.
+    cSugg: msgs.some((msg) => msg.role === 'user') ? [] : (pack?.order ?? []).slice(0, 4).map((key) => ({ q: answers[key]?.q, go: () => ask(key) })),
     allSugg: (pack?.order ?? []).map((key) => ({ key, q: answers[key]?.q, go: () => ask(key) })),
     cToggle: () => setOpen((value) => !value),
     cOpenNow: () => setOpen(true),

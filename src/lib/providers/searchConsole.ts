@@ -326,3 +326,21 @@ export async function getGscPerformance(
     };
   });
 }
+
+/**
+ * Every query Search Console lists for one calendar month (up to the API's
+ * 25,000 rows), or null when no property matches the domain. Queries too rare
+ * to show are left out by Google, so their sum is below the site's total.
+ */
+export async function getGscMonthQueries(
+  domain: string,
+  from: string,
+  to: string,
+): Promise<{ siteUrl: string; rows: SearchAnalyticsRow[] } | null> {
+  const siteUrl = await resolvePropertyForDomain(domain);
+  if (!siteUrl) return null;
+  const rows = await cached(`gsc:month-queries:${siteUrl}:${from}:${to}`, () =>
+    searchAnalytics(siteUrl, { startDate: from, endDate: to, dimensions: ['query'], rowLimit: 25_000 }),
+  );
+  return { siteUrl, rows };
+}
