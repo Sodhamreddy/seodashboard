@@ -12,6 +12,7 @@
  */
 import { loadClients, type Client } from '@/lib/clients';
 import { cookies } from 'next/headers';
+import { providerIdsFor } from '@/lib/client-config';
 import { DOMAIN_COOKIE, getActiveDomain } from '@/lib/domain';
 import { normalizeDomain } from '@/lib/env';
 import { getAdsReport, type AdsReport } from '@/lib/providers/ads';
@@ -64,7 +65,9 @@ export type ClientContext = {
  */
 export async function loadClientContext(domain?: string | null): Promise<ClientContext> {
   const clients = await loadClients();
-  const chosen = cookies().get(DOMAIN_COOKIE)?.value;
+  // The cookie is read only when no client is named: a scheduled email is sent
+  // outside any browser request, where there are no cookies to read.
+  const chosen = domain ? null : cookies().get(DOMAIN_COOKIE)?.value;
   const wanted = domain
     ? normalizeDomain(domain)
     : !chosen && clients.length > 0
@@ -122,6 +125,8 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
    * Successful reports are cached for five minutes, so this costs little.
    */
   const reports: Awaited<ReturnType<typeof getTrafficReport>>[] = [];
+  // The property is part of the cache key: correcting it in Settings must not keep showing the old one's months.
+  const property = (await providerIdsFor(domain)).ga4PropertyId ?? 'auto';
   for (const month of months) {
     const fetchMonth = async () => {
       const load = () => getTrafficReport(domain, daysIn(month), { from: month.from, to: month.to });
@@ -134,7 +139,7 @@ export async function loadTraffic(domain: string, months: Month[]): Promise<Traf
     };
     // Kept on disk per client and month (lib/kleza/cache.ts); failures are not.
     // v2: channel rows carry users and bounce rate. v3: every channel, not the top 10.
-    reports.push(await diskCached(`ga4v3:${domain}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
+    reports.push(await diskCached(`ga4v3:${domain}:${property}:${month.key}`, monthTtl(month.key), fetchMonth, (r) => r.data != null));
   }
   const live = reports.find((report) => report.data);
   const failed = reports.find((report) => !report.data);
@@ -168,11 +173,13 @@ export type AdsByMonth = {
 export async function loadAds(domain: string, months: Month[]): Promise<AdsByMonth> {
   // Seeded campaigns are fiction; only a live account counts.
   const usable = (report: AdsReport) => report.available && report.provider.mode === 'live';
+  // The account is part of the cache key, as the GA4 property is.
+  const account = (await providerIdsFor(domain)).adsCustomerId ?? 'none';
   const reports = await Promise.all(
     months.map((month) =>
       diskCached(
         // v2: campaigns carry bid strategy, budget period, calls and video views.
-        `adsv2:${domain}:${month.key}`,
+        `adsv2:${domain}:${account}:${month.key}`,
         monthTtl(month.key),
         () => getAdsReport(domain, daysIn(month), { from: month.from, to: month.to }),
         usable,

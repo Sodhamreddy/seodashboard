@@ -41,6 +41,31 @@ function stamp(iso: string) {
   return `${day}, ${time} UTC`;
 }
 
+/** A moment in the reader's own time zone; UTC on the server, so the first render matches. */
+function When({ iso }: { iso: string }) {
+  const [text, setText] = useState(() => stamp(iso));
+  useEffect(() => {
+    setText(
+      new Date(iso).toLocaleString('en-US', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }),
+    );
+  }, [iso]);
+  return <>{text}</>;
+}
+
+/** `datetime-local` value for a Date, in the browser's time zone. */
+function localInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Tomorrow at 9:00, the browser's time: the time a "send later" starts on. */
+function tomorrowNine() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  date.setHours(9, 0, 0, 0);
+  return localInput(date);
+}
+
 const reportLink = (id: string, print = false) => `/client-report?id=${encodeURIComponent(id)}${print ? '&print=1' : ''}`;
 
 export function ReportBuilder({
@@ -96,6 +121,9 @@ export function ReportBuilder({
   const [view, setView] = useState(0);
   const [sending, setSending] = useState<string | null>(null);
   const [sendResult, setSendResult] = useState<{ ok: boolean; text: string } | null>(null);
+  // Send later: the picked date and time, in the browser's time zone.
+  const [later, setLater] = useState(false);
+  const [sendAt, setSendAt] = useState('');
 
   const client = clients.find((entry) => entry.domain === domain) ?? { name: domain, domain };
   const selected = sections.filter((section) => checked.has(section.key)).map((section) => section.key);
@@ -111,6 +139,10 @@ export function ReportBuilder({
   // As the send route copies them: typed CC plus REPORT_CC, minus anyone in To.
   const ccShown = parseEmails([...ccList, ...mail.alwaysCc]).filter((address) => !toList.includes(address));
   const canSend = mail.ready && !busy && sending === null && toList.length > 0 && !badEmails.length && selected.length > 0;
+  const sendAtDate = sendAt ? new Date(sendAt) : null;
+  const sendAtOk = Boolean(sendAtDate && !Number.isNaN(sendAtDate.getTime()) && sendAtDate.getTime() > Date.now() + 60_000);
+  // A pending schedule on the report just made, or the History copy of it once the page refreshes.
+  const savedSchedule = saved ? (history.find((entry) => entry.id === saved.id) ?? saved).schedule : undefined;
   const emailHtml = useMemo(() => renderEmail(email, { greeting, sender: mail.sender }).html, [email, greeting, mail.sender]);
   const [emailHeight, setEmailHeight] = useState(520);
 
@@ -218,6 +250,50 @@ export function ReportBuilder({
     }
   }
 
+  /** Schedules a saved report's email for the picked time, to the To/CC typed here. */
+  async function scheduleReport(id: string) {
+    if (!sendAtDate || !sendAtOk) {
+      setSendResult({ ok: false, text: 'Pick a date and time at least a minute from now.' });
+      return;
+    }
+    setSending(id);
+    setSendResult(null);
+    try {
+      const response = await fetch(`/api/kleza/reports/${encodeURIComponent(id)}/schedule`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ at: sendAtDate.toISOString(), to, cc, greeting }),
+      });
+      const body = (await response.json().catch(() => null)) as { report?: ReportEntry; error?: string } | null;
+      if (!response.ok || !body?.report) throw new Error(body?.error ?? 'Could not schedule the email.');
+      setSaved(body.report);
+      const when = sendAtDate.toLocaleString('en-US', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
+      setSendResult({ ok: true, text: `Scheduled for ${when} to ${(body.report.schedule?.to ?? []).join(', ')}. It sends from the server, so this page can be closed.` });
+    } catch (cause) {
+      setSendResult({ ok: false, text: cause instanceof Error ? cause.message : 'Could not schedule the email.' });
+    } finally {
+      setSending(null);
+      startTransition(() => router.refresh());
+    }
+  }
+
+  /** Cancels a report's scheduled email. */
+  async function cancelSchedule(id: string) {
+    setSending(id);
+    try {
+      const response = await fetch(`/api/kleza/reports/${encodeURIComponent(id)}/schedule`, { method: 'DELETE' });
+      const body = (await response.json().catch(() => null)) as { report?: ReportEntry; error?: string } | null;
+      if (!response.ok) throw new Error(body?.error ?? 'Could not cancel the scheduled email.');
+      if (body?.report && saved?.id === id) setSaved(body.report);
+      setSendResult({ ok: true, text: 'Scheduled email cancelled.' });
+    } catch (cause) {
+      setSendResult({ ok: false, text: cause instanceof Error ? cause.message : 'Could not cancel the scheduled email.' });
+    } finally {
+      setSending(null);
+      startTransition(() => router.refresh());
+    }
+  }
+
   /** Saves the report, then emails it — one click from the Generate tab. */
   async function generateAndEmail() {
     if (!selected.length) {
@@ -242,7 +318,7 @@ export function ReportBuilder({
     } finally {
       setBusy(false);
     }
-    if (entry) await emailReport(entry.id, true);
+    if (entry) await (later ? scheduleReport(entry.id) : emailReport(entry.id, true));
   }
 
   async function generate() {
@@ -276,9 +352,21 @@ export function ReportBuilder({
   }
 
   function sendNow() {
-    if (saved) void emailReport(saved.id, true);
+    if (saved) void (later ? scheduleReport(saved.id) : emailReport(saved.id, true));
     else void generateAndEmail();
   }
+
+  const sendLabel = later
+    ? sending
+      ? 'Scheduling…'
+      : saved
+        ? 'Schedule this email'
+        : 'Generate & schedule email'
+    : sending
+      ? 'Rendering PDF and sending…'
+      : saved
+        ? 'Email this report'
+        : 'Generate & email PDF';
 
   const forClient = history.filter((entry) => entry.domain === domain);
   const shown = onlyThis ? forClient : history;
@@ -445,10 +533,37 @@ export function ReportBuilder({
               <span>Subject</span>
               <b>{email.subject}</b>
             </div>
+            <div className="em-later">
+              <label className="switch-row">
+                <input
+                  type="checkbox"
+                  checked={later}
+                  onChange={(event) => {
+                    setLater(event.target.checked);
+                    if (event.target.checked && !sendAt) setSendAt(tomorrowNine());
+                  }}
+                />
+                Send later
+              </label>
+              {later && (
+                <label className="fld">
+                  <span>Date and time (your time zone)</span>
+                  <input type="datetime-local" value={sendAt} min={localInput(new Date())} onChange={(event) => setSendAt(event.target.value)} />
+                </label>
+              )}
+            </div>
+            {savedSchedule && (
+              <p className="foot-note" style={{ margin: 0 }}>
+                <span className="pill blue">Scheduled</span> <When iso={savedSchedule.at} /> to {savedSchedule.to.join(', ')}{' '}
+                <button type="button" className="btn sm" onClick={() => saved && cancelSchedule(saved.id)} disabled={sending !== null}>
+                  Cancel
+                </button>
+              </p>
+            )}
             <div className="actions">
               {mail.ready && (
-                <button type="button" className="btn primary" onClick={sendNow} disabled={!canSend}>
-                  {sending ? 'Rendering PDF and sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
+                <button type="button" className="btn primary" onClick={sendNow} disabled={!canSend || (later && !sendAtOk)}>
+                  {sendLabel}
                 </button>
               )}
               <button type="button" className="btn" onClick={() => setView(2)}>
@@ -612,8 +727,8 @@ export function ReportBuilder({
             Edit recipients
           </button>
           {mail.ready && (
-            <button type="button" className="btn sm primary" onClick={sendNow} disabled={!canSend}>
-              {sending ? 'Sending…' : saved ? 'Email this report' : 'Generate & email PDF'}
+            <button type="button" className="btn sm primary" onClick={sendNow} disabled={!canSend || (later && !sendAtOk)}>
+              {sendLabel}
             </button>
           )}
         </div>
@@ -727,6 +842,16 @@ export function ReportBuilder({
                   <td>{stamp(entry.createdAt)}</td>
                   <td>
                     <DeliveryStatus entry={entry} />
+                    {entry.schedule && (
+                      <div style={{ marginTop: 4, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span className="pill blue" title={[...entry.schedule.to, ...entry.schedule.cc].join(', ')}>
+                          Scheduled <When iso={entry.schedule.at} />
+                        </span>
+                        <button type="button" className="btn sm" onClick={() => cancelSchedule(entry.id)} disabled={sending !== null}>
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <a href={reportLink(entry.id)} target="_blank" rel="noopener">

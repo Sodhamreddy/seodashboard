@@ -558,3 +558,9 @@
   .kz .app .side .who {padding:0}
   .kz .app .side .who > div:nth-child(2) {display:none}
 }
+
+/* Reports: send the email later. */
+.kz .em-later {display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end}
+.kz .em-later .switch-row {display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;color:#334155;min-height:40px;cursor:pointer}
+.kz .em-later .switch-row input {width:16px;height:16px;accent-color:#2563EB}
+.kz .em-later input[type=datetime-local] {min-height:40px;border:1px solid #CBD5E1;border-radius:9px;padding:0 10px;font:inherit;font-size:13.5px;color:#0F172A;background:#fff}

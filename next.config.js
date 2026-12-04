@@ -11,6 +11,8 @@ const nextConfig = {
     // Plain Node modules: puppeteer-core drives the local Chrome for report
     // PDFs and nodemailer speaks SMTP; neither should be bundled by webpack.
     serverComponentsExternalPackages: ['puppeteer-core', 'nodemailer'],
+    // src/instrumentation.ts starts the clock that sends scheduled report emails.
+    instrumentationHook: true,
   },
 
   /*

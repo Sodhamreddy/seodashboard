@@ -42,6 +42,8 @@ export type Ga4Failure =
   | { kind: 'scope-missing' }
   | { kind: 'api-disabled'; detail: string }
   | { kind: 'no-property'; detail: string }
+  /** The property on the client record measures another website. */
+  | { kind: 'wrong-site'; detail: string }
   | { kind: 'error'; detail: string };
 
 export type Ga4Property = { id: string; displayName: string; account: string };
@@ -167,6 +169,64 @@ async function probeSessions(propertyId: string, accessToken: string): Promise<n
   }
 }
 
+/** The websites a property's web data streams measure (hostnames without www.). */
+async function propertySites(propertyId: string, accessToken: string): Promise<string[]> {
+  try {
+    return await cached(`ga4:sites:${propertyId}`, async () => {
+      const payload = (await adminGet(`/properties/${propertyId}/dataStreams?pageSize=50`, accessToken)) as {
+        dataStreams?: { webStreamData?: { defaultUri?: string } }[];
+      };
+      return (payload.dataStreams ?? []).flatMap((stream) => {
+        const uri = stream.webStreamData?.defaultUri?.trim();
+        if (!uri) return [];
+        try {
+          return [new URL(uri.includes('://') ? uri : `https://${uri}`).hostname.replace(/^www\./, '').toLowerCase()];
+        } catch {
+          return [];
+        }
+      });
+    });
+  } catch {
+    // Unreadable streams: nothing to check against, so nothing is refused.
+    return [];
+  }
+}
+
+/** The same site: equal, or one a subdomain of the other. */
+function sameSite(host: string, domain: string) {
+  const bare = domain.replace(/^www\./, '').toLowerCase();
+  return host === bare || host.endsWith(`.${bare}`) || bare.endsWith(`.${host}`);
+}
+
+/**
+ * Checks the property on a client record against the client's website.
+ *
+ * A property id typed against the wrong client showed that other site's
+ * traffic under this client's name, with nothing on screen to say so. Now a
+ * property whose web streams all measure another site is refused, and the
+ * properties that do measure the client's site are named — the one with
+ * traffic first. A property with no web stream cannot be checked and is used.
+ */
+async function wrongSite(id: string, name: string, domain: string, known: Ga4Property[] | Ga4Failure): Promise<Ga4Failure | null> {
+  const accessToken = await getGoogleAccessToken();
+  if (!accessToken) return null;
+  const sites = await propertySites(id, accessToken);
+  if (!sites.length || sites.some((site) => sameSite(site, domain))) return null;
+
+  const others = isFailure(known) ? [] : known.filter((property) => property.id !== id);
+  const measured = await Promise.all(others.map(async (property) => ((await propertySites(property.id, accessToken)).some((site) => sameSite(site, domain)) ? property : null)));
+  const matches = measured.filter((property): property is Ga4Property => property !== null);
+  const sessions = await Promise.all(matches.map((property) => probeSessions(property.id, accessToken)));
+  const ranked = matches.map((property, i) => ({ property, sessions: sessions[i] })).sort((a, b) => b.sessions - a.sessions);
+  const suggestion = ranked.length
+    ? `${ranked.map(({ property, sessions: count }) => `${property.displayName} (${property.id})${count > 0 ? `, ${count.toLocaleString('en-US')} sessions in the last 28 days` : ', no recent sessions'}`).join('; ')} ${ranked.length === 1 ? 'measures' : 'measure'} ${domain}.`
+    : `No property this Google account can read measures ${domain}.`;
+  return {
+    kind: 'wrong-site',
+    detail: `GA4 property ${name} (${id}), set on the client record, measures ${[...new Set(sites)].join(', ')}, not ${domain}, so its traffic is not shown. ${suggestion} Set the right one under Settings → Client integrations → GA4 property ID.`,
+  };
+}
+
 export type Ga4Resolution = {
   property: Ga4Property;
   alternatives: Ga4Property[];
@@ -209,6 +269,8 @@ export async function resolveGa4Property(
     // rather than echoing the domain back at the operator.
     const known = await listGa4Properties();
     const named = !isFailure(known) ? known.find((property) => property.id === id) : undefined;
+    const mismatch = await wrongSite(id, named?.displayName ?? `Property ${id}`, domain, known);
+    if (mismatch) return mismatch;
     return {
       property: named ?? { id, displayName: `Property ${id}`, account: '' },
       alternatives: [],
@@ -451,6 +513,7 @@ export function ga4FailureReason(failure: Ga4Failure) {
     case 'api-disabled':
       return 'The Google Analytics Data API is not enabled on this Google Cloud project. Enable it, then reload.';
     case 'no-property':
+    case 'wrong-site':
       return failure.detail;
     default:
       return `GA4 request failed — ${failure.detail}`;

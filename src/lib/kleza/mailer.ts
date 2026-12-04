@@ -6,7 +6,10 @@
  *   SMTP_PORT        465 (SSL) or 587 (STARTTLS)
  *   SMTP_USER        the mailbox login
  *   SMTP_PASS        its app password
- *   REPORT_FROM      "Kleza Reports <reports@kleza.io>" (defaults to SMTP_USER)
+ *   REPORT_FROM      the sending address, "reports@kleza.io" or "Name <reports@kleza.io>"
+ *                    (defaults to SMTP_USER); only its address is used
+ *   REPORT_FROM_NAME the name the email arrives from and is signed with
+ *                    (defaults to "Kleza")
  *   REPORT_CC        optional: copied on every report, e.g. the agency inbox
  *
  * Server-only.
@@ -19,7 +22,12 @@ export function smtpSettings() {
   const port = Number(process.env.SMTP_PORT?.trim() || 587);
   const user = process.env.SMTP_USER?.trim() ?? '';
   const pass = process.env.SMTP_PASS?.trim() ?? '';
-  const from = process.env.REPORT_FROM?.trim() || user;
+  // The address from REPORT_FROM (or the login); the name is always the agency's,
+  // whatever display name REPORT_FROM carries — reports arrive from "Kleza".
+  const raw = process.env.REPORT_FROM?.trim() || user;
+  const address = raw.match(/<([^>]+)>/)?.[1]?.trim() || raw.replace(/^.*\s/, '').trim();
+  const name = (process.env.REPORT_FROM_NAME?.trim() || 'Kleza').replace(/["<>]/g, '');
+  const from = address ? `"${name}" <${address}>` : '';
   const missing = [!host && 'SMTP_HOST', !user && 'SMTP_USER', !pass && 'SMTP_PASS'].filter(Boolean) as string[];
   return {
     host,
@@ -27,8 +35,8 @@ export function smtpSettings() {
     user,
     pass,
     from,
-    /** The display name in REPORT_FROM ("Kleza Solutions <…>"): the email's sign-off. */
-    senderName: from.match(/^\s*"?([^"<]*?)"?\s*<[^>]*>\s*$/)?.[1]?.trim() ?? '',
+    /** The name the email arrives from, and its sign-off. */
+    senderName: name,
     alwaysCc: parseEmails(process.env.REPORT_CC),
     ready: missing.length === 0,
     /** Phrased as the fix. */

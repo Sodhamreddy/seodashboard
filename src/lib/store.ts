@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 
 /**
@@ -71,4 +71,22 @@ export function aiVisibilityPath(domain: string) {
 /** GMB reply templates, per domain — the review automation's rule set. */
 export function gmbRulesPath(domain: string) {
   return join('gmb', `${safeName(domain)}.json`);
+}
+
+/**
+ * Creates `path` only if it does not exist yet; true for the one caller that
+ * created it. Used as a claim, so a scheduled email is sent once even when two
+ * servers share `.data/`.
+ */
+export async function createExclusive(path: string, content: string): Promise<boolean> {
+  const target = join(ROOT, path);
+  await mkdir(dirname(target), { recursive: true });
+  try {
+    const handle = await open(target, 'wx');
+    await handle.writeFile(content, 'utf8');
+    await handle.close();
+    return true;
+  } catch {
+    return false;
+  }
 }

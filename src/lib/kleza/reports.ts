@@ -70,6 +70,19 @@ export type ReportEntry = {
   createdAt: string;
   /** Every time this report was emailed, newest last. */
   deliveries?: ReportDelivery[];
+  /** An email waiting to go out at a set time. */
+  schedule?: ReportSchedule;
+};
+
+export type ReportSchedule = {
+  /** When to send, ISO timestamp (UTC). */
+  at: string;
+  to: string[];
+  cc: string[];
+  greeting: string;
+  /** This server as the scheduling request reached it, for rendering the PDF. */
+  origin: string;
+  createdAt: string;
 };
 
 export type ReportDelivery = {
@@ -120,6 +133,22 @@ export async function recordDelivery(id: string, delivery: ReportDelivery): Prom
   entry.deliveries = [...(entry.deliveries ?? []), delivery].slice(-20);
   await writeJson(HISTORY_PATH, entries);
   return entry;
+}
+
+/** Sets (or, with null, cancels) a report's scheduled email; returns the updated entry. */
+export async function setSchedule(id: string, schedule: ReportSchedule | null): Promise<ReportEntry | null> {
+  const entries = await listReports();
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry) return null;
+  if (schedule) entry.schedule = schedule;
+  else delete entry.schedule;
+  await writeJson(HISTORY_PATH, entries);
+  return entry;
+}
+
+/** Saved reports whose scheduled email is due. */
+export async function dueSchedules(now = new Date()): Promise<ReportEntry[]> {
+  return (await listReports()).filter((entry) => entry.schedule && entry.schedule.at <= now.toISOString());
 }
 
 /** The newest saved report per client domain. */
