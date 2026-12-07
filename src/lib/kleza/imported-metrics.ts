@@ -144,14 +144,14 @@ export function adsImportMetrics(view: ImportedView, period: Period): Record<str
   const m = (key: string, label: string, pick: (t: CampaignTotals) => number | null, format: MetricFormat = 'int', better: Metric['better'] = 'up') =>
     importedMetric(key, label, source, byKey, (rows) => pick(workbookCampaignTotal(rows)), period, format, better);
   return {
-    impressions: m('impressions', 'Ads impressions', (t) => t.impressions),
+    impressions: m('impressions', 'Google Ads impressions', (t) => t.impressions),
     clicks: m('clicks', 'Google Ads clicks', (t) => t.clicks),
-    ctr: m('ctr', 'Ads CTR', (t) => t.ctr, 'pct'),
+    ctr: m('ctr', 'Google Ads CTR', (t) => t.ctr, 'pct'),
     cpc: m('cpc', 'Avg. cost', (t) => t.avgCost, 'money2', 'down'),
-    spend: m('spend', 'Ads spend', (t) => t.cost, 'money2', 'none'),
-    conversions: m('conversions', 'Ads conversions', (t) => t.conversions, 'dec'),
+    spend: m('spend', 'Google Ads spend', (t) => t.cost, 'money2', 'none'),
+    conversions: m('conversions', 'Google Ads conversions', (t) => t.conversions, 'dec'),
     cpa: m('cpa', 'Cost / conversion', (t) => (t.cost != null && t.conversions ? t.cost / t.conversions : null), 'money2', 'down'),
-    calls: m('adsCalls', 'Ads phone calls', (t) => t.calls),
+    calls: m('adsCalls', 'Google Ads phone calls', (t) => t.calls),
   };
 }
 
@@ -183,9 +183,9 @@ export function gbpMetrics(view: ImportedView, period: Period): Record<string, M
   const m = (key: string, label: string, pick: (r: GbpMonth) => number | null) =>
     importedMetric(key, label, 'Business Profile', view.gbp, pick, period);
   return {
-    calls: m('gbpCalls', 'GBP calls', (r) => gbpSum(r, 'calls')),
-    visits: m('gbpVisits', 'GBP website visits', (r) => gbpSum(r, 'visits')),
-    actions: m('gbpActions', 'GBP total actions', (r) => {
+    calls: m('gbpCalls', 'Business Profile calls', (r) => gbpSum(r, 'calls')),
+    visits: m('gbpVisits', 'Business Profile website visits', (r) => gbpSum(r, 'visits')),
+    actions: m('gbpActions', 'Business Profile actions', (r) => {
       const calls = gbpSum(r, 'calls');
       const visits = gbpSum(r, 'visits');
       return calls == null && visits == null ? null : (calls ?? 0) + (visits ?? 0);

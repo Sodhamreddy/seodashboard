@@ -90,8 +90,8 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
   if (!executablePath) {
     throw new PdfUnavailable(
       process.env.CHROME_PATH
-        ? `CHROME_PATH points at ${process.env.CHROME_PATH}, which does not exist.`
-        : 'No Chrome or Edge found on the server. Install Chrome, or set CHROME_PATH in .env.local.',
+        ? 'PDFs cannot be made: the browser the server is set to use is missing.'
+        : 'PDFs cannot be made: the server has no Chrome or Edge installed.',
     );
   }
 

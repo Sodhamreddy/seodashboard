@@ -65,7 +65,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
       </div>
 
-      <KzCard title="GMB Report" sub={`As sent to the client · ${file?.file ?? 'imported workbook'} · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
+      <KzCard title="Monthly report table" sub={`As sent to the client (workbook tab “GMB Report”) · ${file?.file ?? 'imported workbook'} · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
         <div className="tbl-wrap">
           <table className="tbl sh-grid">
             <thead>

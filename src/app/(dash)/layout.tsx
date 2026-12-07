@@ -37,15 +37,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 className="h-2 w-2 rounded-full bg-status-good"
                 style={{ boxShadow: '0 0 0 3px var(--tint-good)' }}
               />
-              <span className="font-medium text-ink">All systems operational</span>
+              <span className="font-medium text-ink">Kleza Reports</span>
             </span>
             <span className="flex items-center gap-1.5">
               <Icon name="clock" size={12} />
-              On-page tools run live · provider panels seeded
+              Figures come from connected sources only · a source that is not connected says so
             </span>
             <span className="ml-auto flex items-center gap-1.5">
               <Icon name="shield" size={12} className="text-accent" />
-              Signed session · {domain}
+              Viewing {domain}
             </span>
           </div>
         </footer>

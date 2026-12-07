@@ -6,19 +6,14 @@ import { publicUrl } from '@/lib/public-url';
 /**
  * Everything except these is behind the login gate.
  *
- * `/api/automations/runs` is the one route a machine calls — an automation
- * running in another framework reporting that it ran — so a session cookie is
- * not available to it. It enforces a bearer token of its own and refuses
- * outright when that token is unset, which is a narrower door than a shared
- * login: it can only append to the run log, and only for an id already in the
- * registry.
+ * `/api/serp/runs` is the one route a machine calls: the SERP Agent posting a
+ * run, with no session cookie. It enforces a bearer token of its own and
+ * refuses outright when that token is unset.
  */
 const PUBLIC_PATHS = [
   '/login',
   '/api/auth/login',
   '/api/auth/logout',
-  '/api/automations/runs',
-  // Same trust boundary: an agent the team runs, gated by the same token.
   '/api/serp/runs',
 ];
 

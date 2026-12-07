@@ -17,9 +17,6 @@ import { KzChat } from './KzChat';
 
 /** Opens the drawer from anywhere on the page ("Ask AI about this"). */
 export const ASK_EVENT = 'kz:ask';
-export function askAnalyst(key?: string) {
-  window.dispatchEvent(new CustomEvent(ASK_EVENT, { detail: key }));
-}
 
 type Msg =
   | { role: 'greet' }

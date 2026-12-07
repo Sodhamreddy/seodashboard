@@ -77,9 +77,9 @@ export async function POST(request: Request) {
   const readiness = authReadiness();
   if (!readiness.ready) {
     await new Promise((resolve) => setTimeout(resolve, 450));
-    const message =
-      `Sign-in is not configured on this deployment. It needs ${readiness.missing.join('; ')}. ` +
-      'Set these in the server environment, then rebuild and restart the app.';
+    // The detail is for whoever runs the server, so it goes to the log, not the browser.
+    console.error(`Sign-in is not configured. Missing: ${readiness.missing.join('; ')}.`);
+    const message = 'Sign-in is not set up on the server yet.';
     return isJson
       ? NextResponse.json({ error: message }, { status: 503 })
       : NextResponse.redirect(publicUrl(request, '/login?error=setup'), { status: 303 });

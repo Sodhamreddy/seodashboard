@@ -365,14 +365,19 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
                     return (
                       <tr key={page.path}>
                         <td title={page.path}>
-                          <a
-                            href={`https://${ctx.domain}${page.path.startsWith('/') ? page.path : `/${page.path}`}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ display: 'inline-block', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}
-                          >
-                            {page.path}
-                          </a>
+                          {/* GA4's "(not set)" is sessions without a landing page, not a page on the site: no link. */}
+                          {page.path.startsWith('/') ? (
+                            <a
+                              href={`https://${ctx.domain}${page.path}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ display: 'inline-block', maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}
+                            >
+                              {page.path}
+                            </a>
+                          ) : (
+                            <span style={{ color: '#64748B' }}>{page.path}</span>
+                          )}
                         </td>
                         <td className="num">
                           <b>{int(page.sessions)}</b>

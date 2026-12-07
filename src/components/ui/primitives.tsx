@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react';
 import { Icon, type IconName } from './Icon';
 
 function cx(...values: (string | false | null | undefined)[]) {
@@ -126,37 +126,6 @@ export function Button({
   );
 }
 
-export function Field({
-  label,
-  hint,
-  htmlFor,
-  children,
-  error,
-}: {
-  label: string;
-  hint?: string;
-  htmlFor?: string;
-  children: ReactNode;
-  error?: string;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="block text-xs font-medium text-ink-secondary">
-        {label}
-      </label>
-      {children}
-      {error ? (
-        <p className="flex items-start gap-1.5 text-2xs text-status-critical">
-          <Icon name="alert" size={12} className="mt-px shrink-0" />
-          {error}
-        </p>
-      ) : (
-        hint && <p className="text-2xs leading-relaxed text-ink-muted">{hint}</p>
-      )}
-    </div>
-  );
-}
-
 const controlClass =
   'w-full rounded-lg border border-hairline bg-surface-raised px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-[color:var(--ring-accent)]';
 
@@ -166,14 +135,6 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea className={cx(controlClass, 'py-2.5 leading-relaxed', className)} {...props} />;
-}
-
-export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <select className={cx(controlClass, 'h-10 pr-8', className)} {...props}>
-      {children}
-    </select>
-  );
 }
 
 /* ── Indicators ────────────────────────────────────────────────────── */

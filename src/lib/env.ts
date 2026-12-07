@@ -114,84 +114,14 @@ export function normalizeDomain(input: string) {
 }
 
 /** Which data source a panel is actually reading from. */
-export type ProviderMode = 'live' | 'seed';
+export type ProviderMode = 'live' | 'off';
 
 export type ProviderStatus = {
   mode: ProviderMode;
   provider: string;
-  /** Shown in the UI when mode is `seed` so nobody mistakes it for real data. */
+  /** Why the data is not live, phrased as the fix; empty when live. */
   note: string;
 };
-
-export function backlinkProviderStatus(): ProviderStatus {
-  const provider = (process.env.BACKLINK_PROVIDER || 'seed').toLowerCase();
-  if (provider === 'crawly' && process.env.CRAWLY_API_KEY) {
-    return { mode: 'live', provider: 'Crawly', note: '' };
-  }
-  return {
-    mode: 'seed',
-    provider: 'seeded',
-    note: 'Set BACKLINK_PROVIDER + CRAWLY_API_KEY to pull live referring domains and DA/PA.',
-  };
-}
-
-/**
- * Rank tracking status from environment variables alone.
- *
- * Search Console is the default source and is resolved asynchronously in
- * `getKeywordReport` (it depends on the connected account and which properties
- * it owns, neither of which this sync helper can see). So the `seed` reported
- * here is only the *fallback* — the note describes the paid upgrade path, not a
- * failure, and is replaced when Search Console answers.
- */
-export function rankProviderStatus(): ProviderStatus {
-  const provider = (process.env.RANK_PROVIDER || 'gsc').toLowerCase();
-  if (provider === 'seranking' && process.env.SERANKING_API_KEY) {
-    return { mode: 'live', provider: 'SE Ranking', note: '' };
-  }
-  return {
-    mode: 'seed',
-    provider: 'seeded',
-    note:
-      provider === 'seed'
-        ? 'RANK_PROVIDER=seed forces seeded data. Remove it to use Search Console, or set RANK_PROVIDER=seranking + SERANKING_API_KEY for volume/difficulty/CPC.'
-        : 'Search Console could not answer for this domain. A paid tracker (RANK_PROVIDER=seranking + SERANKING_API_KEY) adds search volume, difficulty and CPC.',
-  };
-}
-
-export function adsProviderStatus(): ProviderStatus {
-  const provider = (process.env.ADS_PROVIDER || 'seed').toLowerCase();
-  // Client id/secret are required to exchange the refresh token for an access
-  // token, so they count as "wired" too — without them the live fetch would
-  // fail on its first call regardless of the other three being present.
-  const wired =
-    !!process.env.GOOGLE_ADS_DEVELOPER_TOKEN &&
-    !!process.env.GOOGLE_ADS_CLIENT_ID &&
-    !!process.env.GOOGLE_ADS_CLIENT_SECRET &&
-    !!process.env.GOOGLE_ADS_REFRESH_TOKEN &&
-    !!process.env.GOOGLE_ADS_CUSTOMER_ID;
-  if (provider === 'google' && wired) {
-    return { mode: 'live', provider: 'Google Ads API', note: '' };
-  }
-
-  // Name the specific gap rather than the whole list — much faster to fix.
-  const gaps = [
-    !process.env.GOOGLE_ADS_DEVELOPER_TOKEN && 'GOOGLE_ADS_DEVELOPER_TOKEN',
-    !process.env.GOOGLE_ADS_CLIENT_ID && 'GOOGLE_ADS_CLIENT_ID',
-    !process.env.GOOGLE_ADS_CLIENT_SECRET && 'GOOGLE_ADS_CLIENT_SECRET',
-    !process.env.GOOGLE_ADS_REFRESH_TOKEN && 'GOOGLE_ADS_REFRESH_TOKEN',
-    !process.env.GOOGLE_ADS_CUSTOMER_ID && 'GOOGLE_ADS_CUSTOMER_ID',
-  ].filter(Boolean) as string[];
-
-  return {
-    mode: 'seed',
-    provider: 'seeded',
-    note:
-      provider !== 'google'
-        ? 'Set ADS_PROVIDER=google plus the GOOGLE_ADS_* credentials to pull live campaign data.'
-        : `ADS_PROVIDER=google but still missing: ${gaps.join(', ')}.`,
-  };
-}
 
 /**
  * Every Google Ads credential in one place, for the adapter to consume.
@@ -212,19 +142,4 @@ export function googleAdsConfig() {
     customerId: digitsOnly(process.env.GOOGLE_ADS_CUSTOMER_ID),
     loginCustomerId: digitsOnly(process.env.GOOGLE_ADS_LOGIN_CUSTOMER_ID),
   };
-}
-
-export function gscStatus(): ProviderStatus {
-  if (process.env.GSC_ACCESS_TOKEN && process.env.GSC_SITE_URL) {
-    return { mode: 'live', provider: 'Search Console', note: '' };
-  }
-  return {
-    mode: 'seed',
-    provider: 'simulated',
-    note: 'Set GSC_ACCESS_TOKEN + GSC_SITE_URL to submit sitemaps to Search Console for real.',
-  };
-}
-
-export function pageSpeedKey() {
-  return process.env.PAGESPEED_API_KEY?.trim() || '';
 }

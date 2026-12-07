@@ -73,7 +73,7 @@ export function PlatformBlock({ sheet, month, prev }: { sheet: PlatformSheet; mo
   const tiles = [
     { label: sheet.measure, now: sheet.cur.reach, before: p?.reach ?? null, rate: false },
     { label: 'Engagements', now: sheet.cur.engagements, before: p?.engagements ?? null, rate: false },
-    { label: 'E.Rate', now: sheet.cur.rate, before: p?.rate ?? null, rate: true },
+    { label: 'Engagement rate', now: sheet.cur.rate, before: p?.rate ?? null, rate: true },
     { label: 'Followers', now: sheet.cur.followers, before: p?.followers ?? null, rate: false },
   ].filter((t) => t.now != null || t.before != null);
 
@@ -107,7 +107,7 @@ export function PlatformBlock({ sheet, month, prev }: { sheet: PlatformSheet; mo
       <div className="sh-panel-h">
         <span>Top posts</span>
         <span className="muted">
-          {byEng ? 'engagements · E.Rate' : sheet.measure.toLowerCase()} · {sheet.posts.length} post{sheet.posts.length === 1 ? '' : 's'} in {month.short}
+          {byEng ? 'engagements · engagement rate' : sheet.measure.toLowerCase()} · {sheet.posts.length} post{sheet.posts.length === 1 ? '' : 's'} in {month.short}
         </span>
       </div>
       {top.length ? <RankBars rows={top} /> : <p className="foot-note" style={{ margin: 0 }}>No posts recorded this month.</p>}
@@ -132,7 +132,7 @@ export function PlatformBlock({ sheet, month, prev }: { sheet: PlatformSheet; mo
               {boosted.length > 0 && (
                 <div className="sh-panel">
                   <div className="sh-panel-h">
-                    <span>{sheet.platform === 'Instagram' ? 'Insta' : 'Fb'} boost ads</span>
+                    <span>Boosted posts</span>
                     <span className="muted">
                       reach · {boosted.length} post{boosted.length === 1 ? '' : 's'}
                     </span>
@@ -143,7 +143,7 @@ export function PlatformBlock({ sheet, month, prev }: { sheet: PlatformSheet; mo
               {fbAds && (
                 <div className="sh-panel">
                   <div className="sh-panel-h">
-                    <span>FB Ads</span>
+                    <span>Facebook ads</span>
                     <span className="muted">{month.label}</span>
                   </div>
                   <div className="sh-mini">

@@ -74,7 +74,7 @@ export async function generateQuestions(
 ): Promise<AiQuestionSet | { error: string }> {
   const apiKey = engineKey('gemini');
   if (!apiKey) {
-    return { error: 'Gemini is not configured. Set GEMINI_API_KEY in the server environment and restart.' };
+    return { error: 'Gemini is not set up on the server yet, so questions cannot be written.' };
   }
 
   let parsed: {

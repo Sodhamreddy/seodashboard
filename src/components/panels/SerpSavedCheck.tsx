@@ -117,8 +117,7 @@ export function SerpSavedCheck({
       {!configured && (
         <div className="mt-3">
           <Note tone="warning" icon="alert">
-            Google rank checks need <code className="font-mono">SERPER_API_KEY</code> set. Add it and
-            restart.
+            Google rank checks are not set up on the server yet.
           </Note>
         </div>
       )}
@@ -126,9 +125,9 @@ export function SerpSavedCheck({
       {keywords.length === 0 && configured && (
         <div className="mt-3">
           <Note tone="neutral" icon="info">
-            Add keywords for this client in <span className="font-medium text-ink">Settings → Client
-            integrations</span> — one per line as <code className="font-mono">Location | Keyword</code>,
-            or upload a CSV. They will show here to check in one click.
+            Add keywords for this client in <span className="font-medium text-ink">Settings</span>, one
+            per line as <code className="font-mono">Location | Keyword</code>, or upload a CSV. They
+            show here, ready to check in one click.
           </Note>
         </div>
       )}
@@ -149,7 +148,7 @@ export function SerpSavedCheck({
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-left text-xs">
               <thead className="bg-surface-sunken">
-                <tr className="text-2xs uppercase tracking-[0.06em] text-ink-secondary">
+                <tr className="text-2xs font-semibold text-ink-secondary">
                   <th scope="col" className="px-3 py-2 font-semibold">Keyword</th>
                   <th scope="col" className="px-3 py-2 font-semibold">Location</th>
                   <th scope="col" className="px-3 py-2 text-right font-semibold">Google</th>

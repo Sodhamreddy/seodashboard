@@ -124,8 +124,8 @@ export function GmbReviewsTool({
           <>
             {' '}
             This account also manages {report.otherLocations.length} other location
-            {report.otherLocations.length === 1 ? '' : 's'} — set{' '}
-            <code className="font-mono">GMB_LOCATION_ID</code> to switch.
+            {report.otherLocations.length === 1 ? '' : 's'}. To show another, add its location ID
+            for this client in Settings.
           </>
         )}
       </Note>
@@ -453,7 +453,7 @@ function ReviewCard({ review }: { review: GmbReview }) {
 
       {review.reply && (
         <div className="mt-3 rounded-lg bg-surface-sunken p-3">
-          <p className="mb-1 flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-[0.07em] text-ink-muted">
+          <p className="mb-1 flex items-center gap-1.5 text-2xs font-semibold text-ink-muted">
             <Icon name="send" size={11} />
             Business reply
             {review.reply.updatedAt && (

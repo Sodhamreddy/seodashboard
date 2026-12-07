@@ -53,7 +53,7 @@ function PlatformStrip({ engines }: { engines: EngineState[] }) {
                 <span className="k-n" style={{ color: '#94A3B8', fontSize: 16 }}>
                   {engine.state === 'no-run' ? 'No run yet' : 'Not connected'}
                 </span>
-                <span className="pill gray">{engine.state === 'no-adapter' ? 'No adapter' : engine.state === 'no-run' ? 'Ready' : 'Not configured'}</span>
+                <span className="pill gray">{engine.state === 'no-adapter' ? 'Coming later' : engine.state === 'no-run' ? 'Ready' : 'Setup needed'}</span>
               </>
             )}
           </div>
@@ -136,7 +136,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
             gscView,
             <>
               <KzNotConnected title="No AI visibility check has run yet" action={{ href: '/ai-overview', label: 'Run a check' }}>
-                Run a grounded check from AI Overview: Gemini is asked each prompt with Google Search on, and the sources it cites are recorded.
+                Run a check from AI Checks: Gemini answers each prompt using Google Search, and the sources it cites are recorded.
                 Results appear here with their date.
               </KzNotConnected>
               <PlatformStrip engines={engines} />
@@ -160,14 +160,14 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   notes.unshift(
     {
       source: primary.label,
-      text: `Latest ${setLabel} run ${fmtDay(run.at)} (${age} ${age === 1 ? 'day' : 'days'} ago) with ${run.model}, grounded with Google Search. ${ok.length} of ${run.results.length} prompts answered${failed ? `; ${failed} failed and are left out of the rates` : ''}.`,
+      text: `Latest ${setLabel} run ${fmtDay(run.at)} (${age} ${age === 1 ? 'day' : 'days'} ago) with ${run.model}, answering with Google Search. ${ok.length} of ${run.results.length} prompts answered${failed ? `; ${failed} failed and are left out of the rates` : ''}.`,
     },
     { source: 'Period', text: 'AI checks are dated runs, not calendar months; the comparison is with the previous run of the same prompt set.' },
   );
   if (!hasKeywordRun) {
     notes.unshift({
       source: 'Ranking keywords',
-      text: 'No ranking-keyword check has run yet, so this screen shows the buyer-question run (also broken down on AI SERP). Run a keyword check from AI Overview.',
+      text: 'No ranking-keyword check has run yet, so this screen shows the buyer-question run (also broken down on AI SERP). Run a keyword check from AI Checks.',
     });
   }
 
@@ -175,7 +175,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   const metric = (key: string, label: string, pick: (f: Figures) => number | null, format: MetricFormat = 'int', better: 'up' | 'down' = 'up'): Metric => ({
     key,
     label,
-    source: `${primary.label} (grounded)`,
+    source: `${primary.label} with Google Search`,
     status: 'live',
     value: pick(run.summary),
     prev: prev ? pick(prev) : null,
@@ -183,7 +183,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
     seriesLabels: recent.map((p) => fmtShortDay(p.at)),
     format,
     better,
-    prevLabel: 'Prev run',
+    prevLabel: 'Prev. run',
   });
   const kpis = [
     metric('cited', 'Cited as a source', (f) => f.cited),
@@ -267,7 +267,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   ];
   const unconfigured = engines.filter((e) => e.state === 'not-configured' || e.state === 'no-adapter').map((e) => e.label);
   const actions = [
-    ...(stale ? ['Re-run the check from AI Overview before reporting it as current'] : []),
+    ...(stale ? ['Re-run the check from AI Checks before reporting it as current'] : []),
     ...(!hasKeywordRun ? ['Run a ranking-keyword check to see citations for the terms the site already ranks for'] : []),
     ...(rivals[0] ? [`Review what ${rivals[0].domain} publishes on these topics — it was cited most often`] : []),
     ...(unconfigured.length ? [`Connect ${unconfigured.join(' and ')} to compare platforms`] : []),
@@ -341,14 +341,14 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
       {stale && (
         <div className="dq" style={{ background: '#FEF2F2', borderColor: '#FCA5A5', padding: '10px 16px' }}>
           <div className="dq-h" style={{ color: '#7F1D1D' }}>
-            Outdated · the latest check was {fmtDay(run.at)}, {age} days ago. Re-run it from <Link href="/ai-overview">AI Overview</Link> before
+            Outdated · the latest check was {fmtDay(run.at)}, {age} days ago. Re-run it from <Link href="/ai-overview">AI Checks</Link> before
             reporting it as current.
           </div>
         </div>
       )}
       <div className="kstrip">
         {kpis.map((m) => (
-          <KzKpi key={m.key} metric={m} compareShort="Prev run" />
+          <KzKpi key={m.key} metric={m} compareShort="Prev. run" />
         ))}
       </div>
       <PlatformStrip engines={engines} />
@@ -358,7 +358,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
       </div>
       <KzCard
         title={`${MODE_LABEL[mode]} · latest ${primary.label} answers`}
-        sub={`${fmtDay(run.at)} · ${run.model} · grounded with Google Search`}
+        sub={`${fmtDay(run.at)} · ${run.model} · answers use Google Search`}
         right={
           <Link className="btn sm" href="/ai-overview">
             Run a new check

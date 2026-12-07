@@ -46,7 +46,7 @@ function notes(data: Rankings, tracked: number): DataNote[] {
     if (data.unchecked > 0) {
       out.push({
         source: 'Tracked keywords',
-        text: `${data.unchecked} of ${tracked} keywords tracked in Settings have not been checked by any run yet. Run them from the SERP page.`,
+        text: `${data.unchecked} of ${tracked} keywords tracked in Settings have not been checked by any run yet. Run them from Rank Checks.`,
       });
     }
   } else {
@@ -59,7 +59,7 @@ function notes(data: Rankings, tracked: number): DataNote[] {
       text:
         tracked > 0
           ? `${tracked} keywords are tracked in Settings but the SERP Agent has not reported a run yet. Once it does, this screen switches to its exact, per-location ranks.`
-          : 'The SERP Agent has not reported for this client. Add tracked keywords (Location | Keyword) in Settings and run a check on the SERP page for exact, per-location ranks.',
+          : 'The SERP Agent has not reported for this client. Add tracked keywords (Location | Keyword) in Settings and run them from Rank Checks for exact, per-location ranks.',
     });
   }
   return out;
@@ -118,7 +118,8 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   const s = summarize(data.rows);
   const locations = byLocation(data.rows);
   const multiLocation = data.locations.length > 1;
-  const prevShort = isSerp ? 'Prev run' : 'Prev 28 days';
+  // Short, so the card's footer stays on one line; the subtitle says the 28 days.
+  const prevShort = isSerp ? 'Prev. run' : 'Prev.';
 
   /* ── KPIs ────────────────────────────────────────────────────────── */
   const trendPoints = data.trend.slice(-6);
@@ -286,7 +287,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   if (near) actions.push(`${near} ${near === 1 ? 'keyword sits' : 'keywords sit'} at positions 4–10 — the closest to the top 3`);
   if (page2) actions.push(`${page2} ${page2 === 1 ? 'keyword is' : 'keywords are'} on page 2 (11–20) — candidates for on-page work`);
   if (absent) actions.push(`${absent} ${absent === 1 ? 'keyword is' : 'keywords are'} not ranking in the latest run — check the target pages`);
-  if (!isSerp) actions.push('Track keywords by city in Settings and run the SERP page for exact local ranks');
+  if (!isSerp) actions.push('Track keywords by city in Settings and run them from Rank Checks for exact local ranks');
 
   const headline =
     s.prevAverage != null && s.average != null
@@ -382,8 +383,8 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
               <th>Location</th>
               <th className="num">Keywords</th>
               <th className="num">Ranking</th>
-              <th className="num">Avg position</th>
-              <th className="num">Previous avg</th>
+              <th className="num">Avg. position</th>
+              <th className="num">Prev. avg.</th>
               <th className="num">Change</th>
               <th className="num">Top 3</th>
               <th className="num">Top 10</th>
@@ -418,9 +419,9 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
       </p>
     </KzCard>
   ) : (
-    <KzNotConnected title="Search Console does not split rankings by location" action={{ href: '/serp', label: 'Open the SERP page' }}>
-      Its positions are one average across every searcher. Add tracked keywords as “Location | Keyword” lines in Settings and run them on the SERP
-      page to compare cities.
+    <KzNotConnected title="Search Console does not split rankings by location" action={{ href: '/serp', label: 'Open Rank Checks' }}>
+      Its positions are one average across every searcher. Add tracked keywords as “Location | Keyword” lines in Settings and run them from Rank
+      Checks to compare cities.
     </KzNotConnected>
   );
 

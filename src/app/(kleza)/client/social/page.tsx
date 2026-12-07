@@ -206,7 +206,7 @@ export default async function SocialPage({
         title="Social Media"
         subtitle={`Facebook “${page.name}”${page.instagram ? ` · Instagram @${page.instagram.username}` : ''}`}
         notes={[
-          { source: 'Social', text: `Meta Graph API · Page ${page.id}.` },
+          { source: 'Social', text: `Read live from Facebook Page ${page.id}.` },
           { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
           ...(monthImported
             ? [

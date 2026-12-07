@@ -3,10 +3,7 @@
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
-  Cell,
   Line,
   LineChart,
   ReferenceLine,
@@ -15,9 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { cx } from '../ui/primitives';
 import {
-  ChartEmpty,
   LABEL_FORMATTERS,
   formatValue,
   type LabelFormat,
@@ -68,7 +63,7 @@ function ChartTooltip({
 
   return (
     <div className="rounded-lg border border-hairline bg-surface-raised px-3 py-2 shadow-lift">
-      <p className="mb-1 text-2xs font-medium uppercase tracking-[0.06em] text-ink-muted">
+      <p className="mb-1 text-2xs font-medium text-ink-muted">
         {LABEL_FORMATTERS[labelFormat ?? 'raw'](String(label))}
       </p>
       <ul className="space-y-0.5">
@@ -209,157 +204,11 @@ export function TrendLine<T extends Record<string, unknown>>({
 
 /* ── Diverging columns (above / below a zero baseline) ─────────────── */
 
-export function DivergingColumns<T extends Record<string, unknown>>({
-  data,
-  xKey,
-  positive,
-  negative,
-  height = 240,
-  xFormat = 'raw',
-}: {
-  data: T[];
-  xKey: string;
-  positive: SeriesSpec;
-  negative: SeriesSpec;
-  height?: number;
-  xFormat?: LabelFormat;
-}) {
-  return (
-    <div style={{ height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: -12 }} barGap={2}>
-          <CartesianGrid stroke="var(--gridline)" strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey={xKey}
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={{ stroke: 'var(--axis)' }}
-            tickFormatter={LABEL_FORMATTERS[xFormat]}
-            minTickGap={16}
-          />
-          <YAxis
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            tickFormatter={(value: number) => String(Math.abs(value))}
-          />
-          <ReferenceLine y={0} stroke="var(--axis)" strokeWidth={1} />
-          <Tooltip
-            cursor={{ fill: 'var(--accent-soft)' }}
-            content={<ChartTooltip fallbackFormat="abs" labelFormat={xFormat} />}
-          />
-          <Bar
-            dataKey={positive.key}
-            name={positive.label}
-            fill={positive.color}
-            radius={[4, 4, 0, 0]}
-            maxBarSize={26}
-          />
-          <Bar
-            dataKey={negative.key}
-            name={negative.label}
-            fill={negative.color}
-            radius={[0, 0, 4, 4]}
-            maxBarSize={26}
-          />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
+
 
 /* ── Magnitude bars (sequential, one hue) ──────────────────────────── */
 
-export function MagnitudeBars({
-  data,
-  height,
-  valueFormat = 'number',
-  layout = 'horizontal',
-}: {
-  data: { label: string; value: number }[];
-  height?: number;
-  valueFormat?: ValueFormat;
-  /** 'horizontal' draws bars left→right with category labels on the y axis. */
-  layout?: 'horizontal' | 'vertical';
-}) {
-  const max = Math.max(1, ...data.map((row) => row.value));
-  // Sequential encoding: more is darker, driven by the value itself (not rank).
-  const ramp = ['var(--seq-250)', 'var(--seq-400)', 'var(--seq-550)', 'var(--seq-700)'];
-  const colorFor = (value: number) =>
-    ramp[Math.min(ramp.length - 1, Math.floor((value / max) * ramp.length))];
 
-  const resolvedHeight = height ?? Math.max(160, data.length * 34 + 20);
-  const tickFormatter = (value: number) => formatValue(value, valueFormat);
-
-  if (layout === 'horizontal') {
-    return (
-      <div style={{ height: resolvedHeight }}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 40, bottom: 0, left: 8 }}>
-            <CartesianGrid stroke="var(--gridline)" strokeDasharray="3 3" horizontal={false} />
-            <XAxis
-              type="number"
-              tick={AXIS_TICK}
-              tickLine={false}
-              axisLine={false}
-              tickFormatter={tickFormatter}
-            />
-            <YAxis
-              type="category"
-              dataKey="label"
-              tick={AXIS_TICK}
-              tickLine={false}
-              axisLine={{ stroke: 'var(--axis)' }}
-              width={148}
-            />
-            <Tooltip
-              cursor={{ fill: 'var(--accent-soft)' }}
-              content={<ChartTooltip fallbackFormat={valueFormat} />}
-            />
-            <Bar dataKey="value" name="Value" radius={[0, 4, 4, 0]} maxBarSize={18}>
-              {data.map((row) => (
-                <Cell key={row.label} fill={colorFor(row.value)} />
-              ))}
-            </Bar>
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ height: resolvedHeight }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 6, right: 12, bottom: 0, left: -12 }}>
-          <CartesianGrid stroke="var(--gridline)" strokeDasharray="3 3" vertical={false} />
-          <XAxis
-            dataKey="label"
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={{ stroke: 'var(--axis)' }}
-          />
-          <YAxis
-            tick={AXIS_TICK}
-            tickLine={false}
-            axisLine={false}
-            width={48}
-            tickFormatter={tickFormatter}
-          />
-          <Tooltip
-            cursor={{ fill: 'var(--accent-soft)' }}
-            content={<ChartTooltip fallbackFormat={valueFormat} />}
-          />
-          <Bar dataKey="value" name="Value" radius={[4, 4, 0, 0]} maxBarSize={44}>
-            {data.map((row) => (
-              <Cell key={row.label} fill={colorFor(row.value)} />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  );
-}
 
 /* ── Simple key/value table used as the table view for charts ──────── */
 

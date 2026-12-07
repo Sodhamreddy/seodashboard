@@ -22,6 +22,29 @@ function niceMax(value: number) {
   return step * power;
 }
 
+/**
+ * The axis for rankings (position 1 at the top): four equal steps of 1, 2 or
+ * 5 × 10ⁿ (or 2.5, 25 … for whole numbers), at least 0.1, that just hold the
+ * data, so the labels read 1.3 · 1.4 … 1.7 or
+ * 30 · 35 … 50 instead of 1.25-style steps rounded for display.
+ */
+function rankRange(values: number[]) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  if (!values.length || !Number.isFinite(min)) return { lo: 1, hi: 5 };
+  // Steps of at least 0.1: positions are read to one decimal.
+  const raw = Math.max((max - min) / 4, 0.1);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const round = (v: number) => Number(v.toFixed(10));
+  for (const m of power >= 1 ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]) {
+    const step = round(m * power);
+    const lo = Math.max(0, round(Math.floor(round(min / step)) * step));
+    const hi = round(lo + 4 * step);
+    if (hi >= max) return { lo, hi };
+  }
+  return { lo: Math.floor(min), hi: Math.ceil(max) };
+}
+
 const tick = (value: number) =>
   value >= 1000 ? value.toLocaleString('en-US', { maximumFractionDigits: 0 }) : String(Number(value.toFixed(2)));
 
@@ -97,10 +120,10 @@ export function KzLineChart({
   height?: number;
 }) {
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
-  const max = niceMax(Math.max(0, ...all));
-  const lo = invert ? Math.max(1, Math.floor(Math.min(...all, max))) : 0;
+  const range = invert ? rankRange(all) : { lo: 0, hi: niceMax(Math.max(0, ...all)) };
+  const { lo, hi: max } = range;
   // Height above the baseline, 0–100.
-  const up = (v: number) => (invert ? 100 - ((v - lo) / Math.max(1, max - lo)) * 100 : (v / max) * 100);
+  const up = (v: number) => (invert ? 100 - ((v - lo) / (max - lo || 1)) * 100 : (v / max) * 100);
   const xOf = (i: number) => (labels.length <= 1 ? 50 : (i / (labels.length - 1)) * 100);
   const ticks = [0, 1, 2, 3, 4].map((k) => (invert ? lo + ((max - lo) * k) / 4 : (max * (4 - k)) / 4));
 
@@ -263,10 +286,9 @@ export function KzLineChartPrint({
   const top = 14;
   const bottom = height - 30;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
-  const max = niceMax(Math.max(0, ...all));
-  const lo = invert ? Math.max(1, Math.floor(Math.min(...all, max))) : 0;
-  const yOf = (v: number) =>
-    invert ? top + ((v - lo) / Math.max(1, max - lo)) * (bottom - top) : bottom - (v / max) * (bottom - top);
+  const range = invert ? rankRange(all) : { lo: 0, hi: niceMax(Math.max(0, ...all)) };
+  const { lo, hi: max } = range;
+  const yOf = (v: number) => (invert ? top + ((v - lo) / (max - lo || 1)) * (bottom - top) : bottom - (v / max) * (bottom - top));
   const xOf = (i: number) => (labels.length <= 1 ? (left + right) / 2 : left + (i / (labels.length - 1)) * (right - left));
   const ticks = [0, 1, 2, 3, 4].map((k) => (invert ? lo + ((max - lo) * k) / 4 : (max * k) / 4));
 

@@ -96,8 +96,8 @@ function failedRow(client: Client, lastReport: ClientRow['lastReport'], error: s
     ...row,
     sessions: missing('sessions', 'Sessions', 'GA4', note),
     organic: missing('organic', 'Organic sessions', 'GA4', note),
-    spend: missing('spend', 'Ads spend', 'Google Ads', note, 'money2', 'none'),
-    conversions: missing('conversions', 'Ads conversions', 'Google Ads', note, 'dec'),
+    spend: missing('spend', 'Google Ads spend', 'Google Ads', note, 'money2', 'none'),
+    conversions: missing('conversions', 'Google Ads conversions', 'Google Ads', note, 'dec'),
     status: 'No data',
     statusReason: note,
     lastReport,
@@ -136,13 +136,13 @@ export async function loadClientRow(client: Client, period: Period, last: Report
           ? { state: 'live', label: 'Live', detail: traffic.provider }
           : ids.ga4PropertyId
             ? { state: 'partial', label: 'No data', detail: `Property ${ids.ga4PropertyId}: ${traffic.note}` }
-            : { state: 'off', label: 'Not configured', detail: traffic.note },
+            : { state: 'off', label: 'Not connected', detail: traffic.note },
       ads:
         ads.status === 'live'
           ? { state: 'live', label: 'Live', detail: ads.provider }
           : ids.adsCustomerId
             ? { state: 'partial', label: 'Not live', detail: `Customer ${ids.adsCustomerId}: ${ads.note}` }
-            : { state: 'off', label: 'Not configured', detail: ads.note },
+            : { state: 'off', label: 'Not connected', detail: ads.note },
       rankings:
         positions.status === 'live'
           ? {
@@ -161,7 +161,7 @@ export async function loadClientRow(client: Client, period: Period, last: Report
             label: 'Location set',
             detail: `Location ${ids.gmbLocationId}${ids.source.gmb === 'env' ? ' (from the environment)' : ''}`,
           }
-        : { state: 'off', label: 'Not set', detail: 'No Business Profile location id is saved for this client.' },
+        : { state: 'off', label: 'Not set', detail: 'No Business Profile location ID is saved for this client.' },
     };
 
     const base = { users: t.users, clicks: a.clicks, position, ai };

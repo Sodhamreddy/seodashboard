@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   const engine = claudeReady() ? 'claude' : geminiReady() ? 'gemini' : null;
   if (!engine) {
     return NextResponse.json(
-      { error: 'The AI analyst needs GEMINI_API_KEY (or ANTHROPIC_API_KEY) in .env.local, then a restart.' },
+      { error: 'The AI analyst is not set up on the server yet.' },
       { status: 503 },
     );
   }
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
       );
     }
     if (error instanceof Anthropic.AuthenticationError) {
-      return NextResponse.json({ error: 'The Anthropic API key was rejected. Check ANTHROPIC_API_KEY.' }, { status: 502 });
+      return NextResponse.json({ error: 'The AI service refused the server’s key. Ask your developer to check it.' }, { status: 502 });
     }
     if (error instanceof Anthropic.RateLimitError) {
       return NextResponse.json({ error: 'The AI analyst is busy right now — try again in a moment.' }, { status: 429 });

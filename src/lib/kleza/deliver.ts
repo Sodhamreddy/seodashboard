@@ -59,7 +59,7 @@ export async function reportRecipients(
   const cc = parseEmails([...parseEmails(typeof body.cc === 'string' ? body.cc : client?.reportCc), ...smtp.alwaysCc]).filter((email) => !to.includes(email));
   const bad = invalidEmails([...to, ...cc]);
   if (bad.length) return { error: `Not an email address: ${bad.join(', ')}` };
-  if (!to.length) return { error: 'No recipient for {client}. Add one under Settings → Client integrations → Report email — To.' };
+  if (!to.length) return { error: 'No recipient for {client}. Add one in Settings, under Monthly report email.' };
   const greeting = (typeof body.greeting === 'string' ? body.greeting : (client?.reportGreeting ?? '')).trim().slice(0, 80);
   return { to, cc, greeting };
 }

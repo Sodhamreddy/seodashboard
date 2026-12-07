@@ -282,11 +282,11 @@ export async function runAiVisibility(
   const apiKey = engineKey(engine);
   if (!apiKey) {
     return {
-      error: `${entry.label} is not configured. Set ${entry.env} in the server environment and restart.`,
+      error: `${entry.label} checks are not set up on the server yet.`,
     };
   }
   if (engine !== 'gemini') {
-    return { error: `${entry.label} has a key but no adapter yet — only Gemini is wired.` };
+    return { error: `${entry.label} checks are not available yet. Checks run on Gemini for now.` };
   }
   if (items.length === 0) {
     return {

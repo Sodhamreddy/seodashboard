@@ -7,7 +7,7 @@
  *   META_GRAPH_VERSION   optional, default v27.0 (newest served on 2026-12-01)
  *
  * The token lists the Pages it can read; a client's Page is the one whose id
- * is saved on the client (Settings → Client integrations → Facebook Page ID),
+ * is saved on the client (Facebook Page in Settings),
  * else the one whose website names the client's domain. A saved Page that is
  * not in that list — one the token's user reaches through a Business Manager
  * rather than a Page role — is asked for directly. Each Page's own access
@@ -164,13 +164,13 @@ export type PageResolution =
 /** The client's Page: the saved id, else a Page whose website names the domain. */
 export async function resolveMetaPage(domain: string): Promise<PageResolution> {
   if (!metaToken()) {
-    return { ok: false, note: 'Social media is not connected: add META_ACCESS_TOKEN to .env.local and restart.', pages: [] };
+    return { ok: false, note: 'Facebook and Instagram are not set up on the server yet.', pages: [] };
   }
   let pages: MetaPage[];
   try {
     pages = await listMetaPages();
   } catch (error) {
-    return { ok: false, note: `Meta rejected the token: ${error instanceof Error ? error.message : 'unknown error'}`, pages: [] };
+    return { ok: false, note: `Facebook refused the connection: ${error instanceof Error ? error.message : 'unknown error'}`, pages: [] };
   }
   const bare = domain.replace(/^www\./, '').toLowerCase();
   const client = (await loadClients()).find((entry) => entry.domain === bare);
@@ -179,7 +179,7 @@ export async function resolveMetaPage(domain: string): Promise<PageResolution> {
     if (page) return { ok: true, page, matchedBy: 'client' };
     return {
       ok: false,
-      note: `Facebook Page ${client.facebookPageId} is saved for this client, but the Meta token cannot read it. Share the Page with the token's Facebook user, or pick one below.`,
+      note: `Facebook Page ${client.facebookPageId} is saved for this client, but Kleza Reports cannot read it. Give the Facebook account behind Kleza Reports access to the Page, or pick one below.`,
       pages,
     };
   }
@@ -187,7 +187,7 @@ export async function resolveMetaPage(domain: string): Promise<PageResolution> {
   if (byWebsite) return { ok: true, page: byWebsite, matchedBy: 'website' };
   return {
     ok: false,
-    note: `No Facebook Page is set for this client. Pick its Page below (the token can read ${pages.length}), or add the Page ID under Settings → Client integrations.`,
+    note: `No Facebook Page is set for this client. Pick its Page below (${pages.length} available), or add the Page link for this client in Settings.`,
     pages,
   };
 }

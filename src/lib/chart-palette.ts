@@ -12,19 +12,3 @@
  * chart. Never generate a hue to add a series.
  */
 export const SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)'] as const;
-
-/** Diverging pair for above/below a zero baseline (gained vs lost). */
-export const DIVERGING = {
-  positive: 'var(--div-pos)',
-  negative: 'var(--div-neg)',
-  midpoint: 'var(--div-mid)',
-} as const;
-
-/** Single-hue sequential ramp for magnitude encoding, light → dark. */
-export const SEQUENTIAL = [
-  'var(--seq-100)',
-  'var(--seq-250)',
-  'var(--seq-400)',
-  'var(--seq-550)',
-  'var(--seq-700)',
-] as const;

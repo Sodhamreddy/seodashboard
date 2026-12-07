@@ -9,7 +9,7 @@ import { resolvePeriod } from '@/lib/kleza/period';
 import { SECTION_LABEL, type SectionKey, type SheetMapping } from '@/lib/kleza/workbook';
 import { ImportUploader, RemoveImport } from './ImportControls';
 
-export const metadata: Metadata = { title: 'Data import · Kleza Reports' };
+export const metadata: Metadata = { title: 'Data Import · Kleza Reports' };
 export const dynamic = 'force-dynamic';
 
 const SCREEN: Record<SectionKey, string> = {
@@ -235,12 +235,12 @@ export default async function ImportPage({
         clientCount={ctx.clients.length}
         actions={
           <Link className="btn" href="/admin/clients">
-            All clients
+            All Clients
           </Link>
         }
       />
       <KzScreen
-        title="Data import & quality"
+        title="Data Import"
         subtitle="Upload, map, validate and monitor monthly workbooks"
         notes={
           shown

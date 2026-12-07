@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Google rank checks are not configured. Add SERPER_API_KEY (a free key from serper.dev) to the environment and restart.',
+          'Google rank checks are not set up on the server yet.',
       },
       { status: 503 },
     );

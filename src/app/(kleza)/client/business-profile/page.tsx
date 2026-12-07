@@ -57,7 +57,7 @@ export default async function BusinessProfilePage({
         }
       : {
           source: 'Business Profile',
-          text: 'Calls, website visits and direction requests need the Business Profile Performance API or an imported workbook.',
+          text: 'Calls, website visits and direction requests come from an imported workbook; Google’s own Business Profile figures are not connected yet.',
         },
     ...workbookChecks(imported, 'gbp', period.month.key),
   ];
@@ -100,7 +100,7 @@ export default async function BusinessProfilePage({
             {report.summary.urgentUnreplied > 0 && <span className="bd bad">{report.summary.urgentUnreplied} at ≤3★</span>}
           </div>
           <div className="k-f">
-            <Link href="/gmb-reviews">Reply in Reviews</Link>
+            <Link href="/gmb-reviews">Reply to reviews</Link>
           </div>
         </div>
       </div>
@@ -153,8 +153,8 @@ export default async function BusinessProfilePage({
       title="Calls, visits and directions are not connected"
       action={{ href: `/admin/import?client=${encodeURIComponent(ctx.domain)}`, label: 'Import a workbook' }}
     >
-      These come from Google’s Business Profile Performance API, which this app does not call yet, or from the monthly
-      workbook’s GMB Report tab. Import it and this view shows calls and website visits for {period.month.label} against{' '}
+      Google’s own Business Profile figures are not connected yet, so these come from the monthly workbook’s GMB
+      Report tab. Import it and this view shows calls and website visits for {period.month.label} against{' '}
       {period.compare.label}.
     </KzNotConnected>
   );

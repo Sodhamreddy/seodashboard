@@ -24,8 +24,6 @@ export type SectionAvailability = Record<ReportSectionKey, { ready: boolean; not
 
 type BuilderClient = { name: string; domain: string };
 
-const shortLabel = (month: Month) => `${month.short} ${month.key.slice(0, 4)}`;
-
 function monthName(key: string, options: Month[]) {
   return (
     options.find((option) => option.key === key)?.label ??
@@ -95,7 +93,7 @@ export function ReportBuilder({
   /** The month in brief for the selected client, as the report will open with it. */
   brief: string;
   liveSources: string[];
-  /** The selected client's saved report recipients and greeting name (Settings → Client integrations). */
+  /** The selected client's saved report recipients and greeting name (Settings). */
   recipients: { to: string; cc: string; greeting: string };
   /** The email that goes with the PDF, for this client and months. */
   email: EmailDraft;
@@ -512,7 +510,7 @@ export function ReportBuilder({
           <div className="card-h">
             <div>
               <h3>Email the PDF</h3>
-              <div className="card-sub">Saved recipients come from Settings → Client integrations; edits here apply to this send</div>
+              <div className="card-sub">Saved recipients come from Settings. Changes here apply to this email only.</div>
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -523,10 +521,10 @@ export function ReportBuilder({
               <span>Greeting</span>
               <span className="em-greet">
                 <span aria-hidden="true">Hi</span>
-                <input type="text" value={greeting} onChange={(event) => setGreeting(event.target.value)} placeholder="Nikhil" maxLength={80} />
+                <input type="text" value={greeting} onChange={(event) => setGreeting(event.target.value)} placeholder="First name" maxLength={80} />
               </span>
               <span className="em-hint">
-                Opens “{greetingLine(greeting)}”{recipients.greeting ? '' : ' · save a default under Settings → Client integrations'}
+                Opens “{greetingLine(greeting)}”{recipients.greeting ? '' : ' · save a name for this client in Settings'}
               </span>
             </label>
             <div className="em-subj">

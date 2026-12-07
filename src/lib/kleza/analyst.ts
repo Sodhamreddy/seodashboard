@@ -102,7 +102,7 @@ function recommendations(data: OverviewData, byKey: Record<string, Metric>): str
   if (tone('position') === 'bad') recs.push('Review the keywords that dropped in the latest SERP run and update their pages.');
   if (tone('cpc') === 'bad') recs.push('CPC rose: review search terms and add negatives for low-intent queries.');
   if (tone('conversions') === 'bad') recs.push('Conversions fell: verify conversion tracking, then landing-page speed and forms.');
-  if (tone('clicks') === 'good' && tone('conversions') !== 'bad') recs.push('Ads clicks grew without losing conversions — consider shifting budget to the best campaign.');
+  if (tone('clicks') === 'good' && tone('conversions') !== 'bad') recs.push('Google Ads clicks grew without losing conversions — consider shifting budget to the best campaign.');
   if (data.ai.status === 'live' && data.ai.cited === 0) recs.push('AI assistants do not cite the site yet: add clear, quotable answers to the buyer questions on key pages.');
   if (data.ai.status !== 'live') recs.push('Run an AI visibility check so next month’s report includes AI search.');
   if (!data.adsSource) recs.push('Connect Google Ads for this client to report paid performance.');
@@ -251,7 +251,7 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   // AI visibility
   if (data.ai.status === 'live') {
     answers.aivis = {
-      ...blank('Are AI assistants recommending us?', 'Gemini (grounded)'),
+      ...blank('Are AI assistants recommending us?', 'Gemini with Google Search'),
       summary: `In the latest Gemini check, the site was cited in ${data.ai.cited} of ${data.ai.checked} answers and named in ${data.ai.mentioned}.`,
       bars: bars([
         { label: 'Cited as a source', value: data.ai.cited, display: String(data.ai.cited) },
@@ -290,7 +290,7 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
         : `Social figures for ${M}.`,
       rows: socialRows.map(row),
       barsTitle: top.length ? `Top posts · ${period.month.short}` : '',
-      bars: bars(top.map((p) => ({ label: `${p.platform === 'Instagram' ? 'IG' : 'FB'} ${p.date.slice(5)} ${p.text.slice(0, 28) || p.type}`, value: p.engagement, display: String(p.engagement) }))),
+      bars: bars(top.map((p) => ({ label: `${p.platform} ${p.date.slice(5)} ${p.text.slice(0, 28) || p.type}`, value: p.engagement, display: String(p.engagement) }))),
     };
   } else {
     answers.social = notConnected('How did social media do?', { ...NOT_CONNECTED.social, note: data.social.note });

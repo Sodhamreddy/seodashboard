@@ -58,7 +58,7 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
       </KzNotConnected>
     );
   }
-  const prevLabel = s.prev >= 0 ? scanDay(serp.scans[s.prev]) : 'Prev scan';
+  const prevLabel = s.prev >= 0 ? scanDay(serp.scans[s.prev]) : 'Prev. scan';
   const after = serp.scans.map((d, i) => ({ d, i })).filter((x) => x.d > period.month.to);
   const scans = serp.scans.map(scanDay);
 
@@ -87,7 +87,7 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div className="kstrip">
         <Stat label="Keywords improved" value={String(s.improved)} foot={s.prev >= 0 ? `${s.declined} declined · ${s.unchanged} unchanged` : 'No earlier scan'} />
-        <Stat label="Avg recorded position" value={p2(s.average)} badge={avgDelta} foot={`${prevLabel}: ${p2(s.prevAverage)}`} />
+        <Stat label="Avg. recorded position" value={p2(s.average)} badge={avgDelta} foot={`${prevLabel}: ${p2(s.prevAverage)}`} />
         <Stat label="Keywords at 1.x" value={String(s.ones ?? '—')} badge={onesDelta} foot={`${prevLabel}: ${s.prevOnes ?? '—'}`} />
         <Stat label="Tracked" value={String(s.tracked)} foot={`${s.locations} locations`} />
       </div>

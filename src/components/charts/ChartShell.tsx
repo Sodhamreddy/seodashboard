@@ -159,7 +159,7 @@ export function SimpleTable({
                 key={header}
                 scope="col"
                 className={cx(
-                  'whitespace-nowrap border-b border-hairline px-3 py-2 text-2xs font-semibold uppercase tracking-[0.06em] text-ink-secondary',
+                  'whitespace-nowrap border-b border-hairline px-3 py-2 text-2xs font-semibold text-ink-secondary',
                   index > 0 && 'text-right',
                 )}
               >

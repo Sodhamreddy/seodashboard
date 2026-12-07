@@ -172,7 +172,16 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     metrics: () => {
       const live = liveOnly(data.metrics);
       return (
-        <KzCard title="All metrics" sub={`${vs} · rankings compare SERP runs, not months`}>
+        <KzCard
+          title="All metrics"
+          sub={`${vs}${
+            data.positions.status !== 'live'
+              ? ''
+              : data.positions.source === 'SERP Agent'
+                ? ' · Google position compares SERP runs, not months'
+                : ' · Google position compares Search Console’s last 28 days with the 28 before'
+          }`}
+        >
           <div className="rpt-stack">
             {live.length > 0 ? (
               <KzMetricTable metrics={live} curLabel={month.short} prevLabel={compare.short} />
@@ -551,7 +560,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       const ai = data.ai;
       if (ai.status !== 'live') {
         return (
-          <KzCard title="AI search visibility" sub="Gemini with Google Search grounding">
+          <KzCard title="AI search visibility" sub="Gemini, answering with Google Search">
             <NotConnected source="AI visibility tracking" note={ai.note} />
           </KzCard>
         );
@@ -795,8 +804,9 @@ function DataSources({
             ))}
           </ul>
           <p className="foot-note" style={{ margin: '12px 0 0' }}>
-            {month.label} and {compare.label} figures from the connected sources and the client’s imported monthly workbook. A
-            source marked not connected has no figures here, never estimates.
+            {month.label} and {compare.label} figures from the connected sources
+            {sources.some((source) => source.live && source.imported) ? ' and the client’s imported monthly workbook' : ''}. A source marked
+            not connected has no figures here, never estimates.
           </p>
         </KzCard>
   );

@@ -44,7 +44,7 @@ export function ImportedAiSerp({ view, period, domain }: { view: ImportedView; p
             Dated {day(ai.date)}
           </span>
           These answers were checked on {day(ai.date)}, more than six months before {period.month.label}. They are shown for reference
-          and left out of the client report. Run a current check from AI Overview, or import a newer AI SERP tab.
+          and left out of the client report. Run a current check from AI Checks, or import a newer AI SERP tab.
         </p>
       )}
       <div className="grid g2">

@@ -14,12 +14,6 @@ import type { ClientRow, ClientStatus } from './load';
 
 const PER_PAGE = 10;
 
-const STATUS_PILL: Record<ClientStatus, string> = {
-  'On track': 'pill green',
-  'Needs review': 'pill amber',
-  'No data': 'pill gray',
-};
-
 const SORTS = [
   { value: 'name', label: 'Client name' },
   { value: 'status', label: 'Status (needs review first)' },

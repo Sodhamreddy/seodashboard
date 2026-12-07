@@ -104,6 +104,12 @@
   .kz.rpt-root .rpt-sources {gap:5px}
   .kz.rpt-root .rpt-sources li {padding:5px 8px;font-size:11px}
   .kz.rpt-root .k, .kz.rpt-root .tbl tr, .kz.rpt-root .chart-fig, .kz.rpt-root .rpt-cover, .kz.rpt-root .rpt-sources li, .kz.rpt-root .legend, .kz.rpt-root .hb {break-inside:avoid}
+  /* A figure row stays with its labels (the city rankings' 44 · 12 · 64 …). */
+  .kz.rpt-root .stats, .kz.rpt-root .stat {break-inside:avoid}
+  /* Even KPI rows: 6 cards as 3 + 3, 7 or 8 as 4 + 4, never one card alone on a line. */
+  .kz.rpt-root .kstrip:has(> .k:nth-child(6):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kz.rpt-root .kstrip:has(> .k:nth-child(7):last-child),
+  .kz.rpt-root .kstrip:has(> .k:nth-child(8):last-child) {grid-template-columns:repeat(4,minmax(0,1fr))}
   /* The appendix stays whole: on the last page when it fits, else the next. */
   .kz.rpt-root .rpt-appendix {break-inside:avoid}
   /* Fills carry meaning here (the cover band, badges, bars), so print them. */

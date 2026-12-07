@@ -75,8 +75,8 @@ export default async function AiSerpPage({
             ...(importedView ? [importedView] : []),
             <KzNotConnected key="none" title="No buyer-question check has run yet" action={{ href: '/ai-overview', label: 'Run a check' }}>
               {questionSet
-                ? `${questionSet.questions.length} buyer questions are ready for ${ctx.name}. Run them on Gemini from AI Overview and the results appear here.`
-                : `Generate the buyer questions for ${ctx.name} on AI Overview, then run them — the answers and who they cite appear here.`}
+                ? `${questionSet.questions.length} buyer questions are ready for ${ctx.name}. Run them on Gemini from AI Checks and the results appear here.`
+                : `Generate the buyer questions for ${ctx.name} in AI Checks, then run them — the answers and who they cite appear here.`}
             </KzNotConnected>,
           ]}
         />
@@ -95,11 +95,11 @@ export default async function AiSerpPage({
     return {
       key: `ai-${engine.id}`,
       label: `${engine.label} citations`,
-      source: `${engine.label} (grounded)`,
+      source: `${engine.label} with Google Search`,
       status: 'live',
       value: engine.run.summary.cited,
       prev: prev?.cited ?? null,
-      prevLabel: 'Prev run',
+      prevLabel: 'Prev. run',
       series: points.slice(-3).map((point) => point.cited),
       seriesLabels: points.slice(-3).map((point) => fmtShortDay(point.at)),
       format: 'int',
@@ -198,7 +198,7 @@ export default async function AiSerpPage({
     <>
       <div className="kstrip">
         {kpis.map((metric) => (
-          <KzKpi key={metric.key} metric={metric} compareShort="Prev run" />
+          <KzKpi key={metric.key} metric={metric} compareShort="Prev. run" />
         ))}
         <div className="k">
           <div className="k-l">Last checked</div>
@@ -276,7 +276,16 @@ export default async function AiSerpPage({
       text: engine.state === 'run' ? `Latest buyer-question run ${fmtDay(engine.run!.at)}.` : engine.reason,
     })),
     ...(age > STALE_DAYS ? [{ source: 'Freshness', text: `The latest check is ${age} days old; AI answers change week to week.` }] : []),
-    ...(questionSet ? [{ source: 'Questions', text: `Generated for ${questionSet.business || ctx.name}${questionSet.location ? ` in ${questionSet.location}` : ''}.` }] : []),
+    ...(questionSet
+      ? [
+          {
+            source: 'Questions',
+            text: `${questionSet.questions.length} buyer questions written from ${ctx.name}'s website${questionSet.location ? ` for ${questionSet.location}` : ''}.${
+              questionSet.business ? ` The site was read as: “${questionSet.business.replace(/\.\s*$/, '')}”.` : ''
+            }`,
+          },
+        ]
+      : []),
   ];
 
   return (

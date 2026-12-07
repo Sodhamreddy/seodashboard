@@ -3,7 +3,7 @@
 /**
  * When a client has no Facebook Page set: the Pages the Meta token can read,
  * each with "Use for <client>", which saves the Page id on the client (the same
- * field as Settings → Client integrations) and reloads with its figures.
+ * field as Facebook Page in Settings) and reloads with its figures.
  * A Page shared through a Business Manager is not in that list but can still
  * be read, so its link can be pasted below the table.
  */
@@ -106,7 +106,7 @@ export function PagePicker({ clientId, clientName, pages }: { clientId: string |
       </form>
       {!clientId && (
         <p className="foot-note" style={{ margin: '10px 0 0' }}>
-          This site is not in the client roster; add it under All clients first.
+          This site is not in the client roster; add it under All Clients first.
         </p>
       )}
     </section>

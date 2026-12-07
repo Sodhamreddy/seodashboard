@@ -174,7 +174,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
         <div className="gl">
           <div className="gl-h" style={{ color: '#1E40AF' }}>
             <span className="dotb" />
-            Best-performing channels
+            Top channels by sessions
           </div>
           <ul className="ins-l">
             {data.channels.length ? (
@@ -204,13 +204,21 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
     </>
   );
 
+  const rankingBasis =
+    data.positions.status !== 'live'
+      ? ''
+      : data.positions.source === 'SERP Agent'
+        ? ' · Google position compares SERP runs, not months'
+        : ' · Google position compares Search Console’s last 28 days with the 28 before';
   const allMetrics = (
-    <KzCard title="All metrics" sub={`${month.label} vs ${compare.label} · rankings compare SERP runs, not months`}>
+    <KzCard title="All metrics" sub={`${month.label} vs ${compare.label}${rankingBasis}`}>
       <KzMetricTable metrics={[...data.metrics, ...data.kpis.filter((k) => k.status !== 'live')]} curLabel={month.short} prevLabel={compare.short} />
     </KzCard>
   );
 
-  const live = data.metrics.filter(isLive);
+  /* The headline figures from every connected channel, not the first few website rows. */
+  const headline = data.kpis.filter(isLive);
+  const sources = [...new Set(data.metrics.filter(isLive).map((m) => m.source))];
   const executive = (
     <KzCard
       title={`Executive summary · ${month.label}`}
@@ -230,7 +238,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
         <p>{data.brief.text}</p>
       </div>
       <div className="q5" style={{ marginTop: 8 }}>
-        {live.slice(0, 5).map((m) => (
+        {headline.map((m) => (
           <div className="q" key={m.key}>
             <div className="q-n">{m.label}</div>
             <div className="q-t">
@@ -260,7 +268,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
           <ul>{(pack.answers.next.recs.length ? pack.answers.next.recs : ['Keep the current plan']).map((l) => <li key={l}>{l}</li>)}</ul>
         </div>
       </div>
-      <div className="ai-foot">Drafted automatically from {[data.traffic.status === 'live' && 'GA4', data.ads.status === 'live' && 'Google Ads', data.positions.status === 'live' && data.positions.source].filter(Boolean).join(', ') || 'no connected sources'}. Review before sending.</div>
+      <div className="ai-foot">Drafted automatically from {sources.join(', ') || 'no connected sources'}. Review before sending.</div>
     </KzCard>
   );
 

@@ -77,14 +77,6 @@ export function resolvePublicOrigin(request: Request): {
   };
 }
 
-/**
- * Whether a host can be reached from a browser. Exported so a server component
- * working from `headers()` can run the same check without a `Request`.
- */
-export function looksInternalHost(host: string) {
-  return INTERNAL_HOST.test(host.trim());
-}
-
 export function publicOrigin(request: Request): string {
   return resolvePublicOrigin(request).origin;
 }

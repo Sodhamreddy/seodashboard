@@ -7,7 +7,7 @@ import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/g
 import { buildDrafts, loadGmbRules } from '@/lib/providers/gmb-automation';
 import { getConnection, gmbScopeEnabled, hasBusinessScope } from '@/lib/providers/googleAuth';
 
-export const metadata: Metadata = { title: 'GMB Reviews Automation' };
+export const metadata: Metadata = { title: 'Review Replies' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -33,7 +33,7 @@ export default async function GmbReviewsPage() {
     return (
       <div className="space-y-6">
         <header>
-          <h1 className="text-2xl font-semibold leading-tight text-ink">GMB Reviews Automation</h1>
+          <h1 className="text-2xl font-semibold leading-tight text-ink">Review Replies</h1>
           <p className="mt-1.5 text-sm text-ink-secondary">
             Google Business Profile reviews for{' '}
             <span className="font-medium text-ink">{report.location.title}</span> — drafted replies,
@@ -65,35 +65,31 @@ export default async function GmbReviewsPage() {
     },
     {
       done: false,
-      title: 'Apply to Google for Business Profile API access',
+      title: 'Google approves this app for Business Profile',
       detail: (
         <>
-          This is the real gate, and the only one you cannot clear from here. Enabling the API in
-          Google Cloud is <em>not</em> sufficient — Google requires an approved application per
-          project, submitted through the Business Profile APIs request form. Approval typically
-          takes days to weeks. Until it lands, every call returns 403.
+          Google reviews a request for Business Profile access before any reviews can be read. It is
+          asked for once for the whole agency, and usually takes days to weeks.
         </>
       ),
     },
     {
       done: scopeEnabled,
-      title: 'Set ENABLE_GMB_SCOPE=true',
+      title: 'Business Profile is added to the Google sign-in',
       detail: (
         <>
-          Adds the <code className="font-mono">business.manage</code> scope to the consent screen.
-          It is off by default on purpose: that scope is a Google{' '}
-          <em>restricted</em> scope, and requesting it from an unapproved project can make the
-          consent screen warn or fail — which would take Search Console, Ads and GA4 down with it.
+          Your developer turns this on after Google approves. Turning it on earlier can stop the
+          Google sign-in working for Search Console, Google Analytics and Google Ads too.
         </>
       ),
     },
     {
       done: scopeGranted,
-      title: 'Reconnect Google to grant the scope',
+      title: 'Reconnect Google and allow Business Profile',
       detail: (
         <>
-          A refresh token never gains a scope retroactively, so this needs a fresh consent after
-          the flag is on.
+          In <Link href="/settings" className="underline underline-offset-2">Settings</Link>. The
+          existing sign-in cannot gain the new permission on its own.
         </>
       ),
     },
@@ -102,7 +98,7 @@ export default async function GmbReviewsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold leading-tight text-ink">GMB Reviews Automation</h1>
+        <h1 className="text-2xl font-semibold leading-tight text-ink">Review Replies</h1>
         <p className="mt-1.5 text-sm text-ink-secondary">
           Review monitoring and drafted replies for {domain}, via Google Business Profile.
         </p>
@@ -110,21 +106,21 @@ export default async function GmbReviewsPage() {
 
       {report && isGmbFailure(report) ? (
         <Note tone="warning" icon="alert">
-          <span className="font-semibold">Business Profile API returned an error.</span>{' '}
+          <span className="font-semibold">Google Business Profile returned an error.</span>{' '}
           {gmbFailureReason(report)}
         </Note>
       ) : (
         <Note tone="neutral" icon="info">
-          <span className="font-semibold">Not connected yet.</span> The code is in place — the
-          remaining steps are Google-side approvals, listed below.
+          <span className="font-semibold">Not connected yet.</span> Reviews appear here once the
+          steps below are done.
         </Note>
       )}
 
       <Card>
         <CardHeader
           icon="shield"
-          title="What this needs before it can run"
-          subtitle="Four steps, in order — the second is the long one"
+          title="What this needs first"
+          subtitle="Four steps, in order. The second takes longest."
         />
         <ol className="space-y-3">
           {steps.map((step, index) => (
@@ -142,7 +138,7 @@ export default async function GmbReviewsPage() {
               <div className="min-w-0">
                 <p className="text-xs font-medium text-ink">
                   {step.title}
-                  {step.done && <span className="ml-2 text-2xs text-status-good">done</span>}
+                  {step.done && <span className="ml-2 text-2xs text-status-good">Done</span>}
                 </p>
                 <p className="mt-0.5 text-2xs leading-relaxed text-ink-secondary">{step.detail}</p>
               </div>
@@ -162,7 +158,7 @@ export default async function GmbReviewsPage() {
       <EmptyState
         icon="sparkles"
         title="What you get once access is granted"
-        description="A reply queue sorted lowest-rating-first, star distribution and response rate, editable per-rating reply templates with {{reviewer}} and {{business}} placeholders, and one-press publishing. Replies are never posted automatically — drafting is automated, publishing stays a human action."
+        description="A reply queue with the lowest ratings first, the star mix and response rate, a reply template for each star rating that fills in the reviewer’s and the business’s names, and one-press publishing. Replies are drafted for you and never posted until you press Publish reply."
       />
     </div>
   );

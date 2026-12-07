@@ -23,7 +23,7 @@
 import { getGoogleAccessToken } from './googleAuth';
 
 // v22 was retired in late 2026: Google answers it with UNSUPPORTED_VERSION,
-// which the report turned into seeded data. v26 was the newest served on
+// which left every client's Google Ads not connected. v26 was the newest served on
 // 2026-12-01 (v27 → 404); re-run the probe above when this one is deprecated.
 const GOOGLE_ADS_API_VERSION = process.env.GOOGLE_ADS_API_VERSION?.trim() || 'v26';
 

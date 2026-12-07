@@ -87,7 +87,7 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
   const actions = [
     ...(cur.byKind.question.queries ? ['Answer the top questions in the table on the site, in plain question-and-answer form'] : []),
     ...(cur.byKind.assistant.queries ? [`Read the ${plural(cur.byKind.assistant.queries, 'assistant prompt', 'assistant prompts')} for what people ask an AI about this service`] : []),
-    'Run a grounded AI check from AI Overview to see whether AI answers cite the site',
+    'Run an AI check from AI Checks to see whether AI answers cite the site',
   ];
   const list = (lines: string[], empty: string, dot: string) => (
     <ul className="ins-l">

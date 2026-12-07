@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
 import { ChartFrame, SimpleTable } from '@/components/charts/ChartShell';
 import { TrendLine } from '@/components/charts/Charts';
 import { StatTile } from '@/components/ui/data';
@@ -14,14 +13,14 @@ import { number, relativeTime } from '@/lib/format';
 import { loadSerp } from '@/lib/providers/serp';
 import { compareSnapshots, serpTrend } from '@/lib/serp';
 
-export const metadata: Metadata = { title: 'SERP Agent' };
+export const metadata: Metadata = { title: 'Rank Checks' };
 export const dynamic = 'force-dynamic';
 
 /**
  * Where the SERP Agent's results are read.
  *
  * The agent runs elsewhere and pushes what it found. That makes this page
- * exact where Keyword Monitoring is averaged: Search Console reports a mean
+ * exact where Search Console is averaged: Search Console reports a mean
  * position across every impression over days, while the agent reports the
  * rank it actually saw, on one device, from one location, at one moment. Both
  * are useful and they answer different questions — so this is its own page
@@ -54,13 +53,6 @@ export default async function SerpPage() {
     ),
   ).filter((point) => point.averagePosition !== null);
 
-  const requestHeaders = headers();
-  const proto = requestHeaders.get('x-forwarded-proto')?.split(',')[0]?.trim() || 'http';
-  const host =
-    requestHeaders.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-    requestHeaders.get('host')?.trim();
-  const origin =
-    process.env.APP_ORIGIN?.trim() || (host ? `${proto}://${host}` : 'https://your-dashboard');
   const tokenSet = Boolean(process.env.AUTOMATION_INGEST_TOKEN?.trim());
 
   // Best first, unranked last — the order someone scans a rank report in.
@@ -71,12 +63,11 @@ export default async function SerpPage() {
   return (
     <div className="space-y-6">
       <header className="min-w-0">
-        <h1 className="text-2xl font-semibold leading-tight text-ink">SERP Agent</h1>
+        <h1 className="text-2xl font-semibold leading-tight text-ink">Rank Checks</h1>
         <p className="mt-1.5 max-w-3xl text-sm text-ink-secondary">
           Exact Google positions for <span className="font-medium text-ink">{domain}</span>, as
-          reported by the SERP Agent. Where Keyword Monitoring shows Search Console&rsquo;s averaged
-          position, this is the rank the agent actually saw on one device, from one place, at one
-          moment.
+          reported by the SERP Agent. Search Console gives one average across every searcher; this is
+          the rank the agent actually saw on one device, from one place, at one moment.
         </p>
       </header>
 
@@ -90,47 +81,19 @@ export default async function SerpPage() {
 
       {!latest ? (
         <Card>
-          <h2 className="text-sm font-semibold text-ink">Waiting for the first report</h2>
+          <h2 className="text-sm font-semibold text-ink">No SERP Agent runs yet</h2>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary">
-            The SERP Agent has not reported for this client yet. At the end of each run, have it
-            post its results here — one call per client:
+            The SERP Agent has not reported for this client yet. Its runs appear here and on Local
+            Rankings once it does; until then, Local Rankings shows Search Console&rsquo;s averaged
+            positions.
           </p>
-          <pre className="mt-3 overflow-x-auto rounded-lg border border-hairline bg-surface-sunken p-3 text-2xs leading-relaxed text-ink">
-            {`curl -X POST ${origin}/api/serp/runs \\
-  -H "authorization: Bearer $AUTOMATION_INGEST_TOKEN" \\
-  -H 'content-type: application/json' \\
-  -d '{
-    "domain": "${domain}",
-    "engine": "google",
-    "device": "desktop",
-    "location": "Detroit, MI",
-    "results": [
-      { "keyword": "24 hour home care", "position": 4, "url": "https://${domain}/care" },
-      { "keyword": "senior care near me", "position": null }
-    ]
-  }'`}
-          </pre>
-          <ul className="mt-3 space-y-1 text-2xs leading-relaxed text-ink-muted">
-            <li>
-              <span className="font-medium text-ink-secondary">position: null</span> means the agent
-              searched and the site was not in the results — that is recorded, not skipped.
-            </li>
-            <li>
-              <span className="font-medium text-ink-secondary">previousPosition</span> is optional;
-              send it if the agent tracks its own history and it will win over the stored diff.
-            </li>
-            <li>
-              <span className="font-medium text-ink-secondary">domain</span> must match a client on
-              the roster exactly.
-            </li>
-          </ul>
-          <div className="mt-3">
-            <Badge tone={tokenSet ? 'good' : 'warning'} icon={tokenSet ? 'check' : 'alert'}>
-              {tokenSet
-                ? 'Ingest token set — endpoint is accepting reports'
-                : 'AUTOMATION_INGEST_TOKEN not set — endpoint answers 503 until it is'}
-            </Badge>
-          </div>
+          {!tokenSet && (
+            <div className="mt-3">
+              <Badge tone="warning" icon="alert">
+                The SERP Agent connection is not set up on the server yet.
+              </Badge>
+            </div>
+          )}
         </Card>
       ) : (
         <>
@@ -212,7 +175,7 @@ export default async function SerpPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] border-collapse text-left text-xs">
                 <thead className="bg-surface-sunken">
-                  <tr className="text-2xs uppercase tracking-[0.06em] text-ink-secondary">
+                  <tr className="text-2xs font-semibold text-ink-secondary">
                     <th scope="col" className="px-5 py-2 font-semibold">Keyword</th>
                     <th scope="col" className="px-3 py-2 text-right font-semibold">Position</th>
                     <th scope="col" className="px-3 py-2 text-right font-semibold">Change</th>
@@ -253,9 +216,9 @@ export default async function SerpPage() {
                       </td>
                       <td className="tnum px-3 py-2.5 text-right">
                         {row.isNew ? (
-                          <Badge tone="good" icon={null}>new</Badge>
+                          <Badge tone="good" icon={null}>New</Badge>
                         ) : row.lost ? (
-                          <Badge tone="critical" icon={null}>lost</Badge>
+                          <Badge tone="critical" icon={null}>Lost</Badge>
                         ) : row.change === null || row.change === 0 ? (
                           <span className="text-ink-muted">—</span>
                         ) : (

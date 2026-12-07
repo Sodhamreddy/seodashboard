@@ -173,7 +173,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
     .sort((x, y) => x.cost! / x.conversions! - y.cost! / y.conversions!)[0];
   const wasted = campaigns.filter((c) => (c.cost ?? 0) > 0 && !c.conversions && c.type !== 'Video').slice(0, 2);
   const good = [
-    ...(best ? [`${best.name}: ${formatValue(best.conversions, 'dec')} conversions at ${money(best.cost! / best.conversions!)} each`] : []),
+    ...(best ? [`${best.name}: ${formatValue(best.conversions, 'dec')} ${best.conversions === 1 ? 'conversion' : 'conversions'} at ${money(best.cost! / best.conversions!)} each`] : []),
     ...brief.good,
   ].slice(0, 4);
   const watch = [...wasted.map((c) => `${c.name}: ${money(c.cost)} spent, 0 conversions`), ...brief.watch].slice(0, 4);

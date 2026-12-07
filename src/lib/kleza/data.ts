@@ -6,9 +6,9 @@
  * Agent's stored runs (or Search Console), AI answers from the stored Gemini
  * runs — scoped to one client from the roster and one reporting month.
  *
- * Seeded provider output is never shown here. These screens put a real
- * client's name above every number, so a provider without a live account
- * yields a `missing` metric carrying the provider's own explanation instead.
+ * These screens put a real client's name above every number, so a provider
+ * without a live account yields a `missing` metric carrying the provider's own
+ * explanation, never a stand-in figure.
  */
 import { loadClients, type Client } from '@/lib/clients';
 import { cookies } from 'next/headers';
@@ -35,7 +35,7 @@ import {
   yelpMetrics,
 } from './imported-metrics';
 import { loadImported, type ImportedView } from './imports';
-import { change, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
+import { change, fmt, fmtPrev, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import { lastFullMonth, resolvePeriod, shiftMonth, type Month, type Period } from './period';
 import {
   type AdsSource,
@@ -171,7 +171,7 @@ export type AdsByMonth = {
 };
 
 export async function loadAds(domain: string, months: Month[]): Promise<AdsByMonth> {
-  // Seeded campaigns are fiction; only a live account counts.
+  // Only a live account counts.
   const usable = (report: AdsReport) => report.available && report.provider.mode === 'live';
   // The account is part of the cache key, as the GA4 property is.
   const account = (await providerIdsFor(domain)).adsCustomerId ?? 'none';
@@ -194,8 +194,8 @@ export async function loadAds(domain: string, months: Month[]): Promise<AdsByMon
       ? ''
       : sample?.provider.note ||
         (sample && !sample.available
-          ? 'No Google Ads account is configured for this client. Set its customer id under Settings → Client integrations.'
-          : 'Google Ads is not connected; set ADS_PROVIDER=google with credentials to report live campaigns.'),
+          ? 'Google Ads is not set up for this client. Add its Google Ads account ID in Settings.'
+          : 'Google Ads is not connected.'),
     provider: live?.provider.provider ?? 'Google Ads',
     byKey: Object.fromEntries(months.map((month, i) => [month.key, usable(reports[i]) ? reports[i] : null])),
   };
@@ -249,7 +249,7 @@ export async function loadPositions(domain: string): Promise<Positions> {
       prev: prevAverage,
       series: lastThree.map((point) => point.averagePosition),
       seriesLabels: lastThree.map((point) => shortDay(point.date)),
-      prevLabel: 'Prev run',
+      prevLabel: 'Prev. run',
       at: latest.at,
       summary,
       rows,
@@ -281,7 +281,7 @@ export async function loadPositions(domain: string): Promise<Positions> {
       prev,
       series: [prev, value],
       seriesLabels: ['Previous', 'Latest'],
-      prevLabel: 'Prev period',
+      prevLabel: 'Prev.',
       at: keywords.generatedAt,
       summary: null,
       rows: [],
@@ -300,7 +300,7 @@ export async function loadPositions(domain: string): Promise<Positions> {
     prev: null,
     series: [],
     seriesLabels: [],
-    prevLabel: 'Prev run',
+    prevLabel: 'Prev. run',
     at: null,
     summary: null,
     rows: [],
@@ -425,14 +425,14 @@ export function adsMetrics(ads: AdsByMonth, period: Period): Record<string, Metr
   const m = (key: string, label: string, pick: (r: AdsReport) => number | null, format: MetricFormat = 'int', better: Metric['better'] = 'up') =>
     fromMonths(key, label, 'Google Ads', ads, pick, period, format, better);
   return {
-    impressions: m('impressions', 'Ads impressions', (r) => r.summary.impressions),
+    impressions: m('impressions', 'Google Ads impressions', (r) => r.summary.impressions),
     clicks: m('clicks', 'Google Ads clicks', (r) => r.summary.clicks),
-    ctr: m('ctr', 'Ads CTR', (r) => r.summary.ctr, 'pct'),
+    ctr: m('ctr', 'Google Ads CTR', (r) => r.summary.ctr, 'pct'),
     cpc: m('cpc', 'Avg. CPC', (r) => r.summary.cpc, 'money2', 'down'),
     // Spend is a budget decision, not an outcome: neither a win nor a concern.
-    spend: m('spend', 'Ads spend', (r) => r.summary.spend, 'money2', 'none'),
-    conversions: m('conversions', 'Ads conversions', (r) => r.summary.conversions, 'dec'),
-    calls: m('adsCalls', 'Ads phone calls', (r) => r.campaigns.reduce((sum, c) => sum + (c.phoneCalls ?? 0), 0)),
+    spend: m('spend', 'Google Ads spend', (r) => r.summary.spend, 'money2', 'none'),
+    conversions: m('conversions', 'Google Ads conversions', (r) => r.summary.conversions, 'dec'),
+    calls: m('adsCalls', 'Google Ads phone calls', (r) => r.campaigns.reduce((sum, c) => sum + (c.phoneCalls ?? 0), 0)),
     // The report's own cpa divides by max(1, conversions), which shows all of
     // a zero-conversion month's spend as its cost per conversion.
     cpa: m(
@@ -482,9 +482,9 @@ export const NOT_CONNECTED = {
   yelp: missing('yelpLeads', 'Yelp leads', 'Yelp Ads', 'Yelp Ads is not connected yet.'),
   gbp: missing(
     'gbpCalls',
-    'GBP calls',
+    'Business Profile calls',
     'Business Profile',
-    'Business Profile calls and visits need the Performance API, which is not connected yet.',
+    'Business Profile calls and visits come from the imported workbook; Google’s own figures are not connected yet.',
   ),
   social: missing('socialEng', 'Social engagements', 'Social', 'Social media accounts are not connected yet.'),
 };
@@ -532,7 +532,7 @@ export type OverviewData = {
 };
 
 /** A label mid-sentence: lower case, except acronyms and platform names ("CTR", "Google"). */
-const KEEP_CASE = new Set(['Google', 'Yelp', 'Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X', 'Meta']);
+const KEEP_CASE = new Set(['Google', 'Ads', 'Business', 'Profile', 'Yelp', 'Facebook', 'Instagram', 'LinkedIn', 'TikTok', 'YouTube', 'X', 'Meta']);
 const inSentence = (label: string) =>
   label
     .split(' ')
@@ -550,18 +550,21 @@ export function buildBrief(metrics: Metric[], period: Period): Brief {
   const good = scored.filter((e) => e.delta!.tone === 'good').sort((a, b) => magnitude(b) - magnitude(a));
   const bad = scored.filter((e) => e.delta!.tone === 'bad').sort((a, b) => magnitude(b) - magnitude(a));
   const line = (e: (typeof scored)[number]) => `${e.metric.label} ${movement(e.metric)}`;
+  /** "rose 52.6%", "fell 3.41 pts", "improved from 37.6 to 36.4": the direction in words, not "improved (71.4%)". */
+  const moved = (e: (typeof scored)[number]) => {
+    const amount = e.delta!.text.replace(/^[▲▼] /, '');
+    if (e.metric.format === 'pos') return `${e.delta!.tone === 'good' ? 'improved' : 'slipped'} from ${fmtPrev(e.metric)} to ${fmt(e.metric)}`;
+    if (amount === 'new') return `went from 0 to ${fmt(e.metric)}`;
+    return `${e.delta!.direction === 'up' ? 'rose' : 'fell'} ${amount}`;
+  };
 
   let text: string;
   if (!scored.length) {
     text = `No comparable figures for ${period.month.label} yet — connect a data source or pick another month.`;
   } else {
-    const parts: string[] = [];
-    if (good[0]) parts.push(`${inSentence(good[0].metric.label)} improved (${good[0].delta!.text.replace(/^[▲▼] /, '')})`);
-    if (good[1]) parts.push(`${inSentence(good[1].metric.label)} improved too`);
-    const head = parts.length ? `In ${period.month.label}, ${parts.join(' and ')}` : `In ${period.month.label}, nothing improved on ${period.compare.label}`;
-    const tail = bad[0]
-      ? `, while ${inSentence(bad[0].metric.label)} moved the wrong way (${bad[0].delta!.text.replace(/^[▲▼] /, '')}).`
-      : ' with no metric moving the wrong way.';
+    const parts = good.slice(0, 2).map((e) => `${inSentence(e.metric.label)} ${moved(e)}`);
+    const head = parts.length ? `In ${period.month.label}, ${parts.join(' and ')}` : `In ${period.month.label}, no headline figure improved on ${period.compare.label}`;
+    const tail = bad[0] ? `, while ${inSentence(bad[0].metric.label)} ${moved(bad[0])}.` : ', and nothing moved the wrong way.';
     text = head + tail;
   }
 

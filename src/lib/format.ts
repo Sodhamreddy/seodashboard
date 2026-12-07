@@ -28,13 +28,6 @@ export function percent(value: number, digits = 1) {
   return `${value.toFixed(digits)}%`;
 }
 
-export function signed(value: number, digits = 0) {
-  if (!Number.isFinite(value)) return '—';
-  const formatted = number(Math.abs(value), digits);
-  if (value === 0) return `±${formatted}`;
-  return `${value > 0 ? '+' : '−'}${formatted}`;
-}
-
 export function shortDate(iso: string) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
@@ -56,10 +49,6 @@ export function relativeTime(iso: string) {
   return formatter.format(Math.round(diffDays / 30), 'month');
 }
 
-export function truncate(value: string, max: number) {
-  return value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
-}
-
 /** Milliseconds → "1.24 s" / "820 ms". */
 /**
  * Machine timings — page-speed metrics like TTFB, LCP and TBT, where
@@ -69,23 +58,4 @@ export function truncate(value: string, max: number) {
 export function duration(ms: number) {
   if (!Number.isFinite(ms)) return '—';
   return ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`;
-}
-
-/**
- * Human durations — session length, time on page. "2m 24s", not "144.00 s".
- * Takes milliseconds so it drops in beside `duration`.
- */
-export function clockDuration(ms: number) {
-  if (!Number.isFinite(ms)) return '—';
-  const total = Math.max(0, Math.round(ms / 1000));
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return minutes > 0 ? `${minutes}m ${String(seconds).padStart(2, '0')}s` : `${seconds}s`;
-}
-
-export function bytes(value: number) {
-  if (!Number.isFinite(value)) return '—';
-  if (value < 1024) return `${value} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / 1024 / 1024).toFixed(2)} MB`;
 }

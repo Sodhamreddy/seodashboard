@@ -1,9 +1,9 @@
-import { adsProviderStatus, googleAdsConfig, type ProviderStatus } from '../env';
+import { googleAdsConfig, type ProviderStatus } from '../env';
 import { withTtlCache } from './cache';
 import { missingIdReason, providerIdsFor } from '../client-config';
 import { getConnection } from './googleAuth';
 import { formatCustomerId, microsToUnits, runGaql, type GaqlRow } from './googleAdsClient';
-import { floatBetween, intBetween, isoDaysAgo, makeRandom, todayUtc, walk } from './seed';
+import { isoDaysAgo, todayUtc } from './dates';
 
 export type CampaignStatus = 'enabled' | 'paused' | 'limited';
 
@@ -54,14 +54,9 @@ export type AdsReport = {
   rangeDays: number;
   provider: ProviderStatus;
   /**
-   * False when this client has no Google Ads account configured and seeding was
-   * therefore suppressed. Every figure below is zero in that case.
-   *
-   * The distinction matters because seeded ad data is not a harmless
-   * placeholder: a client that runs no paid media was being shown invented
-   * spend, campaigns and ROAS, and the budget-alert engine then fired real
-   * warnings about a fabricated budget. Zero is wrong-but-inert; $633 of spend
-   * on six campaigns that do not exist is actively misleading.
+   * False when there is no live data (no account for this client, no server
+   * access, or Google did not answer); `provider.note` says which. Every figure
+   * below is zero then, so callers must check this before showing any.
    */
   available: boolean;
   generatedAt: string;
@@ -93,22 +88,6 @@ export type AdsReport = {
   devices: { device: string; spend: number; conversions: number }[];
   searchTerms: { term: string; clicks: number; cost: number; conversions: number }[];
 };
-
-const CAMPAIGN_SEEDS: { name: string; channel: Campaign['channel']; weight: number }[] = [
-  { name: 'Brand — Exact', channel: 'Search', weight: 0.9 },
-  { name: 'Non-Brand — Core Services', channel: 'Search', weight: 1.6 },
-  { name: 'Non-Brand — Local Intent', channel: 'Search', weight: 1.2 },
-  { name: 'Performance Max — All Services', channel: 'Performance Max', weight: 1.4 },
-  { name: 'Competitor Conquesting', channel: 'Search', weight: 0.7 },
-  { name: 'Remarketing — Display', channel: 'Display', weight: 0.5 },
-];
-
-const SEARCH_TERMS = [
-  'home care near me', 'in home senior care cost', 'best caregiver agency',
-  '24 hour care at home', 'respite care services', 'dementia home care',
-  'private duty nursing rates', 'elderly companion care', 'home health aide hire',
-  'live in caregiver cost', 'senior care agency reviews', 'post surgery home care',
-];
 
 /** Google's advertising_channel_type enum -> this app's narrower channel union. */
 const CHANNEL_MAP: Record<string, Campaign['channel']> = {
@@ -149,8 +128,7 @@ const DEVICE_LABELS: Record<string, string> = {
 
 /**
  * Live Google Ads report — 6 parallel GAQL queries mapped into `AdsReport`.
- * Queries and gotchas are documented in API-INTEGRATION.md §7; the short
- * version: cost/budget/CPC fields are micros, `conversions_value` is NOT
+ * Gotchas: cost/budget/CPC fields are micros, `conversions_value` is NOT
  * (it's already in account currency), and CTR / impression share come back
  * as fractions (0.0499) rather than percentages.
  *
@@ -370,12 +348,9 @@ async function fetchLiveAdsReport(
 }
 
 /**
- * Google Ads report — live when `ADS_PROVIDER=google` plus all five
- * `GOOGLE_ADS_*` credentials are set (see `adsProviderStatus`), seeded
- * otherwise. A live fetch that fails for any reason (bad token, developer
- * token not yet approved, wrong customer id, network) falls back to seeded
- * data rather than crashing the page — the failure reason is surfaced in
- * `provider.note` instead of being swallowed.
+ * Google Ads report for one client. Live data only: without server access, an
+ * account ID for this client or a Google answer, it returns an empty report
+ * whose `provider.note` says what is missing.
  */
 export async function getAdsReport(
   domainInput: string,
@@ -405,7 +380,7 @@ export async function getAdsReport(
 /**
  * A structurally complete report with every figure at zero.
  *
- * Returned instead of seeded data when no Ads account is configured. Keeping the
+ * Returned whenever live data is not available. Keeping the
  * full shape means consumers that have not been taught to check `available`
  * render zeros rather than crashing — wrong but inert, which is the safe
  * failure here.
@@ -452,241 +427,37 @@ async function buildAdsReport(
   rangeDays: number,
   window?: { from: string; to: string },
 ): Promise<AdsReport> {
-  const provider = adsProviderStatus();
-  const config = googleAdsConfig();
+  const off = (note: string) => emptyAdsReport(domain, rangeDays, { mode: 'off', provider: 'Google Ads', note });
 
-  /*
-   * The Ads customer id is per client. It used to come straight from
-   * `GOOGLE_ADS_CUSTOMER_ID`, one global value, so every client on the roster
-   * reported the first client's campaigns and spend. `providerIdsFor` returns
-   * the client's own id and only falls back to the env var while a single
-   * client exists.
-   */
+  const config = googleAdsConfig();
+  if ((process.env.ADS_PROVIDER ?? '').toLowerCase() !== 'google' || !config.developerToken || !config.clientId || !config.clientSecret) {
+    return off('Google Ads access is not set up on the server yet.');
+  }
+
+  // The account ID is per client, so one client's spend never shows under another's name.
   const ids = await providerIdsFor(domain);
   const customerId = ids.adsCustomerId ?? '';
+  if (!customerId) return off(missingIdReason('Google Ads', ids, 'Google Ads account ID'));
 
-  /*
-   * Readiness is resolved here rather than in `adsProviderStatus()` because a
-   * Google account connected through the UI satisfies the refresh-token
-   * requirement, and that lives in an async store the sync env helper cannot
-   * see. Everything else is still a plain env check.
-   */
-  if ((process.env.ADS_PROVIDER ?? '').toLowerCase() === 'google') {
-    const connected = (await getConnection()).connected;
-    const missing = [
-      !config.developerToken && 'GOOGLE_ADS_DEVELOPER_TOKEN',
-      !config.clientId && 'GOOGLE_ADS_CLIENT_ID',
-      !config.clientSecret && 'GOOGLE_ADS_CLIENT_SECRET',
-      !customerId && missingIdReason('Google Ads', ids, 'Google Ads customer ID'),
-      !config.refreshToken && !connected && 'GOOGLE_ADS_REFRESH_TOKEN (or connect a Google account in Settings)',
-    ].filter(Boolean) as string[];
+  const connected = (await getConnection()).connected;
+  if (!config.refreshToken && !connected) return off('Connect a Google account that can see this Ads account in Settings.');
 
-    if (missing.length === 0) {
-      // `adsProviderStatus()` can only read env vars, so when a connected Google
-      // account is what satisfies the refresh-token requirement it still reports
-      // "seeded" with a stale "missing GOOGLE_ADS_REFRESH_TOKEN" note. Correct
-      // the whole status here, not just the mode, or callers surface
-      // contradictory state (mode: live, provider: seeded).
-      provider.mode = 'live';
-      provider.provider = connected ? 'Google Ads API (connected account)' : 'Google Ads API';
-      provider.note = '';
-      try {
-        return await fetchLiveAdsReport(domain, customerId, rangeDays, window, provider);
-      } catch (error) {
-        provider.mode = 'seed';
-        const raw = error instanceof Error ? error.message : 'Unknown error.';
-
-        // Two setup failures dominate, and Google's wording buries the fix.
-        let hint = '';
-        if (/has not been used in project|is disabled/i.test(raw)) {
-          hint =
-            ' → The Google Ads API is not enabled in your Google Cloud project. Enable it once at console.cloud.google.com → APIs & Services → Library → "Google Ads API" → Enable.';
-        } else if (/developer token/i.test(raw)) {
-          hint =
-            ' → Check GOOGLE_ADS_DEVELOPER_TOKEN. A token with Test access only works against Google test accounts, not a live account.';
-        } else if (/login-customer-id|USER_PERMISSION_DENIED/i.test(raw)) {
-          hint =
-            ' → Set GOOGLE_ADS_LOGIN_CUSTOMER_ID to the manager (MCC) account id when reading a client account.';
-        }
-
-        provider.note = `Google Ads live fetch failed — showing seeded data. ${raw}${hint}`;
-      }
-    } else {
-      provider.mode = 'seed';
-      provider.note = `ADS_PROVIDER=google but still missing: ${missing.join(', ')}.`;
+  const provider: ProviderStatus = { mode: 'live', provider: 'Google Ads', note: '' };
+  try {
+    return await fetchLiveAdsReport(domain, customerId, rangeDays, window, provider);
+  } catch (error) {
+    const raw = error instanceof Error ? error.message : 'Unknown error.';
+    // Two setup failures dominate, and Google's wording buries the fix.
+    let hint = '';
+    if (/has not been used in project|is disabled/i.test(raw)) {
+      hint = ' The Google Ads API is not enabled in the Google Cloud project yet.';
+    } else if (/developer token/i.test(raw)) {
+      hint = ' The Google Ads developer token has test access only, which cannot read a live account.';
+    } else if (/login-customer-id|USER_PERMISSION_DENIED/i.test(raw)) {
+      hint = ' This account is reached through a manager account, and the manager account ID is not set on the server.';
     }
+    return off(`Google Ads did not answer. ${raw}${hint}`);
   }
-
-  /*
-   * No account for this client: report nothing rather than inventing a campaign
-   * set. Only enforced once the roster holds more than one client — a
-   * single-client or fresh install keeps the seeded demo, where there is no
-   * other business for the numbers to be mistaken for.
-   */
-  if (!customerId && ids.multiClient) {
-    return emptyAdsReport(domain, rangeDays, {
-      mode: 'seed',
-      provider: 'Google Ads',
-      note: missingIdReason('Google Ads', ids, 'Google Ads customer ID'),
-    });
-  }
-
-  const random = makeRandom(`ads:${domain}:${rangeDays}`);
-  const accountScale = floatBetween(random, 0.6, 2.4);
-
-  // ── Daily series ────────────────────────────────────────────────────
-  const baseDailySpend = 180 * accountScale;
-  const spendSeries = walk(random, {
-    start: baseDailySpend,
-    steps: rangeDays,
-    drift: floatBetween(random, -1.2, 2.4),
-    volatility: baseDailySpend * 0.45,
-    min: baseDailySpend * 0.25,
-    max: baseDailySpend * 2.1,
-  });
-
-  const daily = spendSeries.map((spend, index) => {
-    const cpc = floatBetween(random, 2.4, 9.5);
-    const clicks = Math.max(1, Math.round(spend / cpc));
-    const conversionRate = floatBetween(random, 0.03, 0.14);
-    return {
-      date: isoDaysAgo(rangeDays - 1 - index),
-      spend: Number(spend.toFixed(2)),
-      clicks,
-      conversions: Number((clicks * conversionRate).toFixed(1)),
-    };
-  });
-
-  const totalSpend = daily.reduce((sum, day) => sum + day.spend, 0);
-  const totalClicks = daily.reduce((sum, day) => sum + day.clicks, 0);
-  const totalConversions = daily.reduce((sum, day) => sum + day.conversions, 0);
-  const totalImpressions = Math.round(totalClicks / floatBetween(random, 0.035, 0.085));
-  // Value per conversion sized so blended ROAS lands in a believable
-  // 1.5×–6× band rather than the double digits.
-  const conversionValue = totalConversions * floatBetween(random, 90, 340);
-
-  // Compare against the previous equal-length window.
-  const previousSpend = totalSpend * floatBetween(random, 0.78, 1.18);
-  const previousConversions = totalConversions * floatBetween(random, 0.72, 1.24);
-
-  // ── Campaign split ──────────────────────────────────────────────────
-  const totalWeight = CAMPAIGN_SEEDS.reduce((sum, seed) => sum + seed.weight, 0);
-  const currentDay = todayUtc().getUTCDate();
-
-  const campaigns: Campaign[] = CAMPAIGN_SEEDS.map((seed, index) => {
-    const share = seed.weight / totalWeight;
-    const spend = totalSpend * share * floatBetween(random, 0.85, 1.15);
-    const cpc = floatBetween(random, seed.channel === 'Search' ? 2.8 : 1.1, seed.channel === 'Search' ? 11 : 4.5);
-    const clicks = Math.max(1, Math.round(spend / cpc));
-    const impressions = Math.round(clicks / floatBetween(random, 0.03, 0.12));
-    const conversions = Number((clicks * floatBetween(random, 0.02, 0.16)).toFixed(1));
-    const value = conversions * floatBetween(random, 80, 360);
-    const dailyBudget = Math.round((spend / rangeDays) * floatBetween(random, 1.05, 1.45));
-    const status: CampaignStatus =
-      index === CAMPAIGN_SEEDS.length - 1 ? 'paused' : index === 1 ? 'limited' : 'enabled';
-    // Same rule as the live path: a paused campaign carries no month budget.
-    const activeThisMonth = status !== 'paused';
-
-    return {
-      id: `camp-${index}`,
-      name: seed.name,
-      channel: seed.channel,
-      status,
-      dailyBudget,
-      spend: Number(spend.toFixed(2)),
-      impressions,
-      clicks,
-      conversions,
-      conversionValue: Number(value.toFixed(2)),
-      ctr: Number(((clicks / impressions) * 100).toFixed(2)),
-      cpc: Number(cpc.toFixed(2)),
-      cpa: conversions > 0 ? Number((spend / conversions).toFixed(2)) : 0,
-      roas: spend > 0 ? Number((value / spend).toFixed(2)) : 0,
-      impressionShare: Number(floatBetween(random, 22, 88).toFixed(1)),
-      spendMtd: Number(((spend / rangeDays) * currentDay * floatBetween(random, 0.9, 1.1)).toFixed(2)),
-      budgetMonthly: activeThisMonth ? dailyBudget * daysInCurrentMonth() : 0,
-      activeThisMonth,
-    };
-  });
-
-  const monthlyBudget = campaigns.reduce((sum, campaign) => sum + campaign.budgetMonthly, 0);
-  const spendMtd = campaigns.reduce((sum, campaign) => sum + campaign.spendMtd, 0);
-
-  return {
-    domain,
-    available: true,
-    // Prefer the configured account so the header matches .env.local even
-    // while the figures below are seeded.
-    customerId: customerId
-      ? formatCustomerId(customerId)
-      : `${intBetween(random, 100, 999)}-${intBetween(random, 100, 999)}-${intBetween(random, 1000, 9999)}`,
-    rangeDays,
-    provider,
-    generatedAt: new Date().toISOString(),
-    summary: {
-      spend: Number(totalSpend.toFixed(2)),
-      spendDelta: Number((((totalSpend - previousSpend) / previousSpend) * 100).toFixed(1)),
-      clicks: totalClicks,
-      impressions: totalImpressions,
-      ctr: Number(((totalClicks / totalImpressions) * 100).toFixed(2)),
-      cpc: Number((totalSpend / totalClicks).toFixed(2)),
-      conversions: Number(totalConversions.toFixed(1)),
-      conversionsDelta: Number(
-        (((totalConversions - previousConversions) / previousConversions) * 100).toFixed(1),
-      ),
-      cpa: Number((totalSpend / Math.max(1, totalConversions)).toFixed(2)),
-      conversionValue: Number(conversionValue.toFixed(2)),
-      roas: Number((conversionValue / totalSpend).toFixed(2)),
-      monthlyBudget: Number(monthlyBudget.toFixed(2)),
-      spendMtd: Number(spendMtd.toFixed(2)),
-    },
-    daily,
-    campaigns,
-    conversionsByCampaign: campaigns
-      .map((campaign) => ({
-        name: campaign.name,
-        conversions: campaign.conversions,
-        spend: campaign.spend,
-      }))
-      .sort((a, b) => b.conversions - a.conversions),
-    devices: (['Mobile', 'Desktop', 'Tablet'] as const).map((device, index) => {
-      const share = [0.58, 0.36, 0.06][index];
-      return {
-        device,
-        spend: Number((totalSpend * share).toFixed(2)),
-        conversions: Number((totalConversions * share * floatBetween(random, 0.85, 1.2)).toFixed(1)),
-      };
-    }),
-    searchTerms: SEARCH_TERMS.slice(0, 10)
-      .map((term) => {
-        const clicks = intBetween(random, 8, 240);
-        return {
-          term,
-          clicks,
-          cost: Number((clicks * floatBetween(random, 2.2, 9)).toFixed(2)),
-          conversions: Number((clicks * floatBetween(random, 0.01, 0.15)).toFixed(1)),
-        };
-      })
-      .sort((a, b) => b.cost - a.cost),
-  };
-}
-
-/** Days remaining in the current calendar month, inclusive of today. */
-export function daysLeftInMonth() {
-  const today = todayUtc();
-  const daysInMonth = new Date(
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  return daysInMonth - today.getUTCDate() + 1;
-}
-
-export function daysElapsedInMonth() {
-  return todayUtc().getUTCDate();
-}
-
-export function daysInCurrentMonth() {
-  const today = todayUtc();
-  return new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 0)).getUTCDate();
 }
 
 /** First and last day of the current calendar month, as YYYY-MM-DD (UTC). */
@@ -730,7 +501,7 @@ export type AdsMonthRow = {
 
 /**
  * Account totals for every month in a range, in one GAQL query. Live data
- * only: without a configured live account it says why instead of seeding.
+ * only: without a configured live account it says why.
  */
 export async function getAdsMonthly(
   domainInput: string,
@@ -739,7 +510,7 @@ export async function getAdsMonthly(
 ): Promise<{ ok: true; rows: AdsMonthRow[] } | { ok: false; note: string }> {
   const domain = domainInput.replace(/^www\./, '').toLowerCase();
   if ((process.env.ADS_PROVIDER ?? '').toLowerCase() !== 'google') {
-    return { ok: false, note: 'Google Ads is not set to live (ADS_PROVIDER=google).' };
+    return { ok: false, note: 'Google Ads access is not set up on the server yet.' };
   }
   const ids = await providerIdsFor(domain);
   if (!ids.adsCustomerId) {

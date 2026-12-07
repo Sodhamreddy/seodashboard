@@ -214,7 +214,7 @@ async function resolveLocation(domain: string): Promise<
     }
     return {
       kind: 'no-location',
-      detail: `The location id configured for ${domain} (${override}) is not among the ${locations.length} locations this account manages.`,
+      detail: `The location ID saved for ${domain} (${override}) is not among the ${locations.length} locations this account manages.`,
     };
   }
 
@@ -223,7 +223,7 @@ async function resolveLocation(domain: string): Promise<
   if (ids.multiClient) {
     return {
       kind: 'no-location',
-      detail: `Several clients are saved, so a location is not guessed from the business name. Set the Business Profile location ID for ${domain} under Settings → Client integrations.`,
+      detail: `Several clients are saved, so a location is not guessed from the business name. Add the Business Profile location ID for ${domain} in Settings.`,
     };
   }
 
@@ -237,7 +237,7 @@ async function resolveLocation(domain: string): Promise<
 
   return {
     kind: 'no-location',
-    detail: `This account manages ${locations.length} locations and none clearly matches ${domain}. Set GMB_LOCATION_ID to choose one.`,
+    detail: `This account manages ${locations.length} locations and none clearly matches ${domain}. Add the location ID for this client in Settings.`,
   };
 }
 
@@ -374,9 +374,9 @@ export function gmbFailureReason(failure: GmbFailure) {
     case 'not-connected':
       return 'Google account is not connected. Connect it in Settings first.';
     case 'scope-missing':
-      return 'The Google connection lacks the Business Profile scope. Reconnect Google in Settings to grant it.';
+      return 'The Google account has not allowed Business Profile. Reconnect it in Settings and allow Business Profile.';
     case 'not-allowlisted':
-      return 'Google has not granted this project access to the Business Profile API. Unlike the other integrations, enabling the API is not enough — access must be requested and approved by Google, which typically takes days to weeks.';
+      return 'Google has not approved this app for Business Profile yet. Approval is requested from Google and usually takes days to weeks.';
     case 'no-account':
       return failure.detail;
     case 'no-location':

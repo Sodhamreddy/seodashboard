@@ -51,7 +51,7 @@ export function KzChannelGrid({ grid }: { grid: ChannelGrid }) {
               <th key={`${m.key}u`} className="num sh-first">Users</th>,
               <th key={`${m.key}s`} className="num">Sessions</th>,
               <th key={`${m.key}b`} className="num">Bounce rate</th>,
-              <th key={`${m.key}e`} className="num">E.Rate</th>,
+              <th key={`${m.key}e`} className="num">Eng. rate</th>,
             ])}
           </tr>
         </thead>
@@ -325,7 +325,7 @@ export function KzPlatformSummary({ sheet, month, prev }: { sheet: PlatformSheet
             <th>{sheet.platform}</th>
             <th className="num">{sheet.measure}</th>
             <th className="num">Engagements</th>
-            <th className="num">E.Rate</th>
+            <th className="num">Eng. rate</th>
             <th className="num">Followers</th>
           </tr>
         </thead>
@@ -379,7 +379,7 @@ export function KzPlatformPosts({ sheet, limit }: { sheet: PlatformSheet; limit?
             {hasReach && <th className="num">{sheet.measure}</th>}
             <th className="num">{sheet.platform === 'X (Twitter)' ? 'Likes' : 'Reactions'}</th>
             <th className="num">Engagements</th>
-            {hasReach && <th className="num">E.Rate</th>}
+            {hasReach && <th className="num">Eng. rate</th>}
           </tr>
         </thead>
         <tbody>
@@ -420,7 +420,7 @@ export function KzBoostTable({ sheet, month }: { sheet: PlatformSheet; month: Mo
         <thead>
           <tr>
             <th colSpan={4} className="sh-month sh-left">
-              {sheet.platform === 'Instagram' ? 'Insta' : 'Fb'} boost ads · {month.label}
+              Boosted posts · {month.label}
             </th>
           </tr>
           <tr>

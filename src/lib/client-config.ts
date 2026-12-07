@@ -85,8 +85,5 @@ export function missingIdReason(
   ids: ClientProviderIds,
   field: string,
 ) {
-  if (ids.multiClient) {
-    return `${provider} has no account configured for ${ids.domain}. Set its ${field} under Settings → Client integrations — with more than one client saved, the environment variable is ignored so one client's data can never appear under another's name.`;
-  }
-  return `${provider} has no account configured. Set ${field} for ${ids.domain} under Settings → Client integrations.`;
+  return `${provider} is not set up for ${ids.domain}. Add its ${field} in Settings.`;
 }

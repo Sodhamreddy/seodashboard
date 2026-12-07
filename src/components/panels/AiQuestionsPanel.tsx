@@ -155,8 +155,8 @@ export function AiQuestionsPanel({
       <div className="space-y-5 border-t border-hairline p-5">
         {checker.running && (
           <Note tone="neutral" icon="clock">
-            <span className="font-semibold">{checker.status}</span> Each question is a live, grounded
-            answer; on the free Gemini tier the run waits out rate limits, so twelve questions take two
+            <span className="font-semibold">{checker.status}</span> Each question is a live answer
+            that uses Google Search; on the free Gemini tier the run waits out rate limits, so twelve questions take two
             to three minutes. You can leave this page — the check keeps running.
           </Note>
         )}
@@ -175,9 +175,8 @@ export function AiQuestionsPanel({
 
         {!configured ? (
           <Note tone="neutral" icon="info">
-            <span className="font-semibold">Needs Gemini.</span> Add{' '}
-            <code className="font-mono">GEMINI_API_KEY</code> and restart — the same key generates the
-            questions and checks them.
+            <span className="font-semibold">Gemini is not set up on the server yet.</span> It writes
+            the questions and checks them.
           </Note>
         ) : !set ? (
           <Note tone="neutral" icon="sparkles">
@@ -235,7 +234,7 @@ export function AiQuestionsPanel({
                   note="Among the domains cited, when cited"
                 />
                 <div className="rounded-lg border border-hairline px-3 py-2.5">
-                  <p className="text-2xs uppercase tracking-[0.06em] text-ink-muted">Mention rate over time</p>
+                  <p className="text-2xs font-medium text-ink-muted">Mention rate over time</p>
                   {trend.length > 1 ? (
                     <div className="mt-1.5">
                       <Sparkline values={trend.map(rate)} width={150} height={30} />
@@ -359,7 +358,7 @@ export function AiQuestionsPanel({
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
     <div className="rounded-lg border border-hairline px-3 py-2.5">
-      <p className="text-2xs uppercase tracking-[0.06em] text-ink-muted">{label}</p>
+      <p className="text-2xs font-medium text-ink-muted">{label}</p>
       <p className="tnum mt-1 text-xl font-semibold leading-none text-ink">{value}</p>
       <p className="mt-1.5 text-2xs leading-snug text-ink-muted">{note}</p>
     </div>
@@ -370,26 +369,26 @@ function Verdict({ result }: { result: AiKeywordResult }) {
   if (result.error) {
     return (
       <Badge tone="critical" icon="alert">
-        failed
+        Failed
       </Badge>
     );
   }
   if (result.mentioned && result.cited) {
     return (
       <Badge tone="good" icon="check">
-        named · cited #{result.position}
+        Named · cited #{result.position}
       </Badge>
     );
   }
   if (result.cited) {
-    return <Badge tone="good" icon={null}>cited #{result.position}</Badge>;
+    return <Badge tone="good" icon={null}>Cited #{result.position}</Badge>;
   }
   if (result.mentioned) {
-    return <Badge tone="accent" icon={null}>named</Badge>;
+    return <Badge tone="accent" icon={null}>Named</Badge>;
   }
   return (
     <Badge tone="neutral" icon={null}>
-      not mentioned
+      Not mentioned
     </Badge>
   );
 }

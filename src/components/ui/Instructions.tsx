@@ -52,39 +52,3 @@ export function Instructions({
     </section>
   );
 }
-
-/**
- * The banner that sits directly above generated code, saying exactly where the
- * snippet goes. Separate from `Instructions` so it can be repeated next to each
- * output block without re-stating the whole workflow.
- */
-export function PasteTarget({
-  where,
-  detail,
-  tone = 'accent',
-}: {
-  where: ReactNode;
-  detail?: ReactNode;
-  tone?: 'accent' | 'warning';
-}) {
-  return (
-    <div
-      className={cx(
-        'flex items-start gap-2.5 rounded-lg border px-3 py-2.5',
-        tone === 'warning'
-          ? 'border-transparent bg-tint-warning'
-          : 'border-[color:var(--accent-soft)] bg-accent-soft',
-      )}
-    >
-      <Icon
-        name="target"
-        size={15}
-        className={cx('mt-0.5 shrink-0', tone === 'warning' ? 'text-status-warning' : 'text-accent')}
-      />
-      <div className="min-w-0 text-xs leading-relaxed">
-        <p className="font-semibold text-ink">{where}</p>
-        {detail && <p className="mt-0.5 text-ink-secondary">{detail}</p>}
-      </div>
-    </div>
-  );
-}

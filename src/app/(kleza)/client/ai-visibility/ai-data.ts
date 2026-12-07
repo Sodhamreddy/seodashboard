@@ -32,13 +32,13 @@ export function engineStates(store: AiVisibilityStore, mode: AiRunMode): EngineS
     const run = mode === 'questions' ? store.questions?.[engine.id] : store[engine.id];
     if (run) return { id: engine.id, label: engine.label, state: 'run', run, reason: '' };
     if (!engineConfigured(engine.id)) {
-      return { id: engine.id, label: engine.label, state: 'not-configured', reason: `Not configured — set ${engine.env} on the server.` };
+      return { id: engine.id, label: engine.label, state: 'not-configured', reason: engine.id === 'gemini' ? 'Gemini checks are not set up on the server yet.' : `${engine.label} checks are not available yet. Checks run on Gemini for now.` };
     }
     // Only Gemini has an adapter today (runAiVisibility refuses the others).
     if (engine.id !== 'gemini') {
-      return { id: engine.id, label: engine.label, state: 'no-adapter', reason: 'Key set, but no adapter yet — only Gemini is wired.' };
+      return { id: engine.id, label: engine.label, state: 'no-adapter', reason: `${engine.label} checks are not available yet. Checks run on Gemini for now.` };
     }
-    return { id: engine.id, label: engine.label, state: 'no-run', reason: 'Configured, but no check has run yet.' };
+    return { id: engine.id, label: engine.label, state: 'no-run', reason: 'Ready, but no check has run yet.' };
   });
 }
 

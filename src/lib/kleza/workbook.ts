@@ -25,7 +25,7 @@ export const SECTION_LABEL: Record<SectionKey, string> = {
   ads: 'Google Ads',
   yelp: 'Yelp Ads',
   social: 'Social Media',
-  serp: 'SERP · Local Rankings',
+  serp: 'Local Rankings',
   aiVisibility: 'AI Visibility',
   aiSerp: 'AI SERP',
 };
@@ -856,7 +856,7 @@ function parseSocial(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarn
     if (a && b && a.amount != null && a.amount === b.amount && a.likes === b.likes) {
       warn({
         severity: 'low',
-        issue: `FB Ads values are identical for ${monthLong(adMonths[i - 1])} and ${monthLong(adMonths[i])}${b.currency ? `, and in ${b.currency}` : ''}.`,
+        issue: `Facebook ads figures are identical for ${monthLong(adMonths[i - 1])} and ${monthLong(adMonths[i])}${b.currency ? `, and in ${b.currency}` : ''}.`,
         resolution: 'Check the sheet; shown as recorded',
       });
     }

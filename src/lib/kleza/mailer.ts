@@ -40,7 +40,7 @@ export function smtpSettings() {
     alwaysCc: parseEmails(process.env.REPORT_CC),
     ready: missing.length === 0,
     /** Phrased as the fix. */
-    note: missing.length ? `Email is not set up: add ${missing.join(', ')} to .env.local and restart.` : '',
+    note: missing.length ? 'Report email is not set up on the server yet.' : '',
   };
 }
 

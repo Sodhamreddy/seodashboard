@@ -223,7 +223,7 @@ async function wrongSite(id: string, name: string, domain: string, known: Ga4Pro
     : `No property this Google account can read measures ${domain}.`;
   return {
     kind: 'wrong-site',
-    detail: `GA4 property ${name} (${id}), set on the client record, measures ${[...new Set(sites)].join(', ')}, not ${domain}, so its traffic is not shown. ${suggestion} Set the right one under Settings → Client integrations → GA4 property ID.`,
+    detail: `GA4 property ${name} (${id}), set on the client record, measures ${[...new Set(sites)].join(', ')}, not ${domain}, so its traffic is not shown. ${suggestion} Pick the right property for this client in Settings.`,
   };
 }
 
@@ -324,7 +324,7 @@ export async function resolveGa4Property(
   if (candidates.length === 0) {
     return {
       kind: 'no-property',
-      detail: `None of the ${properties.length} GA4 properties match ${domain}. Set GA4_PROPERTY_ID to pick one.`,
+      detail: `None of the ${properties.length} Google Analytics properties match ${domain}. Pick one for this client in Settings.`,
     };
   }
   if (candidates.length === 1) {
@@ -507,16 +507,16 @@ export async function getGa4Report(
 export function ga4FailureReason(failure: Ga4Failure) {
   switch (failure.kind) {
     case 'not-connected':
-      return 'Google account is not connected. Connect it in Settings to pull GA4 traffic.';
+      return 'The Google account is not connected. Connect it in Settings.';
     case 'scope-missing':
-      return 'The Google connection predates GA4 support and lacks the Analytics scope. Reconnect Google in Settings to grant it.';
+      return 'The Google account has not allowed Google Analytics. Reconnect it in Settings and allow Google Analytics.';
     case 'api-disabled':
-      return 'The Google Analytics Data API is not enabled on this Google Cloud project. Enable it, then reload.';
+      return 'Google Analytics is not enabled for this app in Google Cloud yet.';
     case 'no-property':
     case 'wrong-site':
       return failure.detail;
     default:
-      return `GA4 request failed — ${failure.detail}`;
+      return `Google Analytics did not answer. ${failure.detail}`;
   }
 }
 

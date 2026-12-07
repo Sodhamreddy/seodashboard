@@ -9,8 +9,6 @@
  *
  * Otherwise from Search Console, which reports one averaged position per query
  * across every searcher's location, last 28 days against the 28 before.
- *
- * Seeded keyword data is never used: a `seed` report is treated as no data.
  */
 import { getKeywordReport, type KeywordReport } from '@/lib/providers/keywords';
 import { loadSerp } from '@/lib/providers/serp';
@@ -170,7 +168,7 @@ function fromSerp(snapshots: SerpSnapshot[], tracked: { keyword: string; locatio
     rows,
     trend: dayList.slice(-12).map(([day, positions]) => ({ label: shortDay(day), average: mean(positions) })),
     buckets: dayList.slice(-4).map(([day, positions]) => bucketsOf(shortDay(day), positions)),
-    prevLabel: 'Previous run',
+    prevLabel: 'Prev. run',
     curLabel: 'Latest run',
     at: sorted[sorted.length - 1].at,
     runs: sorted.length,
@@ -211,7 +209,7 @@ function fromGsc(report: KeywordReport, tracked: number): Rankings {
       bucketsOf('Previous 28 days', rows.filter((row) => row.previous != null).map((row) => row.previous)),
       bucketsOf('Last 28 days', rows.map((row) => row.position)),
     ],
-    prevLabel: 'Prev 28 days',
+    prevLabel: 'Prev.',
     curLabel: 'Last 28 days',
     at: report.generatedAt,
     runs: 0,
@@ -234,18 +232,17 @@ export async function loadRankings(
     return fromGsc(report, tracked.length);
   }
 
-  // The provider's own reason, minus its "showing seeded data" clause — nothing seeded is shown here.
-  const why = report?.provider.note ? ` ${report.provider.note.replace(/\s*—\s*showing seeded data\.?/g, '.')}` : '';
+  const why = report?.provider.note ? ` ${report.provider.note}` : '';
   return {
     status: 'missing',
     source: 'SERP Agent',
     note: tracked.length
       ? `${tracked.length} keywords are tracked in Settings, but the SERP Agent has not reported a run for this client yet and Search Console has no ranking data for it.${why}`
-      : `The SERP Agent has not reported for this client yet and Search Console has no ranking data for it.${why} Add tracked keywords (Location | Keyword) in Settings, then run a check on the SERP page.`,
+      : `The SERP Agent has not reported for this client yet and Search Console has no ranking data for it.${why} Add tracked keywords (Location | Keyword) in Settings, then run them from Rank Checks.`,
     rows: [],
     trend: [],
     buckets: [],
-    prevLabel: 'Previous run',
+    prevLabel: 'Prev. run',
     curLabel: 'Latest run',
     at: null,
     runs: 0,

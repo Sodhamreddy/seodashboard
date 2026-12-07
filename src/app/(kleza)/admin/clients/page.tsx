@@ -11,7 +11,7 @@ import { ClientsHeader } from './ClientsHeader';
 import { ClientsTable } from './ClientsTable';
 import { agencyTotal, loadClientRow, type AgencyTotal, type ClientRow, type Connection } from './load';
 
-export const metadata: Metadata = { title: 'Admin · All clients' };
+export const metadata: Metadata = { title: 'All Clients · Kleza Reports' };
 export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
@@ -118,8 +118,8 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
       <>
         {header}
         <KzNotConnected title="No clients yet" action={{ href: '/admin/import', label: 'Import Excel' }}>
-          Add a client with its name and website (Add client, above), then connect its GA4 property and Google Ads account in
-          Settings.
+          Add a client with its name and website (Add client, above), then set its Google Analytics property and Google Ads account
+          in Settings.
         </KzNotConnected>
       </>
     );
@@ -131,7 +131,7 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
     organic: agencyTotal(rows, (r) => r.organic, 'organic', 'Organic sessions', 'GA4', 'int'),
     clicks: agencyTotal(rows, (r) => r.clicks, 'clicks', 'Google Ads clicks', 'Google Ads', 'int'),
     spend: agencyTotal(rows, (r) => r.spend, 'spend', 'Google Ads spend', 'Google Ads', 'money2', 'none'),
-    conversions: agencyTotal(rows, (r) => r.conversions, 'conversions', 'Ads conversions', 'Google Ads', 'dec'),
+    conversions: agencyTotal(rows, (r) => r.conversions, 'conversions', 'Google Ads conversions', 'Google Ads', 'dec'),
   };
   const liveClients = rows.filter((row) => row.status !== 'No data').length;
   const needsReview = rows.filter((row) => row.status === 'Needs review').length;
@@ -327,9 +327,9 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
           </table>
         </div>
         <p className="foot-note" style={{ margin: '10px 0 0' }}>
-          <span className="pill green">green</span> reporting · <span className="pill amber">amber</span> account id saved but no
-          figures came back · <span className="pill gray">gray</span> not set up. GA4 and Google Ads ids are set per client under
-          Settings → Client integrations; rankings come from the SERP Agent or Search Console; AI checks run from AI Visibility.
+          <span className="pill green">green</span> reporting · <span className="pill amber">amber</span> account ID saved but no
+          figures came back · <span className="pill gray">gray</span> not set up. Each client’s Google Analytics and Google Ads accounts are
+          set in Settings; rankings come from the SERP Agent or Search Console; AI checks run from AI Checks.
         </p>
       </KzCard>
 
@@ -404,7 +404,7 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
     <>
       {header}
       <KzScreen
-        title="All clients"
+        title="All Clients"
         subtitle={`${month.label} vs ${compare.label} · totals include live data only`}
         notes={notes}
         views={['Clients', 'Agency metrics', 'Operations']}

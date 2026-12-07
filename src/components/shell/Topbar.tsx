@@ -1,10 +1,10 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Badge, cx } from '@/components/ui/primitives';
-import { MODE_LABEL, navItemFor } from '@/lib/nav';
+import { cx } from '@/components/ui/primitives';
+import { navItemFor } from '@/lib/nav';
 import { OPEN_PALETTE_EVENT } from './CommandPalette';
 import { DomainSwitcher } from './DomainSwitcher';
 import { KzSidebar } from '@/components/kleza/KzSidebar';
@@ -106,7 +106,7 @@ export function Topbar({ domain, username }: { domain: string; username: string 
           .filter(Boolean)
           .slice(-1)[0]
           .replace(/[-_]+/g, ' ')
-          .replace(/\w/g, (character) => character.toUpperCase());
+          .replace(/\b\w/g, (character) => character.toUpperCase());
 
   return (
     <>
@@ -132,18 +132,6 @@ export function Topbar({ domain, username }: { domain: string; username: string 
               <h1 className="truncate text-lg font-semibold leading-tight text-ink">
                 {item?.label ?? fallbackTitle}
               </h1>
-              {/* Hidden on narrow screens so the page title keeps its room —
-                  each panel repeats its data-mode as an in-page banner. */}
-              {item && (
-                <span className="hidden shrink-0 sm:inline-flex">
-                  <Badge
-                    tone={item.mode === 'real' ? 'good' : item.mode === 'partial' ? 'accent' : 'warning'}
-                    icon={item.mode === 'seed' ? 'alert' : item.mode === 'real' ? 'check' : 'info'}
-                  >
-                    {MODE_LABEL[item.mode]}
-                  </Badge>
-                </span>
-              )}
             </div>
             {item && <p className="mt-0.5 truncate text-xs text-ink-secondary">{item.blurb}</p>}
           </div>

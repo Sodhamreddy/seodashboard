@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   // Fail fast on what can be known now, rather than inside a background job.
   if (!engineConfigured(engine)) {
     return NextResponse.json(
-      { error: 'Gemini is not configured. Set GEMINI_API_KEY (or GOOGLE_API_KEY) and restart.' },
+      { error: 'Gemini checks are not set up on the server yet.' },
       { status: 400 },
     );
   }

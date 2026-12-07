@@ -85,9 +85,8 @@ export default function LoginPage() {
 
             {!readiness.ready && readiness.isProduction && (
               <p className="kl-alert" role="alert">
-                <b>Sign-in is not configured.</b> This deployment needs {readiness.missing.join('; ')}.
-                Set that in the server environment, then rebuild and restart. No one can sign in
-                until then.
+                <b>Sign-in is not set up on the server yet.</b> No one can sign in until your
+                developer finishes it.
               </p>
             )}
           </div>

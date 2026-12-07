@@ -32,7 +32,8 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
           <span className="pill gray">Not connected</span>
         </div>
         <div className="k-f">
-          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{metric.source}</span>
+          {/* What to do about it, when there is a note, rather than the source's name again. */}
+          <span style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{metric.note || metric.source}</span>
         </div>
       </div>
     );
@@ -52,7 +53,7 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
         <span>
           {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
         </span>
-        {delta && <KzDirection direction={delta.direction} tone={delta.tone} />}
+        {delta && <KzDirection direction={delta.direction} tone={delta.tone} rank={metric.format === 'pos'} />}
       </div>
     </div>
   );
@@ -60,12 +61,15 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
 
 /**
  * "↑ Up" / "↓ Down": which way the number moved against the comparison,
- * coloured by whether that is good for this metric — so a falling Google
- * position or bounce rate reads as a green "↓ Down".
+ * coloured by whether that is good for this metric — so a falling bounce
+ * rate reads as a green "↓ Down". With `rank`, a Google position reads as
+ * the ranking moves: 37.6 → 36.4 is a green "↑ Climbed".
  */
-export function KzDirection({ direction, tone }: { direction: 'up' | 'down' | 'flat'; tone: 'good' | 'bad' | 'flat' }) {
-  const path = direction === 'up' ? 'M12 19V5M5 12l7-7 7 7' : direction === 'down' ? 'M12 5v14M19 12l-7 7-7-7' : 'M5 12h14M13 6l6 6-6 6';
-  const word = direction === 'up' ? 'Up' : direction === 'down' ? 'Down' : 'No change';
+export function KzDirection({ direction, tone, rank = false }: { direction: 'up' | 'down' | 'flat'; tone: 'good' | 'bad' | 'flat'; rank?: boolean }) {
+  // A Google position going from 37.6 to 36.4 is a climb: the arrow and word follow the ranking, not the number.
+  const shown = rank && direction !== 'flat' ? (direction === 'down' ? 'up' : 'down') : direction;
+  const path = shown === 'up' ? 'M12 19V5M5 12l7-7 7 7' : shown === 'down' ? 'M12 5v14M19 12l-7 7-7-7' : 'M5 12h14M13 6l6 6-6 6';
+  const word = rank ? (shown === 'up' ? 'Climbed' : shown === 'down' ? 'Slipped' : 'No change') : shown === 'up' ? 'Up' : shown === 'down' ? 'Down' : 'No change';
   return (
     <span className={`k-dir ${tone}`}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

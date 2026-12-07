@@ -38,6 +38,7 @@ const KZ_ICON: Record<string, IconName> = {
   'Reports.dc.html': 'doc',
   'Admin.dc.html': 'layers',
   'Import.dc.html': 'upload',
+  Settings: 'settings',
 };
 
 /** The sidebar's screens come first: they are the app's main navigation. */
@@ -49,7 +50,6 @@ const KZ_ITEMS: NavItem[] = KZ_NAV.flatMap((group) =>
     group: group.label,
     blurb: `${group.label} · Kleza Reports`,
     tone: 'blue' as const,
-    mode: 'seed' as const,
   })),
 );
 
@@ -60,9 +60,8 @@ const EXTRA: NavItem[] = [
     label: 'Settings',
     icon: 'settings',
     group: 'Account',
-    blurb: 'Client integrations, Google connection and provider keys.',
+    blurb: 'Each client’s data sources, report email and keywords, and the Google account.',
     tone: 'blue',
-    mode: 'real',
   },
 ];
 
@@ -84,7 +83,8 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
 
-  const all = useMemo(() => [...KZ_ITEMS, ...NAV_ITEMS, ...EXTRA], []);
+  // Settings is in the sidebar now too: each destination listed once.
+  const all = useMemo(() => [...KZ_ITEMS, ...NAV_ITEMS, ...EXTRA].filter((item, i, list) => list.findIndex((other) => other.href === item.href) === i), []);
 
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();

@@ -8,7 +8,7 @@ import { engineConfigured, loadAiVisibility } from '@/lib/providers/aiVisibility
 import { getKeywordReport } from '@/lib/providers/keywords';
 import { MAX_KEYWORDS } from '@/lib/ai-visibility';
 
-export const metadata: Metadata = { title: 'AI Overview' };
+export const metadata: Metadata = { title: 'AI Checks' };
 export const dynamic = 'force-dynamic';
 
 /**
@@ -35,7 +35,7 @@ export default async function AiOverviewPage() {
   return (
     <div className="space-y-6">
       <header className="min-w-0">
-        <h1 className="text-2xl font-semibold leading-tight text-ink">AI Overview</h1>
+        <h1 className="text-2xl font-semibold leading-tight text-ink">AI Checks</h1>
         <p className="mt-1.5 max-w-3xl text-sm text-ink-secondary">
           Whether AI assistants recommend{' '}
           <span className="font-medium text-ink">{domain}</span>, measured two ways.{' '}

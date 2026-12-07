@@ -1,8 +1,8 @@
-import { rankProviderStatus, type ProviderStatus } from '../env';
+import type { ProviderStatus } from '../env';
 import { number } from '../format';
 import { withTtlCache } from './cache';
 import { getGscKeywordData } from './searchConsole';
-import { chance, floatBetween, intBetween, isoDaysAgo, makeRandom, pick } from './seed';
+import { isoDaysAgo } from './dates';
 
 export type SearchIntent = 'informational' | 'commercial' | 'transactional' | 'navigational';
 
@@ -51,11 +51,10 @@ export type KeywordReport = {
   provider: ProviderStatus;
   generatedAt: string;
   /**
-   * Which metrics are real. `gsc` means positions/clicks/impressions are
-   * measured but volume/difficulty/CPC are absent; `seed` means everything is
-   * generated. The UI adapts its columns and labels to this.
+   * `gsc`: positions, clicks and impressions are measured; volume, difficulty
+   * and CPC are absent. `none`: Search Console gave nothing, and the report is empty.
    */
-  source: 'gsc' | 'seed';
+  source: 'gsc' | 'none';
   /** The Search Console property the data came from, in `gsc` mode. */
   propertyUrl?: string;
   summary: {
@@ -87,20 +86,6 @@ export type KeywordReport = {
   /** Untracked keywords worth adding — the opportunity list, not the tracked set. */
   keywordSuggestions: KeywordSuggestion[];
 };
-
-const HEAD_TERMS = [
-  'home care services', 'in home care', 'senior care', 'elderly care services',
-  'caregiver agency', 'respite care', 'dementia care', 'live in care',
-  'personal care assistant', 'companion care', 'post surgery care', 'alzheimers care',
-  '24 hour home care', 'private duty nursing', 'hospice support', 'veterans home care',
-];
-const MODIFIERS = [
-  'near me', 'cost', 'reviews', 'agency', 'for seniors', 'prices', 'vs nursing home',
-  'checklist', 'benefits', 'medicare', 'at home', 'services', 'providers', 'guide',
-];
-const CITIES = ['austin', 'sacramento', 'columbus', 'fresno', 'palo alto', 'phoenix', 'tampa'];
-const LOCATIONS = ['United States', 'United States', 'Austin, TX', 'Sacramento, CA', 'Columbus, OH'];
-const QUESTION_PREFIXES = ['what is', 'how much does', 'how do i choose', 'is', 'when to consider'];
 
 function intentFor(keyword: string): SearchIntent {
   if (/\b(cost|price|prices|cheap|quote)\b/.test(keyword)) return 'transactional';
@@ -193,9 +178,6 @@ function buildGscReport(
   const totalImpressions = rows.reduce((sum, row) => sum + (row.impressions ?? 0), 0);
   const previousClicks = data.previous.reduce((sum, row) => sum + row.clicks, 0);
 
-  const weighted = rows.map((row) => ({ position: row.position, volume: row.impressions ?? 0 }));
-  const visibility = visibilityOf(weighted);
-
   // Week-over-week visibility from the weekly position history, impression-weighted
   // by each keyword's current impressions (GSC gives no per-week impressions here).
   const visibilityTrend = Array.from({ length: 12 }, (_, week) => ({
@@ -274,16 +256,10 @@ function buildGscReport(
 }
 
 /**
- * Rank-tracking report.
- *
- * Live from **Search Console Search Analytics** whenever the active domain maps
- * to a verified property on the connected Google account — real positions,
- * clicks, impressions and CTR, at no cost. Falls back to seeded data when there
- * is no connection, no matching property, or the call fails, with the reason
- * surfaced in `provider.note` rather than swallowed.
- *
- * A paid rank tracker (SE Ranking et al) would add search volume, difficulty and
- * CPC, plus per-device/per-location tracking, which Search Console cannot give.
+ * Rank-tracking report, live from Search Console Search Analytics: real
+ * positions, clicks, impressions and CTR for the client's verified property.
+ * Without a connection, a matching property or an answer, the report is empty
+ * and `provider.note` says why.
  */
 export async function getKeywordReport(
   domainInput: string,
@@ -302,215 +278,41 @@ async function buildKeywordReport(
   domain: string,
   options: { engine: 'google' | 'bing'; device: 'desktop' | 'mobile' },
 ): Promise<KeywordReport> {
-  const provider = rankProviderStatus();
-
-  if (provider.mode === 'live') {
-    provider.note = `${provider.provider} adapter is configured but the response mapper is not implemented yet — showing seeded data.`;
-    provider.mode = 'seed';
-  }
-
-  // Search Console first: free, already authorised, and genuinely measured.
-  if ((process.env.RANK_PROVIDER || 'gsc').toLowerCase() !== 'seed') {
-    try {
-      const data = await getGscKeywordData(domain);
-      if (data && data.current.length > 0) {
-        return buildGscReport(
-          domain,
-          data,
-          {
-            mode: 'live',
-            provider: 'Search Console',
-            note: '',
-          },
-          { engine: options.engine ?? 'google', device: options.device ?? 'desktop' },
-        );
-      }
-      provider.note = data
-        ? `Search Console has no query data for ${domain} in the last 28 days — showing seeded data.`
-        : `No verified Search Console property matches ${domain} — showing seeded data. Connect a Google account that owns it in Settings.`;
-    } catch (error) {
-      provider.note = `Search Console rank fetch failed — showing seeded data. ${
-        error instanceof Error ? error.message : 'Unknown error.'
-      }`;
+  let note: string;
+  try {
+    const data = await getGscKeywordData(domain);
+    if (data && data.current.length > 0) {
+      return buildGscReport(domain, data, { mode: 'live', provider: 'Search Console', note: '' }, options);
     }
+    note = data
+      ? `Search Console has no search data for ${domain} in the last 28 days.`
+      : `No Search Console property on the connected Google account matches ${domain}. Connect an account that owns it in Settings.`;
+  } catch (error) {
+    note = `Search Console did not answer. ${error instanceof Error ? error.message : ''}`.trim();
   }
-
-  const engine = options.engine ?? 'google';
-  const device = options.device ?? 'desktop';
-  const random = makeRandom(`keywords:${domain}:${engine}:${device}`);
-
-  // ── Keyword set ─────────────────────────────────────────────────────
-  const rows: KeywordRow[] = [];
-  const seen = new Set<string>();
-  const target = intBetween(random, 48, 90);
-
-  while (rows.length < target) {
-    const head = pick(random, HEAD_TERMS);
-    const shape = random();
-    const keyword =
-      shape < 0.35
-        ? head
-        : shape < 0.7
-          ? `${head} ${pick(random, MODIFIERS)}`
-          : `${head} ${pick(random, CITIES)}`;
-    if (seen.has(keyword)) continue;
-    seen.add(keyword);
-
-    const wordCount = keyword.split(' ').length;
-    const volume = Math.round(
-      floatBetween(random, 40, 8_000) / Math.max(1, wordCount - 1) + intBetween(random, 10, 260),
-    );
-    const difficulty = Math.round(
-      Math.min(94, Math.max(3, floatBetween(random, 12, 70) + (wordCount <= 2 ? 14 : -6))),
-    );
-
-    // Position 12 weeks of history, then read current/previous off the tail.
-    const historyLength = 12;
-    const ranks: (number | null)[] = [];
-    let current: number | null = chance(random, 0.86)
-      ? intBetween(random, 1, 78)
-      : null;
-    for (let week = 0; week < historyLength; week += 1) {
-      if (current === null) {
-        current = chance(random, 0.25) ? intBetween(random, 40, 95) : null;
-      } else {
-        const drift = intBetween(random, -4, 4) - (difficulty < 35 ? 1 : 0);
-        current = Math.max(1, Math.min(100, current + drift));
-        if (current >= 100 && chance(random, 0.4)) current = null;
-      }
-      ranks.push(current);
-    }
-
-    const position = ranks[ranks.length - 1];
-    const previousPosition = ranks[ranks.length - 2] ?? null;
-    const best = ranks.filter((rank): rank is number => rank !== null);
-
-    rows.push({
-      id: `kw-${rows.length}`,
-      keyword,
-      volume,
-      difficulty,
-      cpc: Number(floatBetween(random, 0.6, 18).toFixed(2)),
-      intent: intentFor(keyword),
-      position,
-      previousPosition,
-      bestPosition: best.length ? Math.min(...best) : 0,
-      // Positive change = moved up the SERP.
-      change:
-        position !== null && previousPosition !== null ? previousPosition - position : 0,
-      landingPath:
-        chance(random, 0.4)
-          ? '/'
-          : `/${keyword.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
-      engine,
-      device,
-      location: pick(random, LOCATIONS),
-      history: ranks,
-      updatedAt: isoDaysAgo(intBetween(random, 0, 2)),
-    });
-  }
-
-  // ── Suggestions ─────────────────────────────────────────────────────
-  // Same head-term pool as the tracked set, deliberately excluding anything
-  // already in `seen` — this is the opportunity list, not a duplicate of the
-  // table below it. Question-style phrasing gets called out since that shape
-  // usually maps to a blog post rather than a landing page.
-  const keywordSuggestions: KeywordSuggestion[] = [];
-  let suggestionAttempts = 0;
-
-  while (keywordSuggestions.length < 8 && suggestionAttempts < 200) {
-    suggestionAttempts += 1;
-    const head = pick(random, HEAD_TERMS);
-    const shape = random();
-    const keyword =
-      shape < 0.4
-        ? `${pick(random, QUESTION_PREFIXES)} ${head}`
-        : shape < 0.75
-          ? `${head} ${pick(random, MODIFIERS)}`
-          : `${head} ${pick(random, CITIES)}`;
-
-    if (seen.has(keyword) || keywordSuggestions.some((entry) => entry.keyword === keyword)) continue;
-
-    const wordCount = keyword.split(' ').length;
-    const volume = Math.round(
-      floatBetween(random, 40, 6_000) / Math.max(1, wordCount - 1) + intBetween(random, 10, 200),
-    );
-    const difficulty = Math.round(
-      Math.min(94, Math.max(3, floatBetween(random, 10, 60) + (wordCount <= 3 ? 10 : -8))),
-    );
-
-    keywordSuggestions.push({
-      keyword,
-      volume,
-      difficulty,
-      cpc: Number(floatBetween(random, 0.6, 16).toFixed(2)),
-      intent: intentFor(keyword),
-      reason: keyword.startsWith(QUESTION_PREFIXES.find((prefix) => keyword.startsWith(prefix)) ?? '\0')
-        ? 'Question keyword — a strong fit for a blog post'
-        : `Related to "${head}"`,
-    });
-  }
-
-  keywordSuggestions.sort((a, b) => b.volume - a.volume);
-
-  // ── Aggregates ──────────────────────────────────────────────────────
-  const ranked = rows.filter((row) => row.position !== null);
-  const positions = ranked.map((row) => row.position as number);
-
-  const visibilityTrend = Array.from({ length: 12 }, (_, week) => ({
-    date: isoDaysAgo((11 - week) * 7),
-    visibility: visibilityOf(
-      rows.map((row) => ({ position: row.history[week] ?? null, volume: row.volume ?? 0 })),
-    ),
-  }));
-
   return {
     domain,
-    provider,
+    provider: { mode: 'off', provider: 'Search Console', note },
     generatedAt: new Date().toISOString(),
-    source: 'seed',
+    source: 'none',
     summary: {
-      tracked: rows.length,
-      top3: rows.filter((row) => row.position !== null && row.position <= 3).length,
-      top10: rows.filter((row) => row.position !== null && row.position <= 10).length,
-      top100: ranked.length,
-      averagePosition: positions.length
-        ? Number((positions.reduce((sum, value) => sum + value, 0) / positions.length).toFixed(1))
-        : 0,
-      visibility: visibilityTrend[visibilityTrend.length - 1].visibility,
-      visibilityDelta: Number(
-        (
-          visibilityTrend[visibilityTrend.length - 1].visibility -
-          visibilityTrend[visibilityTrend.length - 2].visibility
-        ).toFixed(1),
-      ),
-      improved: rows.filter((row) => row.change > 0).length,
-      declined: rows.filter((row) => row.change < 0).length,
-      unchanged: rows.filter((row) => row.change === 0).length,
-      lostRankings: rows.filter((row) => row.position === null && row.previousPosition !== null)
-        .length,
+      tracked: 0,
+      top3: 0,
+      top10: 0,
+      top100: 0,
+      averagePosition: 0,
+      visibility: 0,
+      visibilityDelta: 0,
+      improved: 0,
+      declined: 0,
+      unchanged: 0,
+      lostRankings: 0,
     },
-    visibilityTrend,
-    distribution: DISTRIBUTION_DEFINITIONS.map((definition) => ({
-      bucket: definition.bucket,
-      count: rows.filter((row) => definition.test(row.position)).length,
-    })),
-    movers: [...rows]
-      .filter((row) => row.change !== 0)
-      .sort((a, b) => Math.abs(b.change) - Math.abs(a.change))
-      .slice(0, 10)
-      .map((row) => ({ keyword: row.keyword, change: row.change, position: row.position })),
-    intentMix: INTENTS
-      .map((intent) => {
-        const matching = rows.filter((row) => row.intent === intent);
-        return {
-          intent,
-          count: matching.length,
-          volume: matching.reduce((sum, row) => sum + (row.volume ?? 0), 0),
-        };
-      })
-      .filter((entry) => entry.count > 0),
-    keywords: rows.sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0)),
-    keywordSuggestions,
+    visibilityTrend: [],
+    distribution: [],
+    movers: [],
+    intentMix: [],
+    keywords: [],
+    keywordSuggestions: [],
   };
 }

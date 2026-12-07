@@ -70,7 +70,7 @@ export default async function ReportsPage({
         clientCount={data.ctx.clients.length}
         actions={
           <Link className="btn" href="/admin/clients">
-            All clients
+            All Clients
           </Link>
         }
       />

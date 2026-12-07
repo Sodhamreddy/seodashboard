@@ -115,7 +115,7 @@ export default async function YelpPage({
               <ul className="ins-l">
                 {brief.good.map((line) => (
                   <li key={line}>
-                    <span className="dotb" />
+                    <span className="dotg" />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -128,7 +128,7 @@ export default async function YelpPage({
               <ul className="ins-l">
                 {brief.watch.map((line) => (
                   <li key={line}>
-                    <span className="dotb" />
+                    <span className="dotr" />
                     <span>{line}</span>
                   </li>
                 ))}
@@ -141,7 +141,7 @@ export default async function YelpPage({
         </aside>
       </div>
 
-      <KzCard title="Yelp Ad Report" sub="As sent to the client · every imported month up to this one, as the workbook lays it out · green/red against the month before">
+      <KzCard title="Monthly report table" sub="As sent to the client (workbook tab “Yelp Ad Report”) · every imported month up to this one, as the workbook lays it out · green/red against the month before">
         <KzYelpTable
           rows={Object.keys(imported.yelp)
             .filter((key) => key <= month.key)
