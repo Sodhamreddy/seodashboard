@@ -14,7 +14,7 @@
  * up.
  */
 import type { ImportedView, ImportRef } from './imports';
-import { isRange, type Period } from './period';
+import { isRange, listLabel, monthOf, rangeOf, shiftMonth, type Period } from './period';
 import type { CampaignRow, ChannelRow, GbpLocation, GbpMonth, SocialMonthImport, SocialPlatform, YelpCall, YelpMonth } from './workbook';
 import type { SocialMonth } from '../providers/meta';
 
@@ -249,22 +249,48 @@ const COMBINE = {
   yelpCalls: (parts: YelpCall[][]) => parts.flat(),
 } as const;
 
+/** "Aug – Oct 2026" for months in a row, else "Feb 2026 · May 2026". */
+function monthsLabel(keys: string[]) {
+  const inARow = keys.every((key, i) => i === 0 || key === shiftMonth(keys[i - 1], -1));
+  return inARow ? rangeOf(keys[0], keys[keys.length - 1]).label : listLabel(keys.map(monthOf));
+}
+
+export type RangeSection = keyof typeof COMBINE;
+
 /**
  * The view with each range of the period added up, under the range's key,
  * where every month of it has figures. Months stay as they are, and the list
  * of imported months (`months`) is left alone.
+ *
+ * `partial` names sections a screen may show from only the months on record
+ * (Business Profile and Yelp, which no live source fills): the period's range
+ * then adds up those months, and its source says how many of how many. Such a
+ * range is not compared with anything, since a part against a whole would
+ * read as a fall. Reports leave `partial` out and stay strict.
  */
-export function withRanges(view: ImportedView, period: Pick<Period, 'month' | 'compare'>): ImportedView {
+export function withRanges(view: ImportedView, period: Pick<Period, 'month' | 'compare'>, options: { partial?: RangeSection[] } = {}): ImportedView {
   const ranges = [period.month, period.compare].filter(isRange);
   if (!ranges.length) return view;
+  const partly = new Set<RangeSection>();
   for (const range of ranges) {
-    for (const section of Object.keys(COMBINE) as (keyof typeof COMBINE)[]) {
+    for (const section of Object.keys(COMBINE) as RangeSection[]) {
       const byKey = view[section] as Record<string, unknown>;
-      const parts = range.months.map((key) => byKey[key]);
-      if (!parts.every((part) => part != null)) continue;
-      byKey[range.key] = (COMBINE[section] as (p: unknown[]) => unknown)(parts);
-      (view.from[section] ??= {})[range.key] = rangeRef(range.months.map((key) => view.from[section]?.[key]));
+      const have = range.months.filter((key) => byKey[key] != null);
+      const whole = have.length === range.months.length;
+      const isMonth = range.key === period.month.key;
+      // The comparison stays empty when the period itself is shown in part.
+      if (!isMonth && partly.has(section)) continue;
+      if (!whole && !(isMonth && have.length && options.partial?.includes(section))) continue;
+      byKey[range.key] = (COMBINE[section] as (p: unknown[]) => unknown)(have.map((key) => byKey[key]));
+      const ref = rangeRef(have.map((key) => view.from[section]?.[key]));
+      (view.from[section] ??= {})[range.key] = whole ? ref : { ...ref, partial: { have: have.length, of: range.months.length, months: monthsLabel(have) } };
+      if (!whole) partly.add(section);
     }
   }
   return view;
+}
+
+/** "3 of 12 months on record (Aug – Oct 2026)" for a range shown in part, else ''. */
+export function partialNote(ref: ImportRef | undefined) {
+  return ref?.partial ? `${ref.partial.have} of ${ref.partial.of} months on record (${ref.partial.months})` : '';
 }

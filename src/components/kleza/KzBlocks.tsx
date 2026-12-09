@@ -165,6 +165,19 @@ export function KzMetricTable({
 }
 
 /** The canvas's dashed empty state, phrased as the fix. */
+/** A range shown from only its months on record: which months, and that it is not compared. */
+export function KzPartial({ partial, compare }: { partial?: { have: number; of: number; months: string }; compare: string }) {
+  if (!partial) return null;
+  return (
+    <p className="foot-note" style={{ margin: 0 }}>
+      <span className="pill amber" style={{ marginRight: 8 }}>
+        {partial.have} of {partial.of} months on record
+      </span>
+      Totals cover {partial.months} only, so they are not compared with {compare}.
+    </p>
+  );
+}
+
 export function KzNotConnected({
   title,
   children,

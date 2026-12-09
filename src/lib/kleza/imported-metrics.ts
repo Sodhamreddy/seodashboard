@@ -34,6 +34,11 @@ function rangeGap(source: string, byKey: Record<string, unknown>, month: Month) 
   if (month.months.length < 2) return null;
   const missing = month.months.filter((key) => byKey[key] == null);
   if (!missing.length || missing.length === month.months.length) return null;
+  // Name whichever list is shorter: the months missing, or the few that are on record.
+  const present = month.months.filter((key) => byKey[key] != null);
+  if (missing.length > present.length) {
+    return `Only ${monthList(present)} of ${month.label} ${present.length === 1 ? 'has' : 'have'} ${source} figures, so the ${month.months.length} months cannot be added up.`;
+  }
   return `${monthList(missing)} ${missing.length === 1 ? 'has' : 'have'} no ${source} figures, so ${month.label} cannot be added up.`;
 }
 
@@ -193,8 +198,10 @@ export function adsImportMetrics(view: ImportedView, period: Period): Record<str
 export const costPerLead = (y: YelpMonth) => (y.spend != null && y.leads ? y.spend / y.leads : null);
 
 export function yelpMetrics(view: ImportedView, period: Period): Record<string, Metric> {
+  // A range shown from only its months on record says so on every figure.
+  const part = view.from.yelp?.[period.month.key]?.partial;
   const m = (key: string, label: string, pick: (r: YelpMonth) => number | null, format: MetricFormat = 'int', better: Metric['better'] = 'up') =>
-    importedMetric(key, label, 'Yelp Ads', view.yelp, pick, period, format, better);
+    importedMetric(key, part ? `${label} · ${part.have} of ${part.of} months` : label, 'Yelp Ads', view.yelp, pick, period, format, better);
   return {
     leads: m('yelpLeads', 'Yelp leads', (r) => r.leads),
     calls: m('yelpCalls', 'Yelp calls', (r) => r.calls),
@@ -223,7 +230,7 @@ export function gbpGap(view: ImportedView, month: Month) {
   const saved =
     rangeGap('Business Profile', view.gbp, month) ??
     (keys.length ? `${month.label} has no Business Profile figures; those on record run from ${span}.` : `No Business Profile figures are on record for ${month.label}.`);
-  const fix = 'Enter them under Data Import, or import a workbook that has them.';
+  const fix = month.months.length > 1 ? 'Enter the missing months under Data Import, or import workbooks that have them.' : 'Enter them under Data Import, or import a workbook that has them.';
   const live = view.gbpLive;
   if (!live) return `${saved} ${fix}`;
   if (live.state === 'live') return `${saved} Google’s own figures cover the last 13 complete months. ${fix}`;
@@ -232,8 +239,10 @@ export function gbpGap(view: ImportedView, month: Month) {
 }
 
 export function gbpMetrics(view: ImportedView, period: Period): Record<string, Metric> {
+  // A range shown from only its months on record says so on every figure.
+  const part = view.from.gbp?.[period.month.key]?.partial;
   const m = (key: string, label: string, pick: (r: GbpMonth) => number | null) => {
-    const metric = importedMetric(key, label, 'Business Profile', view.gbp, pick, period);
+    const metric = importedMetric(key, part ? `${label} · ${part.have} of ${part.of} months` : label, 'Business Profile', view.gbp, pick, period);
     return metric.status === 'live' ? metric : { ...metric, note: gbpGap(view, period.month) };
   };
   return {
@@ -325,8 +334,9 @@ export function provenance(ref: ImportRef | undefined) {
 }
 
 /** Where a month's figures came from, as a sentence: "Imported from …, uploaded 1 Dec 2026" or "Entered by hand on 8 Dec 2026 by admin". */
-export function fromNote(ref: ImportRef | undefined) {
+export function fromNote(ref: ImportRef | undefined): string {
   if (!ref) return '';
+  if (ref.partial) return `Only ${ref.partial.have} of ${ref.partial.of} months are on record (${ref.partial.months}) and added up, not compared. ${fromNote({ ...ref, partial: undefined })}`;
   if (ref.range) return `Added up from each month’s own figures (${ref.range})`;
   if (ref.live) return `From Google Business Profile, read ${savedDay(ref)}`;
   if (ref.entered && !ref.file) return `Entered by hand on ${savedDay(ref)}${ref.by ? ` by ${ref.by}` : ''}`;

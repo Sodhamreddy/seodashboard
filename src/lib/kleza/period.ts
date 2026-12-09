@@ -24,7 +24,7 @@ export type Month = {
   key: string;
   /** `October 2026`, or `Aug – Oct 2026`. */
   label: string;
-  /** `Oct`, or `Aug–Oct`. */
+  /** `Oct`, or `Aug–Oct 2026` (`Dec ’24–Nov ’25` across a new year) for a range. */
   short: string;
   /** First day, `2026-10-01`. */
   from: string;
@@ -86,7 +86,8 @@ export function rangeOf(fromKey: string, toKey: string): Month {
   return {
     key: `${fromKey}..${toKey}`,
     label: sameYear ? `${a.short} – ${b.short} ${toKey.slice(0, 4)}` : `${a.short} ${fromKey.slice(0, 4)} – ${b.short} ${toKey.slice(0, 4)}`,
-    short: `${a.short}–${b.short}`,
+    // With its year: a 12-month range and its comparison would otherwise both read "Dec–Nov".
+    short: sameYear ? `${a.short}–${b.short} ${toKey.slice(0, 4)}` : `${a.short} ’${fromKey.slice(2, 4)}–${b.short} ’${toKey.slice(2, 4)}`,
     from: a.from,
     to: b.to,
     months,

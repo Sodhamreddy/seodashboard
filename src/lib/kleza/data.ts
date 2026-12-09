@@ -612,7 +612,12 @@ export function warmOtherClients(ctx: ClientContext, period: Period) {
   })().finally(() => setTimeout(() => warming.delete(key), 30 * 60_000));
 }
 
-export async function loadOverview(period: Period, domain?: string | null): Promise<OverviewData> {
+/**
+ * `partial`: the Overview screen may show a Business Profile or Yelp range from
+ * only its months on record (labelled); reports, emails and the AI analyst
+ * leave it out and stay strict.
+ */
+export async function loadOverview(period: Period, domain?: string | null, options: { partial?: boolean } = {}): Promise<OverviewData> {
   const ctx = await loadClientContext(domain);
   const months = periodMonths(period);
   const [traffic, ads, positions, ai, social, imported] = await Promise.all([
@@ -621,7 +626,7 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
     loadSocial(ctx.domain, months),
-    loadImported(ctx.domain, { liveGbp: true }).then((view) => withRanges(view, period)),
+    loadImported(ctx.domain, { liveGbp: true }).then((view) => withRanges(view, period, options.partial ? { partial: ['gbp', 'yelp', 'yelpCalls'] } : {})),
   ]);
 
   const t = trafficMetrics(traffic, period);

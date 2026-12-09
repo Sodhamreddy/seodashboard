@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
@@ -30,7 +30,8 @@ export default async function YelpPage({
   const period = await clientPeriod(searchParams);
   const { month, compare } = period;
   const ctx = await loadClientContext();
-  const imported = withRanges(await loadImported(ctx.domain), period);
+  // A range missing months is shown from the months on record, labelled so (lib/kleza/ranges.ts).
+  const imported = withRanges(await loadImported(ctx.domain), period, { partial: ['yelp', 'yelpCalls'] });
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
   const upTo = lastMonthOf(month);
   const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=yelp&month=${upTo}`;
@@ -83,6 +84,7 @@ export default async function YelpPage({
 
   const summary = (
     <>
+      <KzPartial partial={imported.from.yelp?.[month.key]?.partial} compare={compare.label} />
       <div className="split">
         <KzChipCard
           title="Trend"
@@ -101,12 +103,12 @@ export default async function YelpPage({
             />,
           ]}
         />
-        <aside className="ins" aria-label="This month on Yelp">
+        <aside className="ins" aria-label={month.months.length > 1 ? 'The period on Yelp' : 'This month on Yelp'}>
           <div className="ins-h">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
-            This month on Yelp
+            {month.months.length > 1 ? 'The period on Yelp' : 'This month on Yelp'}
             <span className="pill amber" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>

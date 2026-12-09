@@ -26,7 +26,8 @@ export default async function BusinessProfilePage({
 }) {
   const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
-  const imported = withRanges(await loadImported(ctx.domain, { liveGbp: true }), period);
+  // A range missing months is shown from the months on record, labelled so (lib/kleza/ranges.ts).
+  const imported = withRanges(await loadImported(ctx.domain, { liveGbp: true }), period, { partial: ['gbp'] });
   const hasFigures = Object.keys(imported.gbp).length > 0;
   const ref = imported.from.gbp?.[period.month.key];
   const live = imported.gbpLive;

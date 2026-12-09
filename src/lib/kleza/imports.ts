@@ -68,7 +68,17 @@ export type ImportRecord = ImportSummary & { data: WorkbookData };
  * live (`live`, read at `uploadedAt`), or for a range added up from months of
  * several of those, which (`range`: "workbook, entered").
  */
-export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; live?: true; by?: string; range?: string };
+export type ImportRef = {
+  id: string;
+  file: string;
+  uploadedAt: string;
+  entered?: true;
+  live?: true;
+  by?: string;
+  range?: string;
+  /** A range shown from only the months on record: how many of how many, and which ("Aug – Oct 2026"). */
+  partial?: { have: number; of: number; months: string };
+};
 
 /** One month of figures entered on Data Import. */
 export type EnteredFigure<T> = {

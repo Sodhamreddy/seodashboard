@@ -8,7 +8,7 @@
  * Server component.
  */
 import Link from 'next/link';
-import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzKpiStrip, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
 import { fromNote, gbpGap, gbpMetrics, gbpSum, monthKeys } from '@/lib/kleza/imported-metrics';
@@ -54,6 +54,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <KzPartial partial={ref?.partial} compare={compare.label} />
       {/* The same cards as Overview: the month, its change, and the comparison month's figure. */}
       <KzKpiStrip
         compareShort={compare.short}
@@ -80,7 +81,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
             ]}
           />
         </KzCard>
-        <KzCard title="Locations reporting" sub={month.label}>
+        <KzCard title="Locations reporting" sub={ref?.partial?.months ?? month.label}>
           <ul className="ins-l" style={{ margin: 0 }}>
             {cur.locations.map((l, i) => (
               <li key={`${l.store}-${l.name}-${i}`}>

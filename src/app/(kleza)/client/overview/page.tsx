@@ -17,7 +17,7 @@ type Search = { month?: string | string[]; compare?: string | string[] };
 
 export default async function OverviewPage({ searchParams }: { searchParams?: Search }) {
   const period = await clientPeriod(searchParams);
-  const data = await loadOverview(period);
+  const data = await loadOverview(period, null, { partial: true });
   const pack = buildAnalyst(data);
   const { month, compare } = period;
   const byKey = Object.fromEntries(data.metrics.map((m) => [m.key, m])) as Record<string, Metric>;
@@ -255,13 +255,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
           <div className="ai-h" style={{ color: '#15803D' }}>
             Wins
           </div>
-          <ul>{(data.brief.good.length ? data.brief.good : ['None this month']).map((l) => <li key={l}>{l}</li>)}</ul>
+          <ul>{(data.brief.good.length ? data.brief.good : [month.months.length > 1 ? 'None in this period' : 'None this month']).map((l) => <li key={l}>{l}</li>)}</ul>
         </div>
         <div className="ai-sec">
           <div className="ai-h" style={{ color: '#B91C1C' }}>
             Areas of concern
           </div>
-          <ul>{(data.brief.watch.length ? data.brief.watch : ['None this month']).map((l) => <li key={l}>{l}</li>)}</ul>
+          <ul>{(data.brief.watch.length ? data.brief.watch : [month.months.length > 1 ? 'None in this period' : 'None this month']).map((l) => <li key={l}>{l}</li>)}</ul>
         </div>
         <div className="ai-sec">
           <div className="ai-h">Next steps</div>
