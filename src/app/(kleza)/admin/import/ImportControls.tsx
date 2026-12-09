@@ -1,8 +1,9 @@
 'use client';
 
 /**
- * Data Import's two controls: the workbook upload (drop or choose a file,
- * for the chosen client) and the per-upload Remove button. Both reload the
+ * Data Import's two workbook controls: the upload (drop or choose a file,
+ * for the client picked at the top of the screen) and the per-upload Remove
+ * button. Both reload the
  * server-rendered screen when they finish.
  */
 import { useRouter } from 'next/navigation';
@@ -10,16 +11,14 @@ import { useRef, useState, useTransition } from 'react';
 
 type Result = { ok: true; text: string } | { ok: false; text: string };
 
-export function ImportUploader({ clients, domain }: { clients: { name: string; domain: string }[]; domain: string }) {
+export function ImportUploader({ domain, clientName }: { domain: string; clientName: string }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [client, setClient] = useState(domain);
   const [file, setFile] = useState<File | null>(null);
   const [over, setOver] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [, startTransition] = useTransition();
-  const clientName = clients.find((c) => c.domain === client)?.name ?? client;
 
   function choose(next: File | null | undefined) {
     if (!next) return;
@@ -37,7 +36,7 @@ export function ImportUploader({ clients, domain }: { clients: { name: string; d
     setBusy(true);
     setResult(null);
     const body = new FormData();
-    body.set('domain', client);
+    body.set('domain', domain);
     body.set('file', file);
     const response = await fetch('/api/kleza/import', { method: 'POST', body }).catch(() => null);
     const data = (await response?.json().catch(() => null)) as
@@ -59,7 +58,7 @@ export function ImportUploader({ clients, domain }: { clients: { name: string; d
     if (input.current) input.current.value = '';
     // Show the new upload, for the client it was imported to.
     startTransition(() => {
-      router.replace(`/admin/import?client=${encodeURIComponent(client)}`);
+      router.replace(`/admin/import?client=${encodeURIComponent(domain)}`);
       router.refresh();
     });
   }
@@ -69,24 +68,8 @@ export function ImportUploader({ clients, domain }: { clients: { name: string; d
       <div className="card-h">
         <div>
           <h3>Upload workbook</h3>
-          <div className="card-sub">The monthly Excel report: GMB, Analytics, Google Ads, Yelp, Social, SERP and AI tabs</div>
+          <div className="card-sub">{clientName} · the monthly Excel report: GMB, Analytics, Google Ads, Yelp, Social, SERP and AI tabs</div>
         </div>
-        <label className="fld" style={{ minWidth: 220 }}>
-          <span>Client</span>
-          <select
-            value={client}
-            onChange={(event) => {
-              setClient(event.target.value);
-              router.replace(`/admin/import?client=${encodeURIComponent(event.target.value)}`);
-            }}
-          >
-            {clients.map((c) => (
-              <option key={c.domain} value={c.domain}>
-                {c.name} · {c.domain}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
       <div
         className={over ? 'imp-drop over' : 'imp-drop'}

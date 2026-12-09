@@ -7,19 +7,28 @@
  * month wins, so re-importing October replaces October and leaves August as
  * the earlier file had it.
  *
+ * Yelp Ads and Business Profile figures can also be entered on Data Import
+ * (typed in, or imported as a plain table), kept per client under
+ * `.data/figures/`. They merge in the same way: for each month, whichever was
+ * saved last, an upload or an entry, is shown.
+ *
  * Server-only.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { enteredFiguresPath, readJson, writeJson } from '../store';
 import {
   emptyWorkbookData,
   parseWorkbook,
   PARSER_VERSION,
+  type FigureSection,
+  type GbpMonth,
   type ImportWarning,
   type ParsedWorkbook,
   type SheetMapping,
   type WorkbookData,
+  type YelpMonth,
 } from './workbook';
 import { readWorkbook } from './xlsx';
 
@@ -44,8 +53,23 @@ export type ImportSummary = {
 
 export type ImportRecord = ImportSummary & { data: WorkbookData };
 
-/** Where a merged figure came from: the file and when it was uploaded. */
-export type ImportRef = { id: string; file: string; uploadedAt: string };
+/**
+ * Where a merged figure came from: the file and when it was uploaded. For
+ * figures entered on Data Import, `entered` is set, `file` is the table they
+ * were imported from ('' when typed in) and `uploadedAt` is when they were saved.
+ */
+export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; by?: string };
+
+/** One month of figures entered on Data Import. */
+export type EnteredFigure<T> = {
+  value: T;
+  savedAt: string;
+  savedBy: string;
+  /** The CSV or Excel file the figures were imported from; absent when typed in. */
+  file?: string;
+};
+
+export type EnteredFigures = { yelp: Record<string, EnteredFigure<YelpMonth>>; gbp: Record<string, EnteredFigure<GbpMonth>> };
 
 export type ImportedView = WorkbookData & {
   /** section → month → the upload it came from ('serp' and 'aiSerp' use key ''). */
@@ -146,11 +170,37 @@ export async function deleteImport(domain: string, id: string): Promise<boolean>
   return existed;
 }
 
-/** Every upload for a client merged: newest wins per section and month. */
-export async function loadImported(domain: string): Promise<ImportedView> {
-  const records = await readRecords(domain);
+export async function loadEntered(domain: string): Promise<EnteredFigures> {
+  const stored = await readJson<Partial<EnteredFigures>>(enteredFiguresPath(domain), {});
+  return { yelp: stored.yelp ?? {}, gbp: stored.gbp ?? {} };
+}
+
+/**
+ * Saves a section's months for a client; a null month removes its entry, so
+ * that month falls back to the workbook (or to nothing).
+ */
+export async function saveEntered(
+  domain: string,
+  section: FigureSection,
+  months: Record<string, YelpMonth | GbpMonth | null>,
+  savedBy: string,
+  file?: string,
+) {
+  const figures = await loadEntered(domain);
+  const target = figures[section] as Record<string, EnteredFigure<YelpMonth | GbpMonth>>;
+  const savedAt = new Date().toISOString();
+  for (const [month, value] of Object.entries(months)) {
+    if (value == null) delete target[month];
+    else target[month] = { value, savedAt, savedBy, ...(file ? { file } : {}) };
+  }
+  await writeJson(enteredFiguresPath(domain), figures);
+}
+
+function merge(records: ImportRecord[], entered: EnteredFigures): ImportedView {
   const view: ImportedView = { ...emptyWorkbookData(), from: {}, months: [], latest: null };
   const monthly = ['gbp', 'analytics', 'ads', 'yelp', 'yelpCalls', 'social'] as const;
+  // "section month" → when the figures shown were saved, so a later entry or upload wins.
+  const savedAt: Record<string, string> = {};
   for (const record of records) {
     const ref: ImportRef = { id: record.id, file: record.file, uploadedAt: record.uploadedAt };
     for (const section of monthly) {
@@ -158,6 +208,7 @@ export async function loadImported(domain: string): Promise<ImportedView> {
       for (const [month, value] of Object.entries(source ?? {})) {
         (view[section] as Record<string, unknown>)[month] = value;
         (view.from[section] ??= {})[month] = ref;
+        savedAt[`${section} ${month}`] = record.uploadedAt;
       }
     }
     if (record.data.serp) {
@@ -169,6 +220,13 @@ export async function loadImported(domain: string): Promise<ImportedView> {
       view.from.aiSerp = { '': ref };
     }
   }
+  for (const section of ['yelp', 'gbp'] as const) {
+    for (const [month, entry] of Object.entries(entered[section])) {
+      if ((savedAt[`${section} ${month}`] ?? '') > entry.savedAt) continue;
+      (view[section] as Record<string, unknown>)[month] = entry.value;
+      (view.from[section] ??= {})[month] = { id: 'entered', file: entry.file ?? '', uploadedAt: entry.savedAt, entered: true, by: entry.savedBy };
+    }
+  }
   view.months = [
     ...new Set([...Object.keys(view.gbp), ...Object.keys(view.analytics), ...Object.keys(view.ads), ...Object.keys(view.yelp), ...Object.keys(view.social)]),
   ].sort();
@@ -178,4 +236,33 @@ export async function loadImported(domain: string): Promise<ImportedView> {
     view.latest = summary;
   }
   return view;
+}
+
+/** Every upload and entry for a client merged: the latest saved wins per section and month. */
+export async function loadImported(domain: string): Promise<ImportedView> {
+  const [records, entered] = await Promise.all([readRecords(domain), loadEntered(domain)]);
+  return merge(records, entered);
+}
+
+/** A month as Data Import's figure editor shows it. */
+export type FigureMonth<T> = {
+  month: string;
+  value: T;
+  from: ImportRef;
+  /** An upload also has this month: removing the entry shows the upload's figures. */
+  inWorkbook: boolean;
+};
+
+/** A section's months for the figure editor, newest first. */
+export async function loadFigureMonths(domain: string, section: 'yelp'): Promise<FigureMonth<YelpMonth>[]>;
+export async function loadFigureMonths(domain: string, section: 'gbp'): Promise<FigureMonth<GbpMonth>[]>;
+export async function loadFigureMonths(domain: string, section: FigureSection): Promise<FigureMonth<YelpMonth | GbpMonth>[]> {
+  const [records, entered] = await Promise.all([readRecords(domain), loadEntered(domain)]);
+  const view = merge(records, entered);
+  const uploaded = new Set(records.flatMap((record) => Object.keys(record.data[section] ?? {})));
+  const byMonth = view[section] as Record<string, YelpMonth | GbpMonth>;
+  return Object.keys(byMonth)
+    .sort()
+    .reverse()
+    .map((month) => ({ month, value: byMonth[month], from: view.from[section]![month], inWorkbook: uploaded.has(month) }));
 }

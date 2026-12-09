@@ -1,14 +1,15 @@
 /**
  * Business Profile · Calls & visits from the monthly workbook's GMB Report
- * tab: the trend, then its table (each month's locations with phone calls and
- * website visits, newest month first, as the tab lays them out).
+ * tab or entered on Data Import: the trend, then the table (each month's
+ * locations with phone calls and website visits, newest month first, as the
+ * tab lays them out).
  * Server component.
  */
 import Link from 'next/link';
 import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
-import { gbpSum, importGap, provenance } from '@/lib/kleza/imported-metrics';
+import { fromNote, gbpSum, importGap } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import { change } from '@/lib/kleza/metrics';
 import { monthOf, type Period } from '@/lib/kleza/period';
@@ -23,16 +24,16 @@ function Delta({ value, prev }: { value: number | null; prev: number | null }) {
 export function ImportedGbp({ view, period, domain }: { view: ImportedView; period: Period; domain: string }) {
   const { month } = period;
   const cur = view.gbp[month.key];
+  const enterHref = `/admin/import?client=${encodeURIComponent(domain)}&view=gbp&month=${month.key}`;
   if (!cur) {
     return (
-      <KzNotConnected title={`No calls or visits for ${month.label}`} action={{ href: `/admin/import?client=${encodeURIComponent(domain)}`, label: 'Open Data Import' }}>
+      <KzNotConnected title={`No calls or visits for ${month.label}`} action={{ href: enterHref, label: 'Enter figures' }}>
         {importGap('Business Profile', view.gbp, month)}
       </KzNotConnected>
     );
   }
   const history = Object.keys(view.gbp).sort().reverse();
   const trail = period.trail.filter((t) => view.gbp[t.key]);
-  const file = view.from.gbp?.[month.key];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -50,14 +51,18 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
         <KzCard title="Locations reporting" sub={month.label}>
           <ul className="ins-l" style={{ margin: 0 }}>
-            {cur.locations.map((l) => (
-              <li key={l.store}>
+            {cur.locations.map((l, i) => (
+              <li key={`${l.store}-${l.name}-${i}`}>
                 <span className="dotb" />
                 <span>
                   <b>{l.name || l.store}</b>
-                  <span className="muted"> · {l.store}</span>
-                  <br />
-                  <span className="muted">{l.address}</span>
+                  {l.name && l.store && <span className="muted"> · {l.store}</span>}
+                  {l.address && (
+                    <>
+                      <br />
+                      <span className="muted">{l.address}</span>
+                    </>
+                  )}
                 </span>
               </li>
             ))}
@@ -65,7 +70,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
       </div>
 
-      <KzCard title="Monthly report table" sub={`As sent to the client (workbook tab “GMB Report”) · ${file?.file ?? 'imported workbook'} · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
+      <KzCard title="Monthly report table" sub={`Laid out as in the workbook’s GMB Report tab · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
         <div className="tbl-wrap">
           <table className="tbl sh-grid">
             <thead>
@@ -98,7 +103,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </div>
       </KzCard>
 
-      <KzCard title="Monthly history" sub="Every imported month, newest first">
+      <KzCard title="Monthly history" sub="Every month on record, newest first">
         <div className="tbl-wrap">
           <table className="tbl">
             <thead>
@@ -135,7 +140,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       </KzCard>
 
       <p className="foot-note" style={{ margin: 0 }}>
-        From {provenance(view.from.gbp?.[month.key])} · <Link href={`/admin/import?client=${encodeURIComponent(domain)}`}>Data Import</Link>
+        {fromNote(view.from.gbp?.[month.key])} · <Link href={enterHref}>Edit figures</Link>
       </p>
     </div>
   );

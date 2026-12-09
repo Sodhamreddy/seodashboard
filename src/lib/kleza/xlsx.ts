@@ -227,3 +227,50 @@ export function readWorkbook(buffer: Buffer): Sheet[] {
   if (!sheets.length) throw new WorkbookError('The workbook has no readable sheets.');
   return sheets;
 }
+
+/* ── CSV ─────────────────────────────────────────────────────────────── */
+
+/**
+ * A .csv file as a one-sheet workbook, every cell text (or null when blank).
+ * The delimiter is whichever of comma, semicolon or tab the first line uses
+ * most, so a file saved by Excel in any locale reads. Quoted fields may hold
+ * delimiters, doubled quotes and line breaks.
+ */
+export function readCsv(raw: string): Sheet[] {
+  const source = raw.replace(/^\uFEFF/, '');
+  const firstLine = source.slice(0, source.search(/\r?\n|$/));
+  const delimiter = [',', ';', '\t'].reduce((best, d) => (firstLine.split(d).length > firstLine.split(best).length ? d : best), ',');
+  const rows: Cell[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let quoted = false;
+  const endRow = () => {
+    row.push(field);
+    const cells: Cell[] = row.map((value) => value.trim() || null);
+    while (cells.length && cells[cells.length - 1] == null) cells.pop();
+    rows.push(cells);
+    row = [];
+    field = '';
+  };
+  for (let i = 0; i < source.length; i++) {
+    const ch = source[i];
+    if (quoted) {
+      if (ch !== '"') field += ch;
+      else if (source[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else quoted = false;
+    } else if (ch === '"' && !field.trim()) {
+      quoted = true;
+      field = '';
+    } else if (ch === delimiter) {
+      row.push(field);
+      field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && source[i + 1] === '\n') i++;
+      endRow();
+    } else field += ch;
+  }
+  if (field || row.length) endRow();
+  return [{ name: 'CSV', hidden: false, rows, merged: [], images: 0 }];
+}

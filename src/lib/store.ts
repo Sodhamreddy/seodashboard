@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 
 /**
  * Minimal JSON file store under `.data/`: the client roster, SERP runs, AI
- * checks and report history. Swap for a database by reimplementing
+ * checks, entered figures and report history. Swap for a database by reimplementing
  * `readJson`/`writeJson`; nothing else in the app touches the filesystem.
  */
 
@@ -43,6 +43,11 @@ export function aiQuestionsPath(domain: string) {
 /** Last AI-visibility run per engine, per domain. */
 export function aiVisibilityPath(domain: string) {
   return join('ai-visibility', `${safeName(domain)}.json`);
+}
+
+/** Yelp Ads and Business Profile figures entered on Data Import, per domain. */
+export function enteredFiguresPath(domain: string) {
+  return join('figures', `${safeName(domain)}.json`);
 }
 
 /** GMB reply templates, per domain — the review automation's rule set. */

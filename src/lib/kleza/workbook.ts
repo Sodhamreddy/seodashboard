@@ -1125,3 +1125,221 @@ export function parseWorkbook(sheets: Sheet[]): ParsedWorkbook {
 export function aiSerpStale(aiSerp: AiSerpImport | null, monthKey: string) {
   return !aiSerp?.date || ageDays(aiSerp.date, monthKey) > 180;
 }
+
+/* ── Yelp Ads and Business Profile figures as a plain table ──────────── */
+
+/**
+ * The sections no API feeds. Their figures can also be typed in or imported
+ * as a plain table (CSV or Excel) on Data Import, one row per month (Yelp)
+ * or per location and month (Business Profile).
+ */
+export type FigureSection = 'yelp' | 'gbp';
+
+export type FigureTable<T> = {
+  months: Record<string, T>;
+  /** Rows that could not be read or were left out, in plain words. */
+  notes: string[];
+};
+
+const YELP_FIELDS = {
+  impressions: ['ad impressions', 'impressions'],
+  clicks: ['ad clicks', 'clicks'],
+  cpc: ['avg cost-per-click', 'avg cost per click', 'avg cpc', 'cost per click', 'cpc'],
+  spend: ['ad spend', 'spend', 'cost'],
+  leads: ['leads'],
+  calls: ['calls', 'phone calls'],
+  avgCall: ['avg call', 'avg call length', 'avg call duration', 'average call length', 'average call duration'],
+};
+
+const GBP_FIELDS = {
+  store: ['store code', 'store'],
+  name: ['business name', 'location name', 'name', 'location'],
+  address: ['address'],
+  calls: ['phone calls', 'calls'],
+  visits: ['website visits', 'website clicks', 'visits'],
+};
+
+/** A header cell as a field name: "Avg. CPC ($)" → "avg cpc". */
+const headerName = (cell: Cell | undefined) =>
+  lower(cell)
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[.:$*]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const monthKey = (year: string | number, month: number) => (month >= 1 && month <= 12 ? `${year}-${pad(month)}` : null);
+
+/**
+ * A Month cell → "2026-10". Reads "Oct 2026", "October 2026", "2026-10",
+ * "2026-10-01", "10/2026" and real dates, plus what Excel writes back when it
+ * has turned a month into a date and the file is saved as CSV again: "Oct-26",
+ * "10/1/2026" or "1/10/2026" (the day is the 1st, so the other number is the
+ * month).
+ */
+export function tableMonth(cell: Cell | undefined): string | null {
+  const s = text(cell);
+  const iso = /^(20\d\d)-(\d{1,2})(?:-\d{1,2})?$/.exec(s);
+  if (iso) return monthKey(iso[1], Number(iso[2]));
+  const slash = /^(\d{1,2})\/(20\d\d)$/.exec(s);
+  if (slash) return monthKey(slash[2], Number(slash[1]));
+  const dated = /^(\d{1,2})[/.-](\d{1,2})[/.-](20\d\d)$/.exec(s);
+  if (dated) {
+    const [a, b] = [Number(dated[1]), Number(dated[2])];
+    return monthKey(dated[3], a > 12 ? b : b > 12 ? a : b === 1 ? a : a === 1 ? b : a);
+  }
+  const short = /^([a-z]{3,9})[-\s](\d{2})$/i.exec(s);
+  if (short) return monthKeyOf(`${short[1]} 20${short[2]}`);
+  return monthKeyOf(cell);
+}
+
+/** A call length as seconds: "1:47", "1m 47s", "107", or an Excel time. */
+function callSeconds(cell: Cell | undefined): number | null {
+  if (cell instanceof Date) return cell.getUTCHours() * 3600 + cell.getUTCMinutes() * 60 + cell.getUTCSeconds();
+  if (typeof cell === 'number') return cell > 0 && cell < 1 ? Math.round(cell * 86_400) : cell;
+  const s = text(cell);
+  if (/^\d+(\.\d+)?$/.test(s)) return Number(s);
+  return seconds(cell);
+}
+
+/** The header row: a Month (or Period) column and at least one of `fields`. */
+function findHeader<F extends string>(rows: Cell[][], fields: Record<F, string[]>) {
+  for (let r = 0; r < Math.min(rows.length, 30); r++) {
+    const names = rows[r].map(headerName);
+    const monthCol = names.findIndex((n) => n === 'month' || n === 'period' || n === 'date');
+    if (monthCol < 0) continue;
+    const cols: Partial<Record<F, number>> = {};
+    const used = new Set([monthCol]);
+    for (const field of Object.keys(fields) as F[]) {
+      const c = fields[field].map((alias) => names.indexOf(alias)).find((i) => i >= 0 && !used.has(i));
+      if (c != null) {
+        cols[field] = c;
+        used.add(c);
+      }
+    }
+    if (Object.keys(cols).length) return { row: r, monthCol, cols };
+  }
+  return null;
+}
+
+/**
+ * Walks a table's data rows: stops at the first blank row after data (what
+ * follows is something else, such as a call log), skips "Total" rows, and
+ * notes rows whose month cannot be read.
+ */
+function eachRow(rows: Cell[][], head: { row: number; monthCol: number }, notes: string[], visit: (row: Cell[], key: string, line: number) => void) {
+  let started = false;
+  for (let r = head.row + 1; r < rows.length; r++) {
+    const row = rows[r];
+    const label = text(row[head.monthCol]);
+    if (!row.some((c) => text(c))) {
+      if (started) break;
+      continue;
+    }
+    if (!label || /^total/i.test(label)) continue;
+    const key = tableMonth(row[head.monthCol]);
+    if (!key) {
+      notes.push(`Row ${r + 1}: “${label}” is not a month. Write it as Oct 2026 or 2026-10.`);
+      continue;
+    }
+    started = true;
+    visit(row, key, r + 1);
+  }
+}
+
+function figure(cell: Cell | undefined, what: string, line: number, notes: string[]): number | null {
+  const value = num(cell);
+  if (value == null) {
+    if (text(cell) && !/^(-|n\/?a)$/i.test(text(cell))) notes.push(`Row ${line}: ${what} “${text(cell)}” is not a number and was left blank.`);
+    return null;
+  }
+  if (value < 0) {
+    notes.push(`Row ${line}: ${what} is below zero and was left blank.`);
+    return null;
+  }
+  return value;
+}
+
+function readYelpTable(rows: Cell[][]): FigureTable<YelpMonth> | null {
+  const head = findHeader(rows, YELP_FIELDS);
+  if (!head) return null;
+  const months: Record<string, YelpMonth> = {};
+  const notes: string[] = [];
+  let blank = 0;
+  eachRow(rows, head, notes, (row, key, line) => {
+    const at = (field: keyof typeof YELP_FIELDS) => (head.cols[field] == null ? null : row[head.cols[field]!]);
+    const call = at('avgCall') == null ? null : callSeconds(at('avgCall'));
+    if (text(at('avgCall')) && call == null) notes.push(`Row ${line}: average call “${text(at('avgCall'))}” is not a length; write it as 1:47.`);
+    const value: YelpMonth = {
+      impressions: figure(at('impressions'), 'impressions', line, notes),
+      clicks: figure(at('clicks'), 'clicks', line, notes),
+      cpc: figure(at('cpc'), 'cost per click', line, notes),
+      spend: figure(at('spend'), 'spend', line, notes),
+      leads: figure(at('leads'), 'leads', line, notes),
+      calls: figure(at('calls'), 'calls', line, notes),
+      avgCallSeconds: call,
+      recordedAvgCallSeconds: call,
+    };
+    if (Object.values(value).every((v) => v == null)) {
+      blank++;
+      return;
+    }
+    if (months[key]) notes.push(`${monthLong(key)} ${key.slice(0, 4)} appears twice; row ${line} was used.`);
+    months[key] = value;
+  });
+  if (blank) notes.push(`${blank} month${blank === 1 ? '' : 's'} had no figures and ${blank === 1 ? 'was' : 'were'} left out.`);
+  return { months, notes };
+}
+
+function readGbpTable(rows: Cell[][], listing: string): FigureTable<GbpMonth> | null {
+  const head = findHeader(rows, GBP_FIELDS);
+  if (!head || (head.cols.calls == null && head.cols.visits == null)) return null;
+  const months: Record<string, GbpMonth> = {};
+  const notes: string[] = [];
+  let blank = 0;
+  eachRow(rows, head, notes, (row, key, line) => {
+    const at = (field: keyof typeof GBP_FIELDS) => (head.cols[field] == null ? null : row[head.cols[field]!]);
+    const calls = figure(at('calls'), 'phone calls', line, notes);
+    const visits = figure(at('visits'), 'website visits', line, notes);
+    if (calls == null && visits == null) {
+      blank++;
+      return;
+    }
+    const store = text(at('store'));
+    const name = text(at('name')) || (store ? '' : listing);
+    const locations = (months[key] ??= { locations: [] }).locations;
+    const same = locations.findIndex((l) => l.store === store && l.name === name);
+    const location: GbpLocation = { store, name, address: text(at('address')), calls, visits };
+    if (same >= 0) {
+      notes.push(`${name || store} appears twice in ${monthLong(key)} ${key.slice(0, 4)}; row ${line} was used.`);
+      locations[same] = location;
+    } else locations.push(location);
+  });
+  if (blank) notes.push(`${blank} row${blank === 1 ? '' : 's'} had no calls or visits and ${blank === 1 ? 'was' : 'were'} left out.`);
+  return { months, notes };
+}
+
+/**
+ * Yelp Ads or Business Profile figures from an uploaded file's sheets: a
+ * plain table with a Month column, read from the first sheet that has one.
+ * The monthly workbook itself is read by its own tab parser instead.
+ * `listing` names a Business Profile row that has no store code or name.
+ */
+export function readFigureTable(section: 'yelp', sheets: Sheet[], listing: string): FigureTable<YelpMonth> | null;
+export function readFigureTable(section: 'gbp', sheets: Sheet[], listing: string): FigureTable<GbpMonth> | null;
+export function readFigureTable(section: FigureSection, sheets: Sheet[], listing: string): FigureTable<YelpMonth> | FigureTable<GbpMonth> | null {
+  const fromWorkbook = parseWorkbook(sheets).data[section];
+  if (Object.keys(fromWorkbook).length) {
+    const tab = sheets.find((sheet) => sectionOf(sheet.name) === section)?.name;
+    return { months: fromWorkbook, notes: [`Read from the workbook’s “${tab ?? SECTION_LABEL[section]}” tab.`] } as FigureTable<YelpMonth> | FigureTable<GbpMonth>;
+  }
+  for (const sheet of sheets.filter((s) => !s.hidden)) {
+    const table = section === 'yelp' ? readYelpTable(sheet.rows) : readGbpTable(sheet.rows, listing);
+    if (table && Object.keys(table.months).length) return table;
+  }
+  // Nothing read: the first table found (its notes say why), else nothing.
+  for (const sheet of sheets.filter((s) => !s.hidden)) {
+    const table = section === 'yelp' ? readYelpTable(sheet.rows) : readGbpTable(sheet.rows, listing);
+    if (table) return table;
+  }
+  return null;
+}

@@ -13,9 +13,17 @@ export function latestKey(byKey: Record<string, unknown>): string | null {
   return Object.keys(byKey).sort().pop() ?? null;
 }
 
+/** Sources with no API, whose figures can also be entered on Data Import. */
+const ENTERABLE = new Set(['Yelp Ads', 'Business Profile']);
+
 /** Why a month has no imported figures, phrased as the fix. */
 export function importGap(source: string, byKey: Record<string, unknown>, month: Month) {
   const latest = latestKey(byKey);
+  if (ENTERABLE.has(source)) {
+    return latest
+      ? `No ${source} figures are on record for ${month.label}; the latest month is ${monthOf(latest).label}. Enter them, or import that month’s workbook, under Data Import.`
+      : `${source} has no API this app can call. Enter the monthly figures, or import a workbook or CSV with them, under Data Import.`;
+  }
   return latest
     ? `No ${source} figures were imported for ${month.label}; the latest imported month is ${monthOf(latest).label}. Import that month’s workbook under Data Import.`
     : `${source} has no live connection, and no workbook with ${source} figures has been imported for this client. Import one under Data Import.`;
@@ -256,11 +264,20 @@ export function workbookChecks(view: ImportedView, section: keyof WorkbookData, 
   return (upload?.warnings.filter((w) => w.sheet === tab) ?? []).map((w) => ({ source: 'Workbook check', text: `${w.issue} ${w.resolution}.` }));
 }
 
-/** "Assured DM Report October 2026.xlsx, uploaded 1 Dec 2026" */
+const savedDay = (ref: ImportRef) => new Date(ref.uploadedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** "Assured DM Report October 2026.xlsx, uploaded 1 Dec 2026"; typed-in figures: "figures entered by hand on 8 Dec 2026". */
 export function provenance(ref: ImportRef | undefined) {
   if (!ref) return '';
-  const day = new Date(ref.uploadedAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-  return `${ref.file}, uploaded ${day}`;
+  if (ref.entered && !ref.file) return `figures entered by hand on ${savedDay(ref)}`;
+  return `${ref.file}, uploaded ${savedDay(ref)}`;
+}
+
+/** Where a month's figures came from, as a sentence: "Imported from …, uploaded 1 Dec 2026" or "Entered by hand on 8 Dec 2026 by admin". */
+export function fromNote(ref: ImportRef | undefined) {
+  if (!ref) return '';
+  if (ref.entered && !ref.file) return `Entered by hand on ${savedDay(ref)}${ref.by ? ` by ${ref.by}` : ''}`;
+  return `Imported from ${provenance(ref)}`;
 }
 
 /* ── City rankings (imported SERP tab) ───────────────────────────────── */

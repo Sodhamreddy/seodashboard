@@ -19,6 +19,7 @@ export function KzScreen({
   actions,
   view: shownView,
   onViewChange,
+  keepMounted = false,
 }: {
   title: string;
   subtitle: ReactNode;
@@ -31,6 +32,8 @@ export function KzScreen({
   /** Controlled: the shown view, for a screen that switches views itself. */
   view?: number;
   onViewChange?: (view: number) => void;
+  /** Keep hidden views mounted, so a form keeps what was typed when the view changes. */
+  keepMounted?: boolean;
 }) {
   const [ownView, setOwnView] = useState(0);
   const view = shownView ?? ownView;
@@ -97,7 +100,13 @@ export function KzScreen({
         </section>
       )}
 
-      {panels[view] ?? null}
+      {keepMounted
+        ? panels.map((panel, i) => (
+            <div key={i} hidden={i !== view}>
+              {panel}
+            </div>
+          ))
+        : (panels[view] ?? null)}
     </>
   );
 }

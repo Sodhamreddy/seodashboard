@@ -10,6 +10,7 @@ import { KzHBars, KzLineChartPrint as KzLineChart } from '@/components/kleza/KzC
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
 import { cityRankingGroups, cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonths, channelGrid, platformSheets, workbookSheets } from '@/lib/kleza/sheets';
 import {
   followerLine,
@@ -638,7 +639,12 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
 
   const imp = data.imported;
   const importedSocial = Boolean(imp.social[month.key]?.platforms.length);
-  const sources: { label: string; live: boolean; detail: string; imported?: boolean }[] = [
+  // Yelp and Business Profile figures may be the workbook's or entered on Data Import.
+  const enteredOr = (label: string, live: boolean, ref: ImportRef | undefined) =>
+    ref?.entered
+      ? { label, live, detail: ref.file ? 'spreadsheet' : 'entered by hand', imported: true, entered: true }
+      : { label, live, detail: 'monthly workbook', imported: true };
+  const sources: { label: string; live: boolean; detail: string; imported?: boolean; entered?: boolean }[] = [
     data.gaSource === 'workbook'
       ? { label: 'Website traffic', live: true, detail: 'monthly workbook', imported: true }
       : { label: 'Website traffic', live: data.traffic.status === 'live', detail: data.traffic.provider },
@@ -647,8 +653,8 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
       : { label: 'Google Ads', live: data.ads.status === 'live', detail: data.ads.provider },
     { label: 'Rankings', live: data.positions.status === 'live', detail: data.positions.source },
     { label: 'AI visibility', live: data.ai.status === 'live', detail: 'Gemini' },
-    { label: 'Yelp Ads', live: Boolean(imp.yelp[month.key]), detail: 'monthly workbook', imported: true },
-    { label: 'Business Profile', live: Boolean(imp.gbp[month.key]), detail: 'monthly workbook', imported: true },
+    enteredOr('Yelp Ads', Boolean(imp.yelp[month.key]), imp.from.yelp?.[month.key]),
+    enteredOr('Business Profile', Boolean(imp.gbp[month.key]), imp.from.gbp?.[month.key]),
     // A month the workbook covers is reported from it for every platform.
     importedSocial || data.social.status !== 'live'
       ? { label: 'Social media', live: importedSocial, detail: 'monthly workbook', imported: true }
@@ -781,7 +787,7 @@ function DataSources({
   month,
   compare,
 }: {
-  sources: { label: string; live: boolean; detail: string; imported?: boolean }[];
+  sources: { label: string; live: boolean; detail: string; imported?: boolean; entered?: boolean }[];
   month: Month;
   compare: Month;
 }) {
@@ -793,7 +799,7 @@ function DataSources({
                 <span>{source.label}</span>
                 {source.live ? (
                   source.imported ? (
-                    <span className="pill blue">Imported · {source.detail}</span>
+                    <span className="pill blue">{source.entered && source.detail === 'entered by hand' ? 'Entered by hand' : `Imported · ${source.detail}`}</span>
                   ) : (
                     <span className="pill green">Live · {source.detail}</span>
                   )
@@ -805,7 +811,12 @@ function DataSources({
           </ul>
           <p className="foot-note" style={{ margin: '12px 0 0' }}>
             {month.label} and {compare.label} figures from the connected sources
-            {sources.some((source) => source.live && source.imported) ? ' and the client’s imported monthly workbook' : ''}. A source marked
+            {sources.some((source) => source.live && source.entered)
+              ? ' and figures imported or entered for this client'
+              : sources.some((source) => source.live && source.imported)
+                ? ' and the client’s imported monthly workbook'
+                : ''}
+            . A source marked
             not connected has no figures here, never estimates.
           </p>
         </KzCard>

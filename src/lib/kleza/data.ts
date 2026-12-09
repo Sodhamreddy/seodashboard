@@ -27,6 +27,7 @@ import { diskCached, monthTtl } from './cache';
 import {
   adsImportMetrics,
   analyticsImportMetrics,
+  fromNote,
   gbpMetrics,
   importedMetric,
   OFF_META,
@@ -704,8 +705,8 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     });
   if (ai.status !== 'live') notes.push({ source: 'AI visibility', text: ai.note });
   if (social.status === 'live' && !wbSocial) notes.push({ source: 'Social', text: `Facebook Page “${social.page?.name}”${social.page?.instagram ? ` and Instagram @${social.page.instagram.username}` : ''}.` });
-  if (yelpNow) notes.push({ source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[period.month.key])}.` });
-  if (gbpNow) notes.push({ source: 'Business Profile', text: `Calls and visits imported from ${provenance(imported.from.gbp?.[period.month.key])}.` });
+  if (yelpNow) notes.push({ source: 'Yelp Ads', text: `${fromNote(imported.from.yelp?.[period.month.key])}.` });
+  if (gbpNow) notes.push({ source: 'Business Profile', text: `${fromNote(imported.from.gbp?.[period.month.key])}.` });
   if (wbSocial) {
     notes.push({
       source: 'Social',

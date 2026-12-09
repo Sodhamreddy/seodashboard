@@ -6,7 +6,7 @@ From adding a client to emailing their monthly report, in the order you do it.
 - [2. Connect Google once](#2-connect-google-once)
 - [3. Add a client](#3-add-a-client)
 - [4. Set up each client](#4-set-up-each-client)
-- [5. Import the monthly workbook](#5-import-the-monthly-workbook)
+- [5. Import the monthly workbook, or enter figures](#5-import-the-monthly-workbook-or-enter-figures)
 - [6. The screens](#6-the-screens)
 - [7. Send the report](#7-send-the-report)
 - [8. Server setup (for the developer)](#8-server-setup-for-the-developer)
@@ -68,13 +68,36 @@ Press **Save changes**. Unsaved clients show an orange dot in the client list.
 
 ---
 
-## 5. Import the monthly workbook
+## 5. Import the monthly workbook, or enter figures
 
-**Data Import → Upload workbook.** The monthly Excel report fills the figures
-no API provides: Business Profile calls and visits, Yelp Ads, social media
+Pick the client at the top of **Data Import**. It has three tabs.
+
+**Workbook → Upload workbook.** The monthly Excel report fills the figures no
+API provides: Business Profile calls and visits, Yelp Ads, social media
 summaries, city keyword scans and AI SERP. The page shows how each sheet and
 column was read and lists anything that looks wrong (for example, two months
 with identical figures). Screens mark workbook figures as imported.
+
+**Yelp Ads** and **Business Profile.** Yelp and Google Business Profile have no
+API the dashboard can use yet, so their monthly figures can also be typed in
+here, without a workbook.
+
+- **Yelp Ads:** one row per month: impressions, clicks, avg. CPC, spend,
+  leads, calls and avg. call length (`1:47`). **Add month** adds a row.
+- **Business Profile:** pick the month, then enter phone calls and website
+  visits for each location. A new month starts with last month's locations,
+  so only the numbers need typing.
+- **Import CSV or Excel** reads a file with the same columns (**Download CSV**
+  gives one to fill in). The figures are shown for checking first; nothing is
+  saved until **Save**. Rows that could not be read are listed with the reason.
+- Only complete months can be entered. A month still running would read as
+  a fall.
+
+For each month, whichever was saved last wins: a hand entry or a workbook
+upload. The **Source** column shows which one is on screen. **Remove** deletes
+a hand entry; if a workbook has that month, its figures show again. Screens
+say where each month's figures came from, and the report lists them as
+"Entered by hand".
 
 ---
 
@@ -86,10 +109,10 @@ month before.
 | Screen | What it shows | Comes from |
 |---|---|---|
 | Overview | Headline figures, trend, the month in brief, an executive summary | Every connected source |
-| Google Business Profile | Calls and website visits by location; reviews once Google approves access | Workbook; Business Profile API |
+| Google Business Profile | Calls and website visits by location; reviews once Google approves access | Workbook or entered figures; Business Profile API |
 | Google Analytics | Users, sessions, channels, landing pages | GA4 |
 | Google Ads | Spend, clicks, conversions, campaigns | Google Ads |
-| Yelp Ads | The Yelp Ads figures from the workbook | Workbook |
+| Yelp Ads | Leads, calls, clicks, impressions, spend, call length | Workbook or entered figures |
 | Social Media | Facebook and Instagram reach, engagements, followers, top posts | Meta, or the workbook |
 | Local Rankings | Google positions by keyword and city | SERP Agent runs, else Search Console |
 | AI Visibility, AI SERP | Whether AI answers cite the client for its keywords and buyer questions | Gemini checks |
@@ -162,6 +185,10 @@ Settings and run them from Rank Checks.
 
 **AI Visibility says the latest check is outdated.**
 Run it again from AI Checks before sending the report.
+
+**Yelp or Business Profile shows "No figures" for a month.**
+Open the screen's **Enter figures** button. It opens Data Import at that client
+and month.
 
 **An email did not arrive.**
 Check the recipients in Settings, and that Settings → Set up on the server

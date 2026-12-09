@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzWorkspaceBar } from '@/components/kleza/KzClientBar';
-import { KzScreen } from '@/components/kleza/KzScreen';
 import { loadClientContext } from '@/lib/kleza/data';
-import { listImports } from '@/lib/kleza/imports';
-import { resolvePeriod } from '@/lib/kleza/period';
+import { listImports, loadFigureMonths } from '@/lib/kleza/imports';
+import { lastFullMonth, resolvePeriod } from '@/lib/kleza/period';
 import { SECTION_LABEL, type SectionKey, type SheetMapping } from '@/lib/kleza/workbook';
+import { GbpFigures, YelpFigures } from './FigureEditors';
 import { ImportUploader, RemoveImport } from './ImportControls';
+import { ImportScreen } from './ImportScreen';
+import { IMPORT_VIEWS } from './views';
 
 export const metadata: Metadata = { title: 'Data Import · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -36,23 +38,44 @@ const SEVERITY: Record<string, string> = { high: 'red', medium: 'amber', low: 'g
 const when = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
+const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+
 /**
- * Data import & quality: upload a client's monthly Excel workbook, see how
- * each tab maps to a dashboard screen, the columns read from it, and what
- * the checks found. Imported months fill the screens that have no live
- * connection (Business Profile, Yelp, X and LinkedIn, the city rankings) and
- * the client's report.
+ * Data import & quality, in three views:
+ * - Workbook: upload a client's monthly Excel workbook, see how each tab maps
+ *   to a dashboard screen, the columns read from it, and what the checks
+ *   found.
+ * - Yelp Ads and Business Profile: the figures of the two sources no API
+ *   feeds, typed in or imported from a CSV or Excel table.
+ * Imported and entered months fill the screens that have no live connection
+ * (Business Profile, Yelp, X and LinkedIn, the city rankings) and the
+ * client's report. `?view=yelp|gbp&month=2026-10` opens a figure editor at a
+ * month, as the screens' "Enter figures" links do.
  */
 export default async function ImportPage({
   searchParams,
 }: {
-  searchParams?: { month?: string | string[]; compare?: string | string[]; client?: string | string[]; id?: string | string[] };
+  searchParams?: {
+    month?: string | string[];
+    compare?: string | string[];
+    client?: string | string[];
+    id?: string | string[];
+    view?: string | string[];
+  };
 }) {
   const period = resolvePeriod(searchParams);
-  const asked = Array.isArray(searchParams?.client) ? searchParams?.client[0] : searchParams?.client;
+  const asked = one(searchParams?.client);
   const ctx = await loadClientContext(asked && /^[a-z0-9.-]+$/i.test(asked) ? asked : undefined);
-  const imports = await listImports(ctx.domain);
-  const askedId = Array.isArray(searchParams?.id) ? searchParams?.id[0] : searchParams?.id;
+  const [imports, yelpMonths, gbpMonths] = await Promise.all([
+    listImports(ctx.domain),
+    loadFigureMonths(ctx.domain, 'yelp'),
+    loadFigureMonths(ctx.domain, 'gbp'),
+  ]);
+  const latest = lastFullMonth();
+  const askedMonth = one(searchParams?.month);
+  const focus = askedMonth && /^20\d\d-(0[1-9]|1[0-2])$/.test(askedMonth) && askedMonth <= latest ? askedMonth : undefined;
+  const view = Math.max(0, IMPORT_VIEWS.findIndex((v) => v.param && v.param === one(searchParams?.view)));
+  const askedId = one(searchParams?.id);
   const shown = imports.find((entry) => entry.id === askedId) ?? imports[0] ?? null;
   const latestMonth = shown?.months[shown.months.length - 1];
   const open = (section: SectionKey) =>
@@ -106,7 +129,8 @@ export default async function ImportPage({
   ) : (
     <KzNotConnected title={`No workbook imported for ${ctx.name} yet`}>
       Upload the monthly Excel report above. Business Profile, Yelp Ads, X and LinkedIn, and the city keyword rankings then
-      appear on {ctx.name}’s screens and in its report, month by month.
+      appear on {ctx.name}’s screens and in its report, month by month. Yelp Ads and Business Profile figures can also be
+      entered by hand in their own tabs.
     </KzNotConnected>
   );
 
@@ -239,9 +263,10 @@ export default async function ImportPage({
           </Link>
         }
       />
-      <KzScreen
-        title="Data Import"
-        subtitle="Upload, map, validate and monitor monthly workbooks"
+      <ImportScreen
+        clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
+        domain={ctx.domain}
+        initialView={view}
         notes={
           shown
             ? [{ source: 'Data import', text: `Last import for ${ctx.name}: ${shown.file}, ${when(shown.uploadedAt)} by ${shown.uploadedBy}.` }]
@@ -249,12 +274,14 @@ export default async function ImportPage({
         }
         panels={[
           <div key="import" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <ImportUploader clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))} domain={ctx.domain} />
+            <ImportUploader domain={ctx.domain} clientName={ctx.name} />
             {history}
             {mapping}
             {checks}
             {columns}
           </div>,
+          <YelpFigures key={`yelp-${ctx.domain}`} domain={ctx.domain} clientName={ctx.name} latest={latest} months={yelpMonths} focus={view === 1 ? focus : undefined} />,
+          <GbpFigures key={`gbp-${ctx.domain}`} domain={ctx.domain} clientName={ctx.name} latest={latest} months={gbpMonths} focus={view === 2 ? focus : undefined} />,
         ]}
       />
     </>

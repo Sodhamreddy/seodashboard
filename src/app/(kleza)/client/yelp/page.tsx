@@ -6,7 +6,7 @@ import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext } from '@/lib/kleza/data';
-import { importGap, provenance, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import { fromNote, importGap, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { monthOf, periodQuery } from '@/lib/kleza/period';
 import { KzCallLog, KzYelpTable } from '@/components/kleza/KzSheets';
@@ -16,9 +16,10 @@ export const dynamic = 'force-dynamic';
 
 /**
  * Yelp Ads: leads, calls, clicks, impressions, cost per click and call length
- * from the monthly workbook's Yelp Ads tab (Yelp has no reporting API the app
- * can call), month against month, with Yelp's call log. Without an import,
- * nothing is shown — no sample figures under a client's name.
+ * from the monthly workbook's Yelp Ads tab or from figures entered on Data
+ * Import (Yelp has no reporting API the app can call), month against month,
+ * with Yelp's call log. Without either, nothing is shown — no sample figures
+ * under a client's name.
  */
 export default async function YelpPage({
   searchParams,
@@ -30,7 +31,7 @@ export default async function YelpPage({
   const ctx = await loadClientContext();
   const imported = await loadImported(ctx.domain);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
-  const importHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}`;
+  const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=yelp&month=${month.key}`;
   const cur = imported.yelp[month.key];
 
   const bar = (
@@ -57,12 +58,12 @@ export default async function YelpPage({
           panels={[
             <KzNotConnected
               key="nc"
-              title={any ? `No Yelp figures for ${month.label}` : 'Yelp Ads is not connected yet'}
-              action={{ href: importHref, label: any ? 'Open Data Import' : 'Import a workbook' }}
+              title={any ? `No Yelp figures for ${month.label}` : 'No Yelp figures yet'}
+              action={{ href: enterHref, label: 'Enter figures' }}
             >
               {any
                 ? importGap('Yelp Ads', imported.yelp, month)
-                : `Yelp has no reporting API this app can call. Import ${ctx.name}’s monthly workbook (its Yelp Ads tab) and this screen shows leads, calls, clicks, impressions, cost per click and call length, month by month. Until then nothing is shown — no sample figures appear under a client’s name.`}
+                : `Yelp has no reporting API this app can call. Enter ${ctx.name}’s monthly Yelp figures by hand, or import them from a CSV or the monthly workbook, and this screen shows leads, calls, clicks, impressions, cost per click and call length, month by month. Until then nothing is shown — no sample figures appear under a client’s name.`}
             </KzNotConnected>,
           ]}
         />
@@ -141,7 +142,7 @@ export default async function YelpPage({
         </aside>
       </div>
 
-      <KzCard title="Monthly report table" sub="As sent to the client (workbook tab “Yelp Ad Report”) · every imported month up to this one, as the workbook lays it out · green/red against the month before">
+      <KzCard title="Monthly report table" sub="Every month on record up to this one, laid out as in the workbook’s Yelp Ad Report tab · green/red against the month before">
         <KzYelpTable
           rows={Object.keys(imported.yelp)
             .filter((key) => key <= month.key)
@@ -176,15 +177,18 @@ export default async function YelpPage({
         title="Yelp Ads"
         subtitle={`${ctx.name} · leads, calls and clicks from Yelp`}
         notes={[
-          { source: 'Yelp Ads', text: `Imported from ${provenance(imported.from.yelp?.[month.key])} — the figures the client was sent.` },
+          {
+            source: 'Yelp Ads',
+            text: `${fromNote(imported.from.yelp?.[month.key])}${imported.from.yelp?.[month.key]?.entered ? '' : ' — the figures the client was sent'}.`,
+          },
           { source: 'Calls', text: 'Phone numbers arrive masked from Yelp and are shown as recorded.' },
           ...workbookChecks(imported, 'yelp', month.key),
         ]}
         views={['Summary', 'Calls received']}
         panels={[summary, calls]}
         actions={
-          <Link className="btn sm" href={importHref}>
-            Data Import
+          <Link className="btn sm" href={enterHref}>
+            Edit figures
           </Link>
         }
       />

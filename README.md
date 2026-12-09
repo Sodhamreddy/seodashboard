@@ -37,16 +37,16 @@ each client reads only the accounts saved for it in Settings.
 | Route | Screen |
 |---|---|
 | `/client/overview` | Overview: KPIs, trend, the month in brief, executive summary |
-| `/client/business-profile` | Google Business Profile (workbook import; reviews when Google approves access) |
+| `/client/business-profile` | Google Business Profile (workbook or entered figures; reviews when Google approves access) |
 | `/client/analytics` | Google Analytics (GA4) |
 | `/client/google-ads` | Google Ads |
-| `/client/yelp` | Yelp Ads (workbook import) |
+| `/client/yelp` | Yelp Ads (workbook or entered figures) |
 | `/client/social` | Social Media (Meta Graph API, or workbook import) |
 | `/client/local-rankings` | Local Rankings (SERP Agent runs, else Search Console) |
 | `/client/ai-visibility`, `/client/ai-serp` | AI Visibility and AI SERP (Gemini checks) |
 | `/workspace/analyst` | AI Marketing Analyst (chat) |
 | `/workspace/reports` | Reports & History: build, download, email and schedule reports |
-| `/admin/clients`, `/admin/import` | All Clients; Data Import (monthly Excel workbook) |
+| `/admin/clients`, `/admin/import` | All Clients; Data Import (monthly Excel workbook; Yelp and Business Profile figures by hand or CSV) |
 | `/settings` | Per-client setup, the Google account, server status |
 | `/serp`, `/ai-overview`, `/gmb-reviews` | Rank Checks, AI Checks, Review Replies (the tools the screens link to) |
 | `/client-report` | The printable report the PDF is made from |
@@ -114,7 +114,8 @@ wins over the stored comparison. `domain` must match a client exactly.
 
 Everything the app saves is JSON under `.data/` (git-ignored): the client
 roster, the Google connection, SERP runs, AI checks, imported workbooks,
-report history and schedules, and a response cache. Back it up before
+Yelp and Business Profile figures entered by hand (`.data/figures/`), report
+history and schedules, and a response cache. Back it up before
 replacing the directory. Moving to a database means reimplementing
 `readJson` / `writeJson` in `src/lib/store.ts`.
 

@@ -588,3 +588,19 @@
 .kz .set-list li {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #EEF2F6;font-size:13.5px}
 .kz .set-list li:first-child {border-top:0;padding-top:2px}
 .kz .set-list small {display:block;margin-top:1px;font-size:12px;color:#64748B}
+
+/* ── Data Import · entered figures ────────────────────────────────────── */
+.kz .imp-client {min-width:260px;max-width:100%}
+.kz .fig-tools {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.kz .fig-msg {margin:0 0 4px;font-size:13.5px;line-height:1.5}
+.kz .fig-notes {margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:#92400E}
+.kz .fig-grid {min-width:900px}
+.kz .fig-grid th {padding:10px 8px}
+.kz .fig-grid td {padding:6px 8px}
+.kz .fig-in {width:100%;min-width:76px;min-height:36px;border:1px solid #CBD5E1;border-radius:8px;padding:0 8px;font:inherit;font-size:13.5px;text-align:right;font-variant-numeric:tabular-nums;color:#0F172A;background:#fff}
+.kz .fig-in.text {text-align:left;min-width:96px}
+.kz .fig-in:focus {outline:2px solid #1D4ED8;outline-offset:-1px;border-color:#1D4ED8}
+.kz .fig-in.changed {border-color:#D97706;background:#FFFBEB}
+.kz .fig-in[aria-invalid=true] {border-color:#DC2626;background:#FEF2F2}
+.kz .fig-add {display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:12px}
+.kz .btn.is-disabled {opacity:.5}
