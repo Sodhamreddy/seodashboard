@@ -16,6 +16,95 @@ type GbpListing = { id: string; title: string; storeCode: string; address: strin
 /** The saved "123, 456" list as ids. */
 const listingIds = (value: string) => value.split(/[\s,;]+/).filter(Boolean);
 
+type PlaceMatch = { id: string; name: string; address: string };
+
+/**
+ * Google reviews: the client's Google Maps listings, found by name. Its own
+ * component so the search starts fresh for each client.
+ */
+function PlaceFinder({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const [query, setQuery] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<PlaceMatch[] | null>(null);
+  const [problem, setProblem] = useState('');
+  const [names, setNames] = useState<Record<string, string>>({});
+  const ids = listingIds(value);
+
+  async function find() {
+    setBusy(true);
+    setProblem('');
+    const response = await fetch(`/api/places/search?q=${encodeURIComponent(query)}`).catch(() => null);
+    const data = (await response?.json().catch(() => null)) as { places?: PlaceMatch[]; error?: string } | null;
+    setBusy(false);
+    if (!response?.ok || !data?.places) {
+      setFound(null);
+      setProblem(data?.error ?? 'The search did not answer. Try again.');
+      return;
+    }
+    setFound(data.places);
+    if (!data.places.length) setProblem('No Google listing matches. Try the name as it appears on Google Maps, with the city.');
+  }
+
+  return (
+    <div className="fld set-listings">
+      <span>Google reviews</span>
+      <input type="text" value={value} placeholder="Found with the search below" autoComplete="off" aria-label="Google place IDs" onChange={(e) => onChange(e.target.value)} />
+      {ids.length > 0 && (
+        <span className="hint">
+          {ids.map((id) => names[id] ?? id).join(' · ')}
+        </span>
+      )}
+      <div className="set-find">
+        <input
+          type="search"
+          value={query}
+          placeholder="Business name and city, e.g. Assured Home Nursing Birmingham"
+          aria-label="Find the listing on Google"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              if (query.trim().length >= 3 && !busy) void find();
+            }
+          }}
+        />
+        <button className="btn sm" type="button" disabled={busy || query.trim().length < 3} onClick={() => void find()}>
+          {busy ? 'Searching…' : 'Find on Google'}
+        </button>
+      </div>
+      {problem && <span className="hint warn">{problem}</span>}
+      {found && found.length > 0 && (
+        <div className="set-found">
+          {found.map((p) => {
+            const added = ids.includes(p.id);
+            return (
+              <div key={p.id} className="set-listing">
+                <span>
+                  <b>{p.name}</b>
+                  {p.address && <small>{p.address}</small>}
+                </span>
+                <button
+                  className="btn sm"
+                  type="button"
+                  onClick={() => {
+                    setNames((current) => ({ ...current, [p.id]: p.name }));
+                    onChange((added ? ids.filter((id) => id !== p.id) : [...ids, p.id]).join(', '));
+                  }}
+                >
+                  {added ? 'Remove' : 'Add'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <span className="hint">
+        Shows each listing’s star rating, review count and up to 5 of its reviews on Google Business Profile → Reviews, until Business Profile access brings every review.
+      </span>
+    </div>
+  );
+}
+
 /** The editable fields, as the form holds them. */
 type Draft = {
   name: string;
@@ -23,6 +112,7 @@ type Draft = {
   adsCustomerId: string;
   facebookPageId: string;
   gmbLocationId: string;
+  placeIds: string;
   reportTo: string;
   reportCc: string;
   reportGreeting: string;
@@ -35,6 +125,7 @@ const draftOf = (client: Client): Draft => ({
   adsCustomerId: client.adsCustomerId ?? '',
   facebookPageId: client.facebookPageId ?? '',
   gmbLocationId: client.gmbLocationId ?? '',
+  placeIds: client.placeIds ?? '',
   reportTo: client.reportTo ?? '',
   reportCc: client.reportCc ?? '',
   reportGreeting: client.reportGreeting ?? '',
@@ -191,6 +282,7 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
       adsCustomerId: draft.adsCustomerId,
       facebookPageId: draft.facebookPageId,
       gmbLocationId: draft.gmbLocationId,
+      placeIds: draft.placeIds,
       reportTo: draft.reportTo,
       reportCc: draft.reportCc,
       reportGreeting: draft.reportGreeting,
@@ -396,10 +488,12 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                   <span className="hint">
                     {gbp === null
                       ? 'Loading the listings on the connected Google account…'
-                      : `${gbp.error ? `${gbp.error} ` : ''}Each of this client’s listings, separated by commas: the Business Profile ID under Business Profile settings → Advanced settings, not the store code. Once Google’s access is approved, the listings can be ticked here instead.`}
+                      : 'Once Google approves Business Profile access, this client’s listings are ticked here. Until then: each listing’s Business Profile ID (Business Profile settings → Advanced settings, not the store code), separated by commas.'}
                   </span>
                 </label>
               )}
+
+              <PlaceFinder key={client.id} value={draft.placeIds} onChange={(next) => edit('placeIds', next)} />
             </div>
           </div>
 

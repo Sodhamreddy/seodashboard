@@ -57,6 +57,7 @@ figures.
 | **Google Ads account ID** | The 10-digit number at the top of Google Ads | Google Ads, Overview |
 | **Facebook Page** | The Page link or its ID; the linked Instagram account is found from it | Social Media |
 | **Business Profile listings** | Tick the client's listings from those the connected Google account manages (once Google approves access). Until then, type each listing's Business Profile ID (Business Profile settings → Advanced settings, not the store code), separated by commas | Google Business Profile, Overview, Review Replies |
+| **Google reviews** | **Find on Google** by business name and city, then **Add** each of the client's listings | Google Business Profile → Reviews (rating and up to 5 reviews per listing) |
 | **Monthly report email: To, CC** | Who receives the PDF; separate several with a comma | Reports & History |
 | **Greeting name** | The email opens "Hi *name*,"; blank opens "Hello," | Reports & History |
 | **Tracked keywords** | One per line as `Location \| Keyword`; the location is optional. A CSV of `location,keyword` rows adds to the list | Rank Checks, Local Rankings |
@@ -168,6 +169,16 @@ listings in Settings → Client setup.
   Google's for that month: what was saved is what the client was sent.
 - If any of a client's listings cannot be read, that client shows the reason
   instead of a smaller total.
+
+**Google reviews before Business Profile approval** come from the Places API:
+an API key (`GOOGLE_PLACES_API_KEY`) from a Google Cloud project with
+**Places API (New)** turned on and a billing account linked; if the key has API
+restrictions, they must include Places API (New). For each listing it gives the
+star rating, the review count and up to 5 reviews Google picks by relevance; it
+cannot list every review or reply. Each listing is read at most every 12 hours,
+which keeps a few dozen listings inside Google's free monthly allowance. Once
+Business Profile access is approved, the Reviews view shows every review
+instead.
 
 **Facebook and Instagram** need a Meta token with `pages_show_list`,
 `pages_read_engagement`, `read_insights`, `instagram_basic` and

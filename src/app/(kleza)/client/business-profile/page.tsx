@@ -10,7 +10,9 @@ import { fromNote, gbpGap, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery } from '@/lib/kleza/period';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
+import { loadPlacesReviews, type PlacesResult } from '@/lib/providers/places';
 import { ImportedGbp } from './ImportedGbp';
+import { PlacesReviews } from './PlacesReviews';
 
 export const metadata: Metadata = { title: 'Google Business Profile · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -21,7 +23,8 @@ const day = (iso: string) =>
 
 /**
  * Business Profile: the reviews the app can read through the Business Profile
- * API, and each month's calls and website visits from the imported monthly
+ * API (until Google approves that, the rating and up to five reviews per
+ * listing from Google Maps), and each month's calls and website visits from the imported monthly
  * workbook or entered on Data Import, else Google's own figures for the
  * client's listings (with direction requests and profile views). Without any,
  * that view says why rather than showing numbers.
@@ -49,11 +52,20 @@ export default async function BusinessProfilePage({
   const failed = !report;
   // Waiting on Google's approval leaves nothing to do in Settings, so no button then.
   const waiting = isGmbFailure(result) && (result.kind === 'not-enabled' || result.kind === 'not-allowlisted');
+  // Google Maps reviews stand in until Business Profile reviews can be read.
+  const places: PlacesResult | null = report ? null : await loadPlacesReviews(ctx.domain);
+  const mapsReviews = places?.state === 'live' ? places : null;
 
   const notes = [
     report
       ? { source: 'Business Profile', text: `Reviews from the listing “${report.location.title}”.` }
-      : { source: 'Business Profile', text: reason },
+      : mapsReviews
+        ? {
+            source: 'Reviews',
+            text: `Rating and up to 5 reviews per listing from Google Maps, read ${new Date(mapsReviews.places[0].readAt).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}. Every review and replies need Business Profile access: ${reason}`,
+          }
+        : { source: 'Business Profile', text: reason },
+    ...(mapsReviews?.failed ?? []).map((text) => ({ source: 'Google Maps', text })),
     {
       source: 'Calls & visits',
       text: !ref
@@ -144,9 +156,15 @@ export default async function BusinessProfilePage({
         </KzCard>
       </div>
     </>
+  ) : mapsReviews ? (
+    <PlacesReviews result={mapsReviews} />
   ) : (
-    <KzNotConnected title="Business Profile reviews are not available" action={waiting ? undefined : { href: '/settings', label: 'Open Settings' }}>
-      {reason}
+    <KzNotConnected
+      title="Business Profile reviews are not available"
+      // Settings is where a missing listing is picked; while only Google's approval is awaited there is nothing to do there.
+      action={waiting && !places?.reason.includes('Settings → Client setup') ? undefined : { href: `/settings?client=${encodeURIComponent(ctx.domain)}`, label: 'Open Settings' }}
+    >
+      {reason} {places?.reason ? `Meanwhile: ${places.reason}` : ''}
     </KzNotConnected>
   );
 
@@ -164,7 +182,7 @@ export default async function BusinessProfilePage({
         clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
         domain={ctx.domain}
         name={ctx.name}
-        live={!failed || Boolean(ref)}
+        live={!failed || Boolean(ref) || Boolean(mapsReviews)}
         month={period.month}
         compare={period.compare}
         options={period.options}

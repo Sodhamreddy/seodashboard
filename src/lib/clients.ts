@@ -44,6 +44,12 @@ export type Client = {
    */
   gmbLocationId?: string;
   /**
+   * Google Maps place ids, comma-separated: each listing's star rating and up
+   * to five reviews through the Places API, until Business Profile access
+   * brings every review.
+   */
+  placeIds?: string;
+  /**
    * Facebook Page id. The Social Media screen reads the Page's insights with
    * META_ACCESS_TOKEN, and the Instagram Business account linked to it.
    */
@@ -74,6 +80,11 @@ export function locationIdsOf(value: string | undefined): string[] {
     .map((part) => part.split('/').pop() ?? '')
     .filter(Boolean);
   return [...new Set(ids)];
+}
+
+/** Google Maps place ids from a saved value: comma- or space-separated, bare or as "places/…". */
+export function placeIdsOf(value: string | undefined): string[] {
+  return [...new Set((value ?? '').split(/[\s,;]+/).map((part) => part.split('/').pop() ?? '').filter(Boolean))];
 }
 
 /** Each listing is one request to Google per load, so a client's list is capped. */
@@ -137,6 +148,7 @@ export async function updateClientProviders(
     ga4PropertyId?: string;
     adsCustomerId?: string;
     gmbLocationId?: string;
+    placeIds?: string;
     facebookPageId?: string;
     reportTo?: string;
     reportCc?: string;
@@ -170,6 +182,13 @@ export async function updateClientProviders(
     if (bad.length) return { error: `A Business Profile ID is a long number, for example 12345678901234567890. Not one: ${bad.join(', ')}` };
     if (ids.length > MAX_LISTINGS) return { error: `At most ${MAX_LISTINGS} Business Profile listings per client.` };
     client.gmbLocationId = ids.length ? ids.join(', ') : undefined;
+  }
+  if ('placeIds' in patch) {
+    const ids = placeIdsOf(patch.placeIds);
+    const bad = ids.filter((id) => !/^[A-Za-z0-9_-]{10,400}$/.test(id));
+    if (bad.length) return { error: `Not a Google place ID: ${bad.join(', ')}. Use Find on Google to pick the listing.` };
+    if (ids.length > MAX_LISTINGS) return { error: `At most ${MAX_LISTINGS} Google listings per client.` };
+    client.placeIds = ids.length ? ids.join(', ') : undefined;
   }
   if ('facebookPageId' in patch) {
     // The bare id or username, or a pasted Page link: facebook.com/<username>,

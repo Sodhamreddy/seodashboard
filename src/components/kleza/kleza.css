@@ -590,6 +590,10 @@
 .kz .set-listing > span {flex:1;min-width:0}
 .kz .set-listing small {display:block;margin-top:1px;font-size:12px;color:#64748B}
 .kz .set-listing .set-listing-on {color:#92400E}
+.kz .set-find {display:flex;gap:8px;flex-wrap:wrap}
+.kz .set-fields .set-find input {flex:1 1 260px;width:auto}
+.kz .set-found {display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.kz .set-found .set-listing {cursor:default;align-items:center}
 .kz .linkish {padding:0;border:0;background:none;color:#1D4ED8;font:inherit;text-decoration:underline;cursor:pointer}
 .kz .set-kw {display:block;width:100%;min-height:150px;border:1px solid #CBD5E1;border-radius:9px;padding:10px 12px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#0F172A;background:#fff;resize:vertical}
 .kz .set-save {position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin:18px -20px 0;padding:14px 20px;border-top:1px solid #EEF2F6;background:#fff;border-radius:0 0 14px 14px;box-shadow:0 -10px 18px -16px rgba(15,23,42,.35)}
