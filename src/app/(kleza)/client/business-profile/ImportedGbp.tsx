@@ -8,10 +8,10 @@
  * Server component.
  */
 import Link from 'next/link';
-import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
-import { fromNote, gbpGap, gbpSum } from '@/lib/kleza/imported-metrics';
+import { fromNote, gbpGap, gbpMetrics, gbpSum } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import { change } from '@/lib/kleza/metrics';
 import { monthOf, type Period } from '@/lib/kleza/period';
@@ -37,7 +37,6 @@ const has = (month: GbpMonth | undefined, field: Field) => Boolean(month?.locati
 export function ImportedGbp({ view, period, domain }: { view: ImportedView; period: Period; domain: string }) {
   const { month, compare } = period;
   const cur = view.gbp[month.key];
-  const prev = view.gbp[compare.key];
   const ref = view.from.gbp?.[month.key];
   const enterHref = `/admin/import?client=${encodeURIComponent(domain)}&view=gbp&month=${month.key}`;
   if (!cur) {
@@ -55,24 +54,19 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div className="kstrip">
-        {FIELDS.filter(({ field }) => has(cur, field)).map(({ field, label }) => {
-          const value = gbpSum(cur, field);
-          const before = prev && has(prev, field) ? gbpSum(prev, field) : null;
-          return (
-            <div className="k" key={field}>
-              <div className="k-l">{label}</div>
-              <div className="k-v">
-                <span className="k-n">{n(value)}</span>
-              </div>
-              <div className="k-f">
-                <Delta value={value} prev={before} />
-                <span>vs {compare.short}</span>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {/* The same cards as Overview: the month, its change, and the comparison month's figure. */}
+      <KzKpiStrip
+        compareShort={compare.short}
+        metrics={(() => {
+          const g = gbpMetrics(view, period);
+          return [
+            { ...g.calls, label: 'Phone calls' },
+            { ...g.visits, label: 'Website visits' },
+            { ...g.directions, label: 'Direction requests' },
+            { ...g.views, label: 'Profile views' },
+          ].filter((metric) => metric.status === 'live' && metric.value != null);
+        })()}
+      />
 
       <div className="split">
         <KzCard title="Monthly trend" sub={`${trail[0]?.short ?? month.short} – ${month.short} ${month.key.slice(0, 4)}`}>
