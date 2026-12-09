@@ -48,7 +48,16 @@ export type SheetMapping = {
   columns: ColumnMap[];
 };
 
-export type GbpLocation = { store: string; name: string; address: string; calls: number | null; visits: number | null };
+export type GbpLocation = {
+  store: string;
+  name: string;
+  address: string;
+  calls: number | null;
+  visits: number | null;
+  /** Direction requests and profile views (search + Maps impressions): only Google's live figures have them. */
+  directions?: number | null;
+  views?: number | null;
+};
 export type GbpMonth = { locations: GbpLocation[] };
 
 export type ChannelRow = {

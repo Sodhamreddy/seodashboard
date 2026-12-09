@@ -1,5 +1,5 @@
 import { providerIdsFor } from '../client-config';
-import { getGoogleAccessToken } from './googleAuth';
+import { getConnection, getGoogleAccessToken, gmbScopeEnabled, hasBusinessScope } from './googleAuth';
 
 /**
  * Google Business Profile — reviews.
@@ -42,6 +42,8 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
 
 export type GmbFailure =
   | { kind: 'not-connected' }
+  /** The app does not ask for Business Profile yet (ENABLE_GMB_SCOPE), so no call is made. */
+  | { kind: 'not-enabled' }
   | { kind: 'scope-missing' }
   /** The project is not allowlisted, or the API is not enabled. */
   | { kind: 'not-allowlisted'; detail: string }
@@ -56,7 +58,16 @@ export type GmbLocation = {
   accountName: string;
   title: string;
   storeCode?: string;
+  /** One line, "2200 Green Rd, Ann Arbor, MI 48105"; '' for a service-area listing without one. */
+  address: string;
 };
+
+/** Google's PostalAddress as one line. */
+export function formatAddress(a?: { addressLines?: string[]; locality?: string; administrativeArea?: string; postalCode?: string }) {
+  if (!a) return '';
+  const region = [a.administrativeArea, a.postalCode].filter(Boolean).join(' ');
+  return [...(a.addressLines ?? []), a.locality, region].filter(Boolean).join(', ');
+}
 
 export type GmbReview = {
   /** Full resource name, needed to post a reply. */
@@ -98,7 +109,7 @@ const RATING_WORD: Record<string, number> = {
   FIVE: 5,
 };
 
-function isFailure(value: unknown): value is GmbFailure {
+export function isFailure(value: unknown): value is GmbFailure {
   return typeof value === 'object' && value !== null && 'kind' in value;
 }
 
@@ -107,7 +118,7 @@ function isFailure(value: unknown): value is GmbFailure {
  * allowlist case is separated from a plain scope problem because they are
  * weeks apart in effort.
  */
-function classify(status: number, body: string): GmbFailure {
+export function classify(status: number, body: string): GmbFailure {
   const lower = body.toLowerCase();
 
   if (status === 401) return { kind: 'not-connected' };
@@ -132,7 +143,7 @@ function classify(status: number, body: string): GmbFailure {
   return { kind: 'error', detail: `${status}: ${body.slice(0, 200)}` };
 }
 
-async function apiGet(url: string, accessToken: string) {
+export async function apiGet(url: string, accessToken: string) {
   const response = await fetch(url, {
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(20_000),
@@ -141,10 +152,24 @@ async function apiGet(url: string, accessToken: string) {
   return response.json();
 }
 
+/**
+ * An access token that carries Business Profile, or why there is none.
+ *
+ * Checked against the stored connection first, so until Google approves the
+ * project (and ENABLE_GMB_SCOPE is on) no Business Profile call is made at
+ * all, and every screen gives the same reason.
+ */
+export async function businessToken(): Promise<string | GmbFailure> {
+  const connection = await getConnection();
+  if (!connection.connected) return { kind: 'not-connected' };
+  if (!hasBusinessScope(connection.scopes)) return gmbScopeEnabled() ? { kind: 'scope-missing' } : { kind: 'not-enabled' };
+  return (await getGoogleAccessToken()) ?? { kind: 'not-connected' };
+}
+
 /** Locations the connected account manages, across every account it can see. */
 export async function listGmbLocations(): Promise<GmbLocation[] | GmbFailure> {
-  const accessToken = await getGoogleAccessToken();
-  if (!accessToken) return { kind: 'not-connected' };
+  const accessToken = await businessToken();
+  if (isFailure(accessToken)) return accessToken;
 
   try {
     return await cached('gmb:locations', async () => {
@@ -158,9 +183,9 @@ export async function listGmbLocations(): Promise<GmbLocation[] | GmbFailure> {
 
         // `readMask` is mandatory on this endpoint — omitting it is a 400.
         const locations = (await apiGet(
-          `${INFO_ROOT}/${account.name}/locations?pageSize=100&readMask=name,title,storeCode`,
+          `${INFO_ROOT}/${account.name}/locations?pageSize=100&readMask=name,title,storeCode,storefrontAddress`,
           accessToken,
-        )) as { locations?: { name?: string; title?: string; storeCode?: string }[] };
+        )) as { locations?: { name?: string; title?: string; storeCode?: string; storefrontAddress?: Parameters<typeof formatAddress>[0] }[] };
 
         for (const location of locations.locations ?? []) {
           // Comes back as "locations/{id}"; reviews need the account-scoped form.
@@ -172,6 +197,7 @@ export async function listGmbLocations(): Promise<GmbLocation[] | GmbFailure> {
             accountName: account.accountName ?? account.name,
             title: location.title ?? locationId,
             storeCode: location.storeCode,
+            address: formatAddress(location.storefrontAddress),
           });
         }
       }
@@ -245,8 +271,8 @@ export async function getGmbReviews(
   domain: string,
   options: { limit?: number } = {},
 ): Promise<GmbReviewsReport | GmbFailure> {
-  const accessToken = await getGoogleAccessToken();
-  if (!accessToken) return { kind: 'not-connected' };
+  const accessToken = await businessToken();
+  if (isFailure(accessToken)) return accessToken;
 
   const resolved = await resolveLocation(domain);
   if (isFailure(resolved)) return resolved;
@@ -373,6 +399,8 @@ export function gmbFailureReason(failure: GmbFailure) {
   switch (failure.kind) {
     case 'not-connected':
       return 'Google account is not connected. Connect it in Settings first.';
+    case 'not-enabled':
+      return 'Waiting for Google to approve Business Profile access for this app. Once it is approved, it is switched on and the Google account is reconnected in Settings.';
     case 'scope-missing':
       return 'The Google account has not allowed Business Profile. Reconnect it in Settings and allow Business Profile.';
     case 'not-allowlisted':

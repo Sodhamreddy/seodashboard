@@ -8,7 +8,7 @@
  */
 import type { OverviewData } from './data';
 import { NOT_CONNECTED } from './data';
-import { gbpMetrics, yelpMetrics } from './imported-metrics';
+import { gbpGap, gbpMetrics, yelpMetrics } from './imported-metrics';
 import { change, fmt, fmtPrev, isLive, movement, type Metric } from './metrics';
 import { campaignMonth } from './sheets';
 
@@ -296,17 +296,20 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
     answers.social = notConnected('How did social media do?', { ...NOT_CONNECTED.social, note: data.social.note });
   }
   const g = gbpMetrics(data.imported, period);
-  const gbpRows = [g.calls, g.visits, g.actions].filter(isLive);
+  const gbpRows = [g.calls, g.visits, g.directions, g.views, g.actions].filter(isLive);
   if (gbpRows.length) {
     answers.gmb = {
-      ...blank('How did our Google Business Profile do?', 'Business Profile (imported)'),
+      ...blank('How did our Google Business Profile do?', data.imported.from.gbp?.[period.month.key]?.live ? 'Business Profile (Google)' : 'Business Profile (imported)'),
       summary: isLive(g.calls)
         ? `The listing drew ${fmt(g.calls)} phone calls${isLive(g.visits) ? ` and ${fmt(g.visits)} website visits` : ''} in ${M}.`
         : `Business Profile figures for ${M}.`,
       rows: gbpRows.map(row),
     };
   } else {
-    answers.gmb = notConnected('How did our Google Business Profile do?', Object.keys(data.imported.gbp).length ? g.calls : NOT_CONNECTED.gbp);
+    answers.gmb = notConnected(
+      'How did our Google Business Profile do?',
+      Object.keys(data.imported.gbp).length ? g.calls : { ...NOT_CONNECTED.gbp, note: gbpGap(data.imported, period.month) },
+    );
   }
 
   return {

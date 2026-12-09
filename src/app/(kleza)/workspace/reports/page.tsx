@@ -4,7 +4,7 @@ import { KzWorkspaceBar } from '@/components/kleza/KzClientBar';
 import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { smtpSettings } from '@/lib/kleza/mailer';
 import { emailDraft } from '@/lib/kleza/report-email';
-import { cityRankingSummary, importGap } from '@/lib/kleza/imported-metrics';
+import { cityRankingSummary, gbpGap, importGap } from '@/lib/kleza/imported-metrics';
 import { REPORT_SECTIONS, listReports, type ReportSectionKey } from '@/lib/kleza/reports';
 import { ReportBuilder, type SectionAvailability } from './ReportBuilder';
 
@@ -38,7 +38,7 @@ export default async function ReportsPage({
     channels: ready(data.channels.length > 0, data.traffic.note || 'GA4 has no channel data for this month.'),
     ads: ready(data.adsSource != null, data.ads.note || `No Google Ads figures for ${period.month.label}.`),
     social: ready(data.social.status === 'live' || Boolean(imp.social[period.month.key]?.platforms.length), data.social.note || importGap('social', imp.social, period.month)),
-    gbp: ready(Boolean(imp.gbp[period.month.key]), importGap('Business Profile', imp.gbp, period.month)),
+    gbp: ready(Boolean(imp.gbp[period.month.key]), gbpGap(imp, period.month)),
     yelp: ready(Boolean(imp.yelp[period.month.key]), importGap('Yelp Ads', imp.yelp, period.month)),
     rankings: ready(data.positions.status === 'live', data.positions.note),
     local: ready(
@@ -55,6 +55,7 @@ export default async function ReportsPage({
     data.positions.status === 'live' && data.positions.source,
     data.ai.status === 'live' && 'Gemini checks',
     data.social.status === 'live' && 'Facebook + Instagram',
+    imp.from.gbp?.[period.month.key]?.live && 'Google Business Profile',
     imp.months.includes(period.month.key) && 'Imported workbook',
   ].filter((source): source is string => Boolean(source));
 

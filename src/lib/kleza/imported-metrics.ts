@@ -13,7 +13,7 @@ export function latestKey(byKey: Record<string, unknown>): string | null {
   return Object.keys(byKey).sort().pop() ?? null;
 }
 
-/** Sources with no API, whose figures can also be entered on Data Import. */
+/** Sources whose figures can also be entered on Data Import. */
 const ENTERABLE = new Set(['Yelp Ads', 'Business Profile']);
 
 /** Why a month has no imported figures, phrased as the fix. */
@@ -22,7 +22,9 @@ export function importGap(source: string, byKey: Record<string, unknown>, month:
   if (ENTERABLE.has(source)) {
     return latest
       ? `No ${source} figures are on record for ${month.label}; the latest month is ${monthOf(latest).label}. Enter them, or import that month’s workbook, under Data Import.`
-      : `${source} has no API this app can call. Enter the monthly figures, or import a workbook or CSV with them, under Data Import.`;
+      : source === 'Business Profile'
+        ? 'No Business Profile figures are on record. Enter the monthly figures, or import a workbook or CSV with them, under Data Import.'
+        : `${source} has no API this app can call. Enter the monthly figures, or import a workbook or CSV with them, under Data Import.`;
   }
   return latest
     ? `No ${source} figures were imported for ${month.label}; the latest imported month is ${monthOf(latest).label}. Import that month’s workbook under Data Import.`
@@ -184,15 +186,33 @@ export function yelpMetrics(view: ImportedView, period: Period): Record<string, 
 
 /* ── Business Profile ────────────────────────────────────────────────── */
 
-export const gbpSum = (month: GbpMonth, field: 'calls' | 'visits') =>
+export const gbpSum = (month: GbpMonth, field: 'calls' | 'visits' | 'directions' | 'views') =>
   month.locations.some((l) => l[field] != null) ? month.locations.reduce((s, l) => s + (l[field] ?? 0), 0) : null;
 
+/**
+ * Why a month has no Business Profile figures, phrased as the fix: Google's
+ * reason when its live figures are off, else what is on record.
+ */
+export function gbpGap(view: ImportedView, month: Month) {
+  const saved = importGap('Business Profile', view.gbp, month);
+  const live = view.gbpLive;
+  if (!live) return saved;
+  if (live.state === 'live') {
+    return `Google has no Business Profile figures for ${month.label} for this client’s listings; live figures cover the last 13 complete months. Enter them, or import a workbook with them, under Data Import.`;
+  }
+  return Object.keys(view.gbp).length ? `${saved} Google’s live figures: ${live.reason}` : `${live.reason} Until then, enter calls and website visits, or import a workbook or CSV with them, under Data Import.`;
+}
+
 export function gbpMetrics(view: ImportedView, period: Period): Record<string, Metric> {
-  const m = (key: string, label: string, pick: (r: GbpMonth) => number | null) =>
-    importedMetric(key, label, 'Business Profile', view.gbp, pick, period);
+  const m = (key: string, label: string, pick: (r: GbpMonth) => number | null) => {
+    const metric = importedMetric(key, label, 'Business Profile', view.gbp, pick, period);
+    return metric.status === 'live' ? metric : { ...metric, note: gbpGap(view, period.month) };
+  };
   return {
     calls: m('gbpCalls', 'Business Profile calls', (r) => gbpSum(r, 'calls')),
     visits: m('gbpVisits', 'Business Profile website visits', (r) => gbpSum(r, 'visits')),
+    directions: m('gbpDirections', 'Direction requests', (r) => gbpSum(r, 'directions')),
+    views: m('gbpViews', 'Profile views', (r) => gbpSum(r, 'views')),
     actions: m('gbpActions', 'Business Profile actions', (r) => {
       const calls = gbpSum(r, 'calls');
       const visits = gbpSum(r, 'visits');
@@ -269,6 +289,7 @@ const savedDay = (ref: ImportRef) => new Date(ref.uploadedAt).toLocaleDateString
 /** "Assured DM Report October 2026.xlsx, uploaded 1 Dec 2026"; typed-in figures: "figures entered by hand on 8 Dec 2026". */
 export function provenance(ref: ImportRef | undefined) {
   if (!ref) return '';
+  if (ref.live) return `Google Business Profile, read ${savedDay(ref)}`;
   if (ref.entered && !ref.file) return `figures entered by hand on ${savedDay(ref)}`;
   return `${ref.file}, uploaded ${savedDay(ref)}`;
 }
@@ -276,6 +297,7 @@ export function provenance(ref: ImportRef | undefined) {
 /** Where a month's figures came from, as a sentence: "Imported from …, uploaded 1 Dec 2026" or "Entered by hand on 8 Dec 2026 by admin". */
 export function fromNote(ref: ImportRef | undefined) {
   if (!ref) return '';
+  if (ref.live) return `From Google Business Profile, read ${savedDay(ref)}`;
   if (ref.entered && !ref.file) return `Entered by hand on ${savedDay(ref)}${ref.by ? ` by ${ref.by}` : ''}`;
   return `Imported from ${provenance(ref)}`;
 }

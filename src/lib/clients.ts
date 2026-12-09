@@ -37,7 +37,11 @@ export type Client = {
   ga4PropertyId?: string;
   /** Google Ads customer id, digits only. */
   adsCustomerId?: string;
-  /** Business Profile location id, for review automation. */
+  /**
+   * Business Profile listing ids, comma-separated ("123…, 456…"): calls,
+   * website visits, directions and views add up every listing; reviews are
+   * read from the first.
+   */
   gmbLocationId?: string;
   /**
    * Facebook Page id. The Social Media screen reads the Page's insights with
@@ -58,6 +62,22 @@ export type Client = {
   keywords?: TrackedKeyword[];
 };
 
+
+/**
+ * Business Profile listing ids from a saved value: one or more, separated by
+ * commas or spaces, each bare ("1234…") or as a resource name
+ * ("locations/1234…", "accounts/9/locations/1234…").
+ */
+export function locationIdsOf(value: string | undefined): string[] {
+  const ids = (value ?? '')
+    .split(/[\s,;]+/)
+    .map((part) => part.split('/').pop() ?? '')
+    .filter(Boolean);
+  return [...new Set(ids)];
+}
+
+/** Each listing is one request to Google per load, so a client's list is capped. */
+const MAX_LISTINGS = 25;
 
 function newId() {
   return `c_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -144,8 +164,12 @@ export async function updateClientProviders(
     client.adsCustomerId = raw ? raw.replace(/\D/g, '') : undefined;
   }
   if ('gmbLocationId' in patch) {
-    const raw = clean(patch.gmbLocationId);
-    client.gmbLocationId = raw ? raw.split('/').pop() : undefined;
+    // Google's listing ids are numbers; a pasted resource name is cut down to one.
+    const ids = locationIdsOf(patch.gmbLocationId);
+    const bad = ids.filter((id) => !/^\d{5,25}$/.test(id));
+    if (bad.length) return { error: `A Business Profile ID is a long number, for example 12345678901234567890. Not one: ${bad.join(', ')}` };
+    if (ids.length > MAX_LISTINGS) return { error: `At most ${MAX_LISTINGS} Business Profile listings per client.` };
+    client.gmbLocationId = ids.length ? ids.join(', ') : undefined;
   }
   if ('facebookPageId' in patch) {
     // The bare id or username, or a pasted Page link: facebook.com/<username>,

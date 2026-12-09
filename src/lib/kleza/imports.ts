@@ -12,11 +12,16 @@
  * `.data/figures/`. They merge in the same way: for each month, whichever was
  * saved last, an upload or an entry, is shown.
  *
+ * Google's own Business Profile figures, where a client's listings are
+ * connected, fill only the months with nothing saved: like the workbook's
+ * Analytics and Ads tabs, what was saved is what the client was sent.
+ *
  * Server-only.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { loadGbpLive } from '../providers/gbpPerformance';
 import { enteredFiguresPath, readJson, writeJson } from '../store';
 import {
   emptyWorkbookData,
@@ -58,7 +63,8 @@ export type ImportRecord = ImportSummary & { data: WorkbookData };
  * figures entered on Data Import, `entered` is set, `file` is the table they
  * were imported from ('' when typed in) and `uploadedAt` is when they were saved.
  */
-export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; by?: string };
+/** Where a month's figures came from: an upload, an entry (`entered`), or Google live (`live`, read at `uploadedAt`). */
+export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; live?: true; by?: string };
 
 /** One month of figures entered on Data Import. */
 export type EnteredFigure<T> = {
@@ -78,6 +84,8 @@ export type ImportedView = WorkbookData & {
   months: string[];
   /** Newest upload, for "Last import" lines. */
   latest: ImportSummary | null;
+  /** Google's live Business Profile figures, when they were asked for: whether they came, and why not. */
+  gbpLive?: { state: 'live' | 'off'; reason: string; listings: number; fetchedAt: string | null };
 };
 
 export async function saveImport(
@@ -238,10 +246,28 @@ function merge(records: ImportRecord[], entered: EnteredFigures): ImportedView {
   return view;
 }
 
-/** Every upload and entry for a client merged: the latest saved wins per section and month. */
-export async function loadImported(domain: string): Promise<ImportedView> {
-  const [records, entered] = await Promise.all([readRecords(domain), loadEntered(domain)]);
-  return merge(records, entered);
+/**
+ * Every upload and entry for a client merged: the latest saved wins per
+ * section and month. With `liveGbp`, Google's Business Profile figures fill
+ * the months nothing was saved for; they are left out of `months`, so they do
+ * not move the month a client's screens open on.
+ */
+export async function loadImported(domain: string, options: { liveGbp?: boolean } = {}): Promise<ImportedView> {
+  const [records, entered, live] = await Promise.all([
+    readRecords(domain),
+    loadEntered(domain),
+    options.liveGbp ? loadGbpLive(domain) : null,
+  ]);
+  const view = merge(records, entered);
+  if (live) {
+    for (const [month, value] of Object.entries(live.months)) {
+      if (view.gbp[month]) continue;
+      view.gbp[month] = value;
+      (view.from.gbp ??= {})[month] = { id: 'google', file: '', uploadedAt: live.fetchedAt ?? '', live: true };
+    }
+    view.gbpLive = { state: live.state, reason: live.reason, listings: live.listings, fetchedAt: live.fetchedAt };
+  }
+  return view;
 }
 
 /** A month as Data Import's figure editor shows it. */

@@ -28,6 +28,7 @@ import {
   adsImportMetrics,
   analyticsImportMetrics,
   fromNote,
+  gbpGap,
   gbpMetrics,
   importedMetric,
   OFF_META,
@@ -485,7 +486,7 @@ export const NOT_CONNECTED = {
     'gbpCalls',
     'Business Profile calls',
     'Business Profile',
-    'Business Profile calls and visits come from the imported workbook; Google’s own figures are not connected yet.',
+    'No Business Profile figures are on record. Enter them under Data Import, or pick the client’s listings in Settings for Google’s own figures.',
   ),
   social: missing('socialEng', 'Social engagements', 'Social', 'Social media accounts are not connected yet.'),
 };
@@ -609,7 +610,7 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
     loadSocial(ctx.domain, months),
-    loadImported(ctx.domain),
+    loadImported(ctx.domain, { liveGbp: true }),
   ]);
 
   const t = trafficMetrics(traffic, period);
@@ -637,15 +638,16 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     : social.status === 'live'
       ? sm.engagements
       : { ...NOT_CONNECTED.social, note: social.note };
-  // Yelp and Business Profile have no live connection: imported workbooks fill them.
+  // Yelp: workbooks and entries. Business Profile: those first, then Google's live figures.
   const y = yelpMetrics(imported, period);
   const g = gbpMetrics(imported, period);
+  const gbpOff = { ...NOT_CONNECTED.gbp, note: gbpGap(imported, period.month) };
   const hasYelp = Object.keys(imported.yelp).length > 0;
   const hasGbp = Object.keys(imported.gbp).length > 0;
   const yelpNow = Boolean(imported.yelp[period.month.key]);
   const gbpNow = Boolean(imported.gbp[period.month.key]);
   const workbookSocial = wbSocial ? socialImportMetrics(imported, period, ['Facebook', 'Instagram', ...OFF_META]) : [];
-  const kpis = [users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : NOT_CONNECTED.gbp];
+  const kpis = [users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : gbpOff];
   const metrics = [
     ...(wbTraffic
       ? [w.users, w.sessions, w.bounce, w.engagement, w.organic, w.paid, w.direct, w.social]
@@ -715,7 +717,7 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   }
   for (const metric of [
     ...(yelpNow ? [] : [hasYelp ? y.leads : NOT_CONNECTED.yelp]),
-    ...(gbpNow ? [] : [hasGbp ? g.calls : NOT_CONNECTED.gbp]),
+    ...(gbpNow ? [] : [hasGbp ? g.calls : gbpOff]),
     ...(social.status === 'live' || wbSocial ? [] : [{ ...NOT_CONNECTED.social, note: social.note }]),
   ]) {
     notes.push({ source: metric.source, text: metric.note ?? '' });

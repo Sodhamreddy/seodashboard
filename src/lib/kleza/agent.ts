@@ -395,7 +395,7 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
   const getImportedWorkbook = betaTool({
     name: 'get_imported_workbook',
     description:
-      "Figures from this client's imported monthly Excel workbook (the agency's own report), per month, with Yelp Ads and Business Profile months entered by hand on Data Import where there are any: Google Business Profile (GMB) phone calls and website visits per location; Yelp Ads impressions, clicks, CPC, spend, leads, calls and average call length (from Yelp's call log); social media for every platform in the workbook — Facebook, Instagram, X (Twitter), LinkedIn, TikTok, YouTube — with followers, posts, reach or impressions, engagements, engagement rate, top posts by category, and boosted posts; city-by-city local keyword positions from dated SERP scans (positions as recorded, lower is better); and AI assistant answers (ChatGPT, Perplexity, Gemini) with their check date. Use it for any Yelp, GMB / Business Profile, X, LinkedIn, TikTok, YouTube or city-ranking question. Up to 12 months per call.",
+      "Figures from this client's imported monthly Excel workbook (the agency's own report), per month, with Yelp Ads and Business Profile months entered by hand on Data Import where there are any, and Google's own Business Profile figures for months with nothing saved: Google Business Profile (GMB) phone calls and website visits per location (plus direction requests and profile views where the figures are Google's); Yelp Ads impressions, clicks, CPC, spend, leads, calls and average call length (from Yelp's call log); social media for every platform in the workbook — Facebook, Instagram, X (Twitter), LinkedIn, TikTok, YouTube — with followers, posts, reach or impressions, engagements, engagement rate, top posts by category, and boosted posts; city-by-city local keyword positions from dated SERP scans (positions as recorded, lower is better); and AI assistant answers (ChatGPT, Perplexity, Gemini) with their check date. Use it for any Yelp, GMB / Business Profile, X, LinkedIn, TikTok, YouTube or city-ranking question. Up to 12 months per call.",
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -411,8 +411,8 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
         return JSON.stringify({ error: 'Months must be YYYY-MM with from_month <= to_month.' });
       }
       if (monthsBetween(from_month, to_month) > 12) return JSON.stringify({ error: 'At most 12 months per call.' });
-      const view = await loadImported(domain);
-      if (!view.months.length && !view.serp && !view.aiSerp) {
+      const view = await loadImported(domain, { liveGbp: true });
+      if (!view.months.length && !Object.keys(view.gbp).length && !view.serp && !view.aiSerp) {
         return JSON.stringify({ not_imported: 'No monthly workbook has been imported for this client (Data Import).' });
       }
       const keys = Array.from({ length: monthsBetween(from_month, to_month) }, (_, i) => {
@@ -443,12 +443,20 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
         : null;
       return JSON.stringify({
         imported_months: view.months,
+        business_profile_google: view.gbpLive?.state === 'live' ? `connected, ${view.gbpLive.listings} listing(s)` : (view.gbpLive?.reason ?? null),
         latest_upload: view.latest ? { file: view.latest.file, uploaded: view.latest.uploadedAt.slice(0, 10) } : null,
         months: keys.map((key) => {
           const social = view.social[key];
           return {
             month: key,
             business_profile: view.gbp[key]?.locations ?? null,
+            business_profile_source: view.from.gbp?.[key]
+              ? view.from.gbp[key].live
+                ? 'Google Business Profile (live)'
+                : view.from.gbp[key].entered
+                  ? 'entered on Data Import'
+                  : 'workbook'
+              : null,
             yelp: view.yelp[key] ?? null,
             yelp_calls_logged: view.yelpCalls[key]?.length ?? null,
             social: social

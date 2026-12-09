@@ -56,7 +56,7 @@ figures.
 | **Google Analytics property** | Picked from the properties the connected Google account can see, closest match first | Google Analytics, Overview |
 | **Google Ads account ID** | The 10-digit number at the top of Google Ads | Google Ads, Overview |
 | **Facebook Page** | The Page link or its ID; the linked Instagram account is found from it | Social Media |
-| **Business Profile location ID** | Only when the Google account manages several locations | Review Replies |
+| **Business Profile listings** | Tick the client's listings from those the connected Google account manages (once Google approves access). Until then, type each listing's Business Profile ID (Business Profile settings → Advanced settings, not the store code), separated by commas | Google Business Profile, Overview, Review Replies |
 | **Monthly report email: To, CC** | Who receives the PDF; separate several with a comma | Reports & History |
 | **Greeting name** | The email opens "Hi *name*,"; blank opens "Hello," | Reports & History |
 | **Tracked keywords** | One per line as `Location \| Keyword`; the location is optional. A CSV of `location,keyword` rows adds to the list | Rank Checks, Local Rankings |
@@ -73,14 +73,14 @@ Press **Save changes**. Unsaved clients show an orange dot in the client list.
 Pick the client at the top of **Data Import**. It has three tabs.
 
 **Workbook → Upload workbook.** The monthly Excel report fills the figures no
-API provides: Business Profile calls and visits, Yelp Ads, social media
-summaries, city keyword scans and AI SERP. The page shows how each sheet and
+API provides: Business Profile calls and visits (until Google's own are
+connected), Yelp Ads, social media summaries, city keyword scans and AI SERP. The page shows how each sheet and
 column was read and lists anything that looks wrong (for example, two months
 with identical figures). Screens mark workbook figures as imported.
 
-**Yelp Ads** and **Business Profile.** Yelp and Google Business Profile have no
-API the dashboard can use yet, so their monthly figures can also be typed in
-here, without a workbook.
+**Yelp Ads** and **Business Profile.** Yelp has no API the dashboard can use,
+and Google's Business Profile figures need Google's approval first, so their
+monthly figures can also be typed in here, without a workbook.
 
 - **Yelp Ads:** one row per month: impressions, clicks, avg. CPC, spend,
   leads, calls and avg. call length (`1:47`). **Add month** adds a row.
@@ -109,7 +109,7 @@ month before.
 | Screen | What it shows | Comes from |
 |---|---|---|
 | Overview | Headline figures, trend, the month in brief, an executive summary | Every connected source |
-| Google Business Profile | Calls and website visits by location; reviews once Google approves access | Workbook or entered figures; Business Profile API |
+| Google Business Profile | Calls, website visits, direction requests and profile views by location; reviews | Workbook or entered figures; Business Profile API once Google approves access |
 | Google Analytics | Users, sessions, channels, landing pages | GA4 |
 | Google Ads | Spend, clicks, conversions, campaigns | Google Ads |
 | Yelp Ads | Leads, calls, clicks, impressions, spend, call length | Workbook or entered figures |
@@ -155,10 +155,19 @@ Every server setting is listed, with comments, in [.env.example](.env.example).
 reads test accounts; apply for Basic access for live clients. Set the manager
 account ID as `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when client accounts sit under it.
 
-**Business Profile reviews** need Google to approve the app for the Business
-Profile API first (a request form; days to weeks). Only after approval, set
+**Google Business Profile** (calls, website visits, direction requests, profile
+views and reviews) needs Google to approve the app for the Business Profile
+APIs first (a request form; days to weeks). Only after approval, set
 `ENABLE_GMB_SCOPE=true` and reconnect Google in Settings. Turning it on earlier
-can break the Google sign-in for everything else.
+can break the Google sign-in for everything else. Then tick each client's
+listings in Settings → Client setup.
+
+- Google's figures cover the last 13 complete months, add up all of a client's
+  listings, and are read at most every 30 minutes.
+- A month saved on Data Import (workbook or entered) is shown instead of
+  Google's for that month: what was saved is what the client was sent.
+- If any of a client's listings cannot be read, that client shows the reason
+  instead of a smaller total.
 
 **Facebook and Instagram** need a Meta token with `pages_show_list`,
 `pages_read_engagement`, `read_insights`, `instagram_basic` and
@@ -188,7 +197,9 @@ Run it again from AI Checks before sending the report.
 
 **Yelp or Business Profile shows "No figures" for a month.**
 Open the screen's **Enter figures** button. It opens Data Import at that client
-and month.
+and month. For Business Profile, the screen's data notes also say why Google's
+own figures are missing (waiting for approval, no listings ticked in Settings,
+or a listing the connected account does not manage).
 
 **An email did not arrive.**
 Check the recipients in Settings, and that Settings → Set up on the server

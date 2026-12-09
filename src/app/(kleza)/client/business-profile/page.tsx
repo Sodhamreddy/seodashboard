@@ -6,7 +6,7 @@ import { KzHBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzScreen } from '@/components/kleza/KzScreen';
 import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
-import { fromNote, workbookChecks } from '@/lib/kleza/imported-metrics';
+import { fromNote, gbpGap, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery } from '@/lib/kleza/period';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
@@ -21,9 +21,10 @@ const day = (iso: string) =>
 
 /**
  * Business Profile: the reviews the app can read through the Business Profile
- * API, and calls and website visits from the imported monthly workbook or
- * entered on Data Import (the Performance API is not wired). Without either,
- * that view says so rather than showing numbers.
+ * API, and each month's calls and website visits from the imported monthly
+ * workbook or entered on Data Import, else Google's own figures for the
+ * client's listings (with direction requests and profile views). Without any,
+ * that view says why rather than showing numbers.
  */
 export default async function BusinessProfilePage({
   searchParams,
@@ -37,29 +38,31 @@ export default async function BusinessProfilePage({
       kind: 'error' as const,
       detail: String(error).slice(0, 200),
     })),
-    loadImported(ctx.domain),
+    loadImported(ctx.domain, { liveGbp: true }),
   ]);
-  const hasImport = Object.keys(imported.gbp).length > 0;
+  const hasFigures = Object.keys(imported.gbp).length > 0;
+  const ref = imported.from.gbp?.[period.month.key];
+  const live = imported.gbpLive;
   const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=gbp&month=${period.month.key}`;
   const report = isGmbFailure(result) ? null : result;
   const reason = isGmbFailure(result) ? gmbFailureReason(result) : '';
   const failed = !report;
+  // Waiting on Google's approval leaves nothing to do in Settings, so no button then.
+  const waiting = isGmbFailure(result) && (result.kind === 'not-enabled' || result.kind === 'not-allowlisted');
 
   const notes = [
     report
       ? { source: 'Business Profile', text: `Reviews from the listing “${report.location.title}”.` }
       : { source: 'Business Profile', text: reason },
-    hasImport
-      ? {
-          source: 'Calls & visits',
-          text: imported.gbp[period.month.key]
-            ? `${fromNote(imported.from.gbp?.[period.month.key])}. Profile views and direction requests are not among these figures.`
-            : `No calls or visits on record for ${period.month.label}.`,
-        }
-      : {
-          source: 'Business Profile',
-          text: 'Calls and website visits are entered on Data Import or come from an imported workbook; Google’s own Business Profile figures are not connected yet.',
-        },
+    {
+      source: 'Calls & visits',
+      text: !ref
+        ? gbpGap(imported, period.month)
+        : ref.live
+          ? `${fromNote(ref)}, ${live?.listings ?? 0} listing${live?.listings === 1 ? '' : 's'} added up. Website visits are clicks to the website from the listing.`
+          : `${fromNote(ref)}. Direction requests and profile views are not among these figures${live?.state === 'live' ? '; Google’s own figures fill only months with nothing saved' : ''}.`,
+    },
+    ...(ref && live?.state === 'off' ? [{ source: 'Google figures', text: live.reason }] : []),
     ...workbookChecks(imported, 'gbp', period.month.key),
   ];
 
@@ -142,18 +145,16 @@ export default async function BusinessProfilePage({
       </div>
     </>
   ) : (
-    <KzNotConnected title="Business Profile reviews are not available" action={{ href: '/settings', label: 'Open Settings' }}>
+    <KzNotConnected title="Business Profile reviews are not available" action={waiting ? undefined : { href: '/settings', label: 'Open Settings' }}>
       {reason}
     </KzNotConnected>
   );
 
-  const calls = hasImport ? (
+  const calls = hasFigures ? (
     <ImportedGbp view={imported} period={period} domain={ctx.domain} />
   ) : (
     <KzNotConnected title="No calls or website visits yet" action={{ href: enterHref, label: 'Enter figures' }}>
-      Google’s own Business Profile figures are not connected yet. Enter each location’s phone calls and website visits by
-      hand, or import them from a CSV or the monthly workbook’s GMB Report tab, and this view shows{' '}
-      {period.month.label} against {period.compare.label}.
+      {gbpGap(imported, period.month)}
     </KzNotConnected>
   );
 
@@ -163,19 +164,19 @@ export default async function BusinessProfilePage({
         clients={ctx.clients.map((c) => ({ name: c.name, domain: c.domain }))}
         domain={ctx.domain}
         name={ctx.name}
-        live={!failed || Boolean(imported.gbp[period.month.key])}
+        live={!failed || Boolean(ref)}
         month={period.month}
         compare={period.compare}
         options={period.options}
-        showPeriod={hasImport}
+        showPeriod={hasFigures}
       />
       <KzScreen
         title="Google Business Profile"
         subtitle={report ? `${report.location.title} · reviews` : 'Calls and website visits from the Google listing'}
         notes={notes}
         // The workbook's GMB Report table, as the client was sent it, opens first when it covers the month.
-        views={(hasImport && !report) || imported.gbp[period.month.key] ? ['Calls & visits', 'Reviews'] : ['Reviews', 'Calls & visits']}
-        panels={(hasImport && !report) || imported.gbp[period.month.key] ? [calls, reviews] : [reviews, calls]}
+        views={(hasFigures && !report) || ref ? ['Calls & visits', 'Reviews'] : ['Reviews', 'Calls & visits']}
+        panels={(hasFigures && !report) || ref ? [calls, reviews] : [reviews, calls]}
       />
       <KzAnalystDrawer tab="Google Business Profile" query={`client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`} />
     </>

@@ -155,13 +155,13 @@ export async function loadClientRow(client: Client, period: Period, last: Report
         ai.status === 'live'
           ? { state: 'live', label: ai.at ? `Ran ${shortDate(ai.at)}` : 'Ran', detail: `${ai.cited} of ${ai.checked} answers cite the site` }
           : { state: 'off', label: 'Never run', detail: ai.note },
-      gbp: ids.gmbLocationId
+      gbp: ids.gmbLocationIds.length
         ? {
             state: 'live',
-            label: 'Location set',
-            detail: `Location ${ids.gmbLocationId}${ids.source.gmb === 'env' ? ' (from the environment)' : ''}`,
+            label: ids.gmbLocationIds.length === 1 ? 'Listing set' : `${ids.gmbLocationIds.length} listings set`,
+            detail: `Business Profile ID${ids.gmbLocationIds.length === 1 ? '' : 's'} ${ids.gmbLocationIds.join(', ')}${ids.source.gmb === 'env' ? ' (from the environment)' : ''}`,
           }
-        : { state: 'off', label: 'Not set', detail: 'No Business Profile location ID is saved for this client.' },
+        : { state: 'off', label: 'Not set', detail: 'No Business Profile ID is saved for this client.' },
     };
 
     const base = { users: t.users, clicks: a.clicks, position, ai };

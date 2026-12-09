@@ -11,6 +11,10 @@ import type { Client } from '@/lib/clients';
 import { keywordsToText, parseKeywordCsv, parseKeywordLines, MAX_TRACKED_KEYWORDS } from '@/lib/keywords-list';
 
 type Ga4Option = { id: string; displayName: string; account: string };
+type GbpListing = { id: string; title: string; storeCode: string; address: string; clients: string[] };
+
+/** The saved "123, 456" list as ids. */
+const listingIds = (value: string) => value.split(/[\s,;]+/).filter(Boolean);
 
 /** The editable fields, as the form holds them. */
 type Draft = {
@@ -85,22 +89,25 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
   const [ga4, setGa4] = useState<Ga4Option[] | null>(null);
   const [ga4Problem, setGa4Problem] = useState('');
   const [gscProperties, setGscProperties] = useState<string[] | null>(null);
+  const [gbp, setGbp] = useState<{ error: string | null; listings: GbpListing[] } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     fetch('/api/integrations')
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error('failed'))))
-      .then((payload: { ga4?: { error: string | null; properties?: Ga4Option[] }; gsc?: string[] }) => {
+      .then((payload: { ga4?: { error: string | null; properties?: Ga4Option[] }; gsc?: string[]; gbp?: { error: string | null; listings: GbpListing[] } }) => {
         if (cancelled) return;
         setGa4(payload.ga4?.properties ?? []);
         setGa4Problem(payload.ga4?.error ?? '');
         setGscProperties(payload.gsc ?? []);
+        setGbp(payload.gbp ?? { error: null, listings: [] });
       })
       .catch(() => {
         if (cancelled) return;
         setGa4([]);
         setGa4Problem('error');
         setGscProperties([]);
+        setGbp({ error: null, listings: [] });
       });
     return () => {
       cancelled = true;
@@ -344,11 +351,55 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                 <span className="hint">The Instagram account linked to the Page is found from it.</span>
               </label>
 
-              <label className="fld">
-                Business Profile location ID
-                <input type="text" value={draft.gmbLocationId} placeholder="Optional" autoComplete="off" onChange={(e) => edit('gmbLocationId', e.target.value)} />
-                <span className="hint">Only needed when the Google account manages several locations.</span>
-              </label>
+              {gbp && gbp.listings.length > 0 ? (
+                <fieldset className="fld set-listings">
+                  <legend>Business Profile listings</legend>
+                  {gbp.listings.map((l) => {
+                    const ticked = listingIds(draft.gmbLocationId).includes(l.id);
+                    const elsewhere = l.clients.filter((domain) => domain !== client.domain);
+                    return (
+                      <label key={l.id} className="set-listing">
+                        <input
+                          type="checkbox"
+                          checked={ticked}
+                          onChange={() => {
+                            const ids = listingIds(draft.gmbLocationId);
+                            edit('gmbLocationId', (ticked ? ids.filter((id) => id !== l.id) : [...ids, l.id]).join(', '));
+                          }}
+                        />
+                        <span>
+                          <b>{l.title}</b>
+                          {l.storeCode && <span className="muted"> · {l.storeCode}</span>}
+                          {l.address && <small>{l.address}</small>}
+                          {elsewhere.length > 0 && <small className="set-listing-on">Saved on {elsewhere.join(', ')}</small>}
+                        </span>
+                      </label>
+                    );
+                  })}
+                  {(() => {
+                    const unknown = listingIds(draft.gmbLocationId).filter((id) => !gbp.listings.some((l) => l.id === id));
+                    return unknown.length ? (
+                      <span className="hint warn">
+                        Saved but not on the connected Google account: {unknown.join(', ')}.{' '}
+                        <button type="button" className="linkish" onClick={() => edit('gmbLocationId', listingIds(draft.gmbLocationId).filter((id) => !unknown.includes(id)).join(', '))}>
+                          Remove {unknown.length === 1 ? 'it' : 'them'}
+                        </button>
+                      </span>
+                    ) : null;
+                  })()}
+                  <span className="hint">Tick each of this client’s listings. Calls, website visits, directions and views add them up; reviews come from the first ticked.</span>
+                </fieldset>
+              ) : (
+                <label className="fld set-listings">
+                  Business Profile IDs
+                  <input type="text" value={draft.gmbLocationId} placeholder="e.g. 12345678901234567890" autoComplete="off" onChange={(e) => edit('gmbLocationId', e.target.value)} />
+                  <span className="hint">
+                    {gbp === null
+                      ? 'Loading the listings on the connected Google account…'
+                      : `${gbp.error ? `${gbp.error} ` : ''}Each of this client’s listings, separated by commas: the Business Profile ID under Business Profile settings → Advanced settings, not the store code. Once Google’s access is approved, the listings can be ticked here instead.`}
+                  </span>
+                </label>
+              )}
             </div>
           </div>
 

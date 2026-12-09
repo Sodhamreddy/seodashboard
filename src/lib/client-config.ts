@@ -1,4 +1,4 @@
-import { loadClients } from './clients';
+import { loadClients, locationIdsOf } from './clients';
 import { googleAdsConfig } from './env';
 
 /**
@@ -24,7 +24,10 @@ export type ClientProviderIds = {
   domain: string;
   ga4PropertyId?: string;
   adsCustomerId?: string;
+  /** The first Business Profile listing: the one whose reviews are read. */
   gmbLocationId?: string;
+  /** Every Business Profile listing of this client; calls, visits, directions and views add them up. */
+  gmbLocationIds: string[];
   /**
    * Where each id came from, so the UI can explain a blank panel:
    *   'client' — the roster record names it
@@ -55,21 +58,23 @@ export async function providerIdsFor(domain: string): Promise<ClientProviderIds>
 
   const envGa4 = envAllowed ? clean(process.env.GA4_PROPERTY_ID)?.replace(/^properties\//, '') : undefined;
   const envAds = envAllowed ? clean(googleAdsConfig().customerId) : undefined;
-  const envGmb = envAllowed ? clean(process.env.GMB_LOCATION_ID)?.split('/').pop() : undefined;
+  const envGmb = envAllowed ? locationIdsOf(process.env.GMB_LOCATION_ID) : [];
+  const ownGmb = locationIdsOf(client?.gmbLocationId);
 
   const ga4PropertyId = client?.ga4PropertyId ?? envGa4;
   const adsCustomerId = client?.adsCustomerId ?? envAds;
-  const gmbLocationId = client?.gmbLocationId ?? envGmb;
+  const gmbLocationIds = ownGmb.length ? ownGmb : envGmb;
 
   return {
     domain: bare,
     ga4PropertyId,
     adsCustomerId,
-    gmbLocationId,
+    gmbLocationId: gmbLocationIds[0],
+    gmbLocationIds,
     source: {
       ga4: client?.ga4PropertyId ? 'client' : envGa4 ? 'env' : 'none',
       ads: client?.adsCustomerId ? 'client' : envAds ? 'env' : 'none',
-      gmb: client?.gmbLocationId ? 'client' : envGmb ? 'env' : 'none',
+      gmb: ownGmb.length ? 'client' : envGmb.length ? 'env' : 'none',
     },
     multiClient: clients.length > 1,
   };

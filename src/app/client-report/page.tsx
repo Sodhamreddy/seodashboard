@@ -337,10 +337,12 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
       if (!cur) return null;
       const g = gbpMetrics(data.imported, period);
       const rows = [...period.trail].reverse().filter((m) => data.imported.gbp[m.key]);
+      // Direction requests and profile views exist only in Google's own figures.
+      const extra = (['directions', 'views'] as const).filter((field) => rows.some((m) => data.imported.gbp[m.key].locations.some((l) => l[field] != null)));
       return (
         <KzCard title="Google Business Profile" sub={`Calls and website visits from the listing · ${vs}`}>
           <div className="rpt-stack">
-            <KzKpiStrip metrics={liveOnly([g.calls, g.visits])} compareShort={compare.short} />
+            <KzKpiStrip metrics={liveOnly([g.calls, g.visits, ...[g.directions, g.views].filter((metric) => metric.value != null)])} compareShort={compare.short} />
             <div className="tbl-wrap">
               <table className="tbl sh-grid">
                 <thead>
@@ -351,12 +353,17 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
                     <th>Address</th>
                     <th className="num">Phone calls</th>
                     <th className="num">Website visits</th>
+                    {extra.map((field) => (
+                      <th key={field} className="num">
+                        {field === 'directions' ? 'Directions' : 'Profile views'}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {rows.flatMap((m) =>
-                    data.imported.gbp[m.key].locations.map((l) => (
-                      <tr key={`${m.key}-${l.store}`}>
+                    data.imported.gbp[m.key].locations.map((l, i) => (
+                      <tr key={`${m.key}-${l.store}-${i}`}>
                         <td>
                           <b>{monthSpan(m)}</b>
                         </td>
@@ -365,6 +372,11 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
                         <td>{l.address}</td>
                         <td className="num">{fmt({ value: l.calls, format: 'int' })}</td>
                         <td className="num">{fmt({ value: l.visits, format: 'int' })}</td>
+                        {extra.map((field) => (
+                          <td key={field} className="num">
+                            {fmt({ value: l[field] ?? null, format: 'int' })}
+                          </td>
+                        ))}
                       </tr>
                     )),
                   )}
@@ -641,9 +653,11 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const importedSocial = Boolean(imp.social[month.key]?.platforms.length);
   // Yelp and Business Profile figures may be the workbook's or entered on Data Import.
   const enteredOr = (label: string, live: boolean, ref: ImportRef | undefined) =>
-    ref?.entered
-      ? { label, live, detail: ref.file ? 'spreadsheet' : 'entered by hand', imported: true, entered: true }
-      : { label, live, detail: 'monthly workbook', imported: true };
+    ref?.live
+      ? { label, live, detail: 'Google Business Profile' }
+      : ref?.entered
+        ? { label, live, detail: ref.file ? 'spreadsheet' : 'entered by hand', imported: true, entered: true }
+        : { label, live, detail: 'monthly workbook', imported: true };
   const sources: { label: string; live: boolean; detail: string; imported?: boolean; entered?: boolean }[] = [
     data.gaSource === 'workbook'
       ? { label: 'Website traffic', live: true, detail: 'monthly workbook', imported: true }

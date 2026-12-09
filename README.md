@@ -37,7 +37,7 @@ each client reads only the accounts saved for it in Settings.
 | Route | Screen |
 |---|---|
 | `/client/overview` | Overview: KPIs, trend, the month in brief, executive summary |
-| `/client/business-profile` | Google Business Profile (workbook or entered figures; reviews when Google approves access) |
+| `/client/business-profile` | Google Business Profile (workbook or entered figures, else Google's own once access is approved; reviews) |
 | `/client/analytics` | Google Analytics (GA4) |
 | `/client/google-ads` | Google Ads |
 | `/client/yelp` | Yelp Ads (workbook or entered figures) |
