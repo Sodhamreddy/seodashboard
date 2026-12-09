@@ -8,7 +8,7 @@ import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { AI_ENGINES, sourceLeaderboard, type AiRunMode, type AiRunPoint } from '@/lib/ai-visibility';
 import { loadAiSearches, type AiSearchView } from '@/lib/kleza/ai-search';
-import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
+import { clientPeriod, loadClientContext, periodMonths } from '@/lib/kleza/data';
 import type { Metric, MetricFormat } from '@/lib/kleza/metrics';
 import { periodQuery } from '@/lib/kleza/period';
 import { bareDomain, loadAiVisibility } from '@/lib/providers/aiVisibility';
@@ -94,7 +94,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   let gsc: AiSearchView | null = null;
   let gscError: string | null = null;
   try {
-    gsc = await loadAiSearches(ctx.domain, [...period.trail, period.compare]);
+    gsc = await loadAiSearches(ctx.domain, periodMonths(period));
   } catch (error) {
     gscError = error instanceof Error ? error.message : 'Search Console request failed';
   }

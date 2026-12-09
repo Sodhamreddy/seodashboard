@@ -11,10 +11,10 @@ import Link from 'next/link';
 import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
-import { fromNote, gbpGap, gbpMetrics, gbpSum } from '@/lib/kleza/imported-metrics';
+import { fromNote, gbpGap, gbpMetrics, gbpSum, monthKeys } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import { change } from '@/lib/kleza/metrics';
-import { monthOf, type Period } from '@/lib/kleza/period';
+import { lastMonthOf, listLabel, monthOf, spanLabel, type Period } from '@/lib/kleza/period';
 import type { GbpMonth } from '@/lib/kleza/workbook';
 
 const n = (value: number | null | undefined) => (value == null ? '—' : Math.round(value).toLocaleString('en-US'));
@@ -38,7 +38,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
   const { month, compare } = period;
   const cur = view.gbp[month.key];
   const ref = view.from.gbp?.[month.key];
-  const enterHref = `/admin/import?client=${encodeURIComponent(domain)}&view=gbp&month=${month.key}`;
+  const enterHref = `/admin/import?client=${encodeURIComponent(domain)}&view=gbp&month=${lastMonthOf(month)}`;
   if (!cur) {
     return (
       <KzNotConnected title={`No calls or visits for ${month.label}`} action={{ href: enterHref, label: 'Enter figures' }}>
@@ -46,7 +46,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       </KzNotConnected>
     );
   }
-  const history = Object.keys(view.gbp).sort().reverse();
+  const history = monthKeys(view.gbp).sort().reverse();
   const trail = period.trail.filter((t) => view.gbp[t.key]);
   // Calls and visits always; directions and views where a month shown has them.
   const shown = FIELDS.filter(({ field }) => field === 'calls' || field === 'visits' || trail.some((t) => has(view.gbp[t.key], field)));
@@ -69,7 +69,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       />
 
       <div className="split">
-        <KzCard title="Monthly trend" sub={`${trail[0]?.short ?? month.short} – ${month.short} ${month.key.slice(0, 4)}`}>
+        <KzCard title="Monthly trend" sub={spanLabel(trail.length ? trail : [month])}>
           <KzBarChart
             keep="column"
             label="Phone calls and website visits by month"
@@ -101,7 +101,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
       </div>
 
-      <KzCard title="Monthly report table" sub={`Laid out as in the workbook’s GMB Report tab · ${[...trail].reverse().map((t) => t.short).join(' · ')} ${month.key.slice(0, 4)}`}>
+      <KzCard title="Monthly report table" sub={`Laid out as in the workbook’s GMB Report tab · ${listLabel([...trail].reverse())}`}>
         <div className="tbl-wrap">
           <table className="tbl sh-grid">
             <thead>

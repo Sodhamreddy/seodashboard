@@ -8,7 +8,8 @@ import { KzScreen } from '@/components/kleza/KzScreen';
 import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
 import { fromNote, gbpGap, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { periodQuery } from '@/lib/kleza/period';
+import { lastMonthOf, periodQuery } from '@/lib/kleza/period';
+import { withRanges } from '@/lib/kleza/ranges';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
 import { loadPlacesReviews, type PlacesResult } from '@/lib/providers/places';
 import { ImportedGbp } from './ImportedGbp';
@@ -41,12 +42,12 @@ export default async function BusinessProfilePage({
       kind: 'error' as const,
       detail: String(error).slice(0, 200),
     })),
-    loadImported(ctx.domain, { liveGbp: true }),
+    loadImported(ctx.domain, { liveGbp: true }).then((view) => withRanges(view, period)),
   ]);
   const hasFigures = Object.keys(imported.gbp).length > 0;
   const ref = imported.from.gbp?.[period.month.key];
   const live = imported.gbpLive;
-  const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=gbp&month=${period.month.key}`;
+  const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=gbp&month=${lastMonthOf(period.month)}`;
   const report = isGmbFailure(result) ? null : result;
   const reason = isGmbFailure(result) ? gmbFailureReason(result) : '';
   const failed = !report;

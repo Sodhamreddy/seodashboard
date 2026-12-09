@@ -6,9 +6,10 @@ import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext } from '@/lib/kleza/data';
-import { fromNote, importGap, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import { fromNote, importGap, monthKeys, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { monthOf, periodQuery } from '@/lib/kleza/period';
+import { lastMonthOf, monthOf, periodQuery, spanLabel } from '@/lib/kleza/period';
+import { withRanges } from '@/lib/kleza/ranges';
 import { KzCallLog, KzYelpTable } from '@/components/kleza/KzSheets';
 
 export const metadata: Metadata = { title: 'Yelp Ads · Kleza Reports' };
@@ -29,9 +30,10 @@ export default async function YelpPage({
   const period = await clientPeriod(searchParams);
   const { month, compare } = period;
   const ctx = await loadClientContext();
-  const imported = await loadImported(ctx.domain);
+  const imported = withRanges(await loadImported(ctx.domain), period);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
-  const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=yelp&month=${month.key}`;
+  const upTo = lastMonthOf(month);
+  const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=yelp&month=${upTo}`;
   const cur = imported.yelp[month.key];
 
   const bar = (
@@ -84,7 +86,7 @@ export default async function YelpPage({
       <div className="split">
         <KzChipCard
           title="Trend"
-          sub={`${trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`}
+          sub={spanLabel(trail)}
           chips={['Leads & calls', 'Clicks', 'Impressions', 'CPC']}
           panels={[
             <KzLineChart key="l" label="Yelp leads and calls" labels={labels} series={[{ name: 'Leads', values: at((r) => r.leads) }, { name: 'Calls', values: at((r) => r.calls) }]} />,
@@ -144,8 +146,8 @@ export default async function YelpPage({
 
       <KzCard title="Monthly report table" sub="Every month on record up to this one, laid out as in the workbook’s Yelp Ad Report tab · green/red against the month before">
         <KzYelpTable
-          rows={Object.keys(imported.yelp)
-            .filter((key) => key <= month.key)
+          rows={monthKeys(imported.yelp)
+            .filter((key) => key <= upTo)
             .sort()
             .slice(-6)
             .map((key) => ({ month: monthOf(key), y: imported.yelp[key] }))}
@@ -154,8 +156,8 @@ export default async function YelpPage({
     </>
   );
 
-  const logMonths = Object.keys(imported.yelpCalls)
-    .filter((key) => key <= month.key)
+  const logMonths = monthKeys(imported.yelpCalls)
+    .filter((key) => key <= upTo)
     .sort()
     .reverse();
   const calls = logMonths.length ? (

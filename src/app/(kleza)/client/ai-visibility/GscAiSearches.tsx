@@ -11,7 +11,7 @@ import { KzBarChart } from '@/components/kleza/KzCharts';
 import { KzChipCard } from '@/components/kleza/KzScreen';
 import { AI_SEARCH_KINDS, type AiSearchKind, type AiSearchMonth, type AiSearchView } from '@/lib/kleza/ai-search';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
-import type { Period } from '@/lib/kleza/period';
+import { listLabel, type Period } from '@/lib/kleza/period';
 
 const PILL: Record<AiSearchKind, string> = { assistant: 'pill violet', question: 'pill blue', long: 'pill gray' };
 const SHORT: Record<AiSearchKind, string> = { assistant: 'Assistant prompt', question: 'Question', long: 'Long search' };
@@ -112,7 +112,7 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
       </div>
 
       <div className="split">
-        <KzChipCard title="AI-style searches by month" sub={`${trail.map((m) => m.month.short).join(' · ')} ${month.key.slice(0, 4)} · Search Console`} chips={['Impressions', 'Searches', 'Clicks']} panels={panels} />
+        <KzChipCard title="AI-style searches by month" sub={`${listLabel(trail.map((m) => m.month))} · Search Console`} chips={['Impressions', 'Searches', 'Clicks']} panels={panels} />
         <aside className="ins" aria-label="AI-style searches in brief">
           <div className="ins-h">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

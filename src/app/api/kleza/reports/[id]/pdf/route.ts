@@ -13,7 +13,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
 
   try {
     const pdf = await renderPdf(new URL(request.url).origin, reportUrl(entry));
-    const name = `${entry.clientName.replace(/[^\w-]+/g, '-')}-${entry.month}-report.pdf`;
+    const name = `${entry.clientName.replace(/[^\w-]+/g, '-')}-${entry.month.replace('..', '-to-')}-report.pdf`;
     return new Response(new Uint8Array(pdf), {
       headers: {
         'content-type': 'application/pdf',

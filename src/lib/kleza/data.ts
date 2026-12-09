@@ -38,7 +38,8 @@ import {
 } from './imported-metrics';
 import { loadImported, type ImportedView } from './imports';
 import { change, fmt, fmtPrev, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
-import { lastFullMonth, resolvePeriod, shiftMonth, type Month, type Period } from './period';
+import { daysOf, isRange, lastFullMonth, monthOf, resolvePeriod, shiftMonth, type Month, type Period } from './period';
+import { socialRange, withRanges } from './ranges';
 import {
   type AdsSource,
   adsSource,
@@ -99,14 +100,17 @@ export async function clientPeriod(
   return resolvePeriod(params, sharedMonth(await loadImported(ctx.domain)));
 }
 
-/** Months a period needs fetched: its trend trail plus the comparison month. */
+/**
+ * Months a period needs fetched: its trend trail, the month (or range) and the
+ * comparison. Sources asked by date fetch a range in one go.
+ */
 export function periodMonths(period: Period): Month[] {
   const all = new Map<string, Month>();
-  for (const month of [...period.trail, period.compare]) all.set(month.key, month);
+  for (const month of [...period.trail, period.month, period.compare]) all.set(month.key, month);
   return [...all.values()].sort((a, b) => a.key.localeCompare(b.key));
 }
 
-const daysIn = (month: Month) => Number(month.to.slice(8, 10));
+const daysIn = (month: Month) => daysOf(month);
 
 /* ── GA4 ─────────────────────────────────────────────────────────────── */
 
@@ -354,15 +358,20 @@ export async function loadSocial(domain: string, months: Month[]): Promise<Socia
   const resolved = await resolveMetaPage(domain);
   if (!resolved.ok) return { status: 'missing', note: resolved.note, page: null, pages: resolved.pages, byKey: {} };
   const page = resolved.page;
+  const one = (month: Month) =>
+    diskCached(
+      `meta:${page.id}:${month.key}`,
+      monthTtl(month.key),
+      () => getSocialMonth(page, month.from, month.to).catch(() => null),
+      (report) => report != null,
+    );
   const reports = await Promise.all(
-    months.map((month) =>
-      diskCached(
-        `meta:${page.id}:${month.key}`,
-        monthTtl(month.key),
-        () => getSocialMonth(page, month.from, month.to).catch(() => null),
-        (report) => report != null,
-      ),
-    ),
+    months.map(async (month) => {
+      // Meta answers at most about three months of daily figures at once; a longer range is its months added up.
+      if (!isRange(month) || daysOf(month) <= 92) return one(month);
+      const parts = await Promise.all(month.months.map((key) => one(monthOf(key))));
+      return parts.every((part): part is SocialMonth => part != null) ? socialRange(parts) : null;
+    }),
   );
   const any = reports.some((report) => report != null);
   return {
@@ -584,6 +593,8 @@ const warming = new Set<string>();
  * a period already warming is skipped.
  */
 export function warmOtherClients(ctx: ClientContext, period: Period) {
+  // A range is many reports per client; it is fetched when someone opens it.
+  if (isRange(period.month)) return;
   const key = `${period.month.key}:${period.compare.key}`;
   if (warming.has(key)) return;
   warming.add(key);
@@ -610,7 +621,7 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
     loadSocial(ctx.domain, months),
-    loadImported(ctx.domain, { liveGbp: true }),
+    loadImported(ctx.domain, { liveGbp: true }).then((view) => withRanges(view, period)),
   ]);
 
   const t = trafficMetrics(traffic, period);
@@ -662,14 +673,16 @@ export async function loadOverview(period: Period, domain?: string | null): Prom
   // Channels and the organic/paid trend in the channel table's rows, from the
   // same source as the month's figures.
   const grid = channelGrid(traffic, imported, period);
+  // A range's own table: its months added up (workbook) or read over the whole range (GA4).
+  const monthGrid = isRange(period.month) ? channelGrid(traffic, imported, period, [period.month]) : grid;
   // The comparison month can sit outside the grid's three months.
-  const before = grid ? channelMonth(traffic, imported, period.compare, grid.source) : null;
-  const channels = grid?.cells[period.month.key]
-    ? grid.channels
-        .filter((channel) => channel !== OTHER_CHANNELS || (grid.cells[period.month.key][channel].sessions ?? 0) > 0)
+  const before = monthGrid ? channelMonth(traffic, imported, period.compare, monthGrid.source) : null;
+  const channels = monthGrid?.cells[period.month.key]
+    ? monthGrid.channels
+        .filter((channel) => channel !== OTHER_CHANNELS || (monthGrid.cells[period.month.key][channel].sessions ?? 0) > 0)
         .map((channel) => ({
           channel,
-          cur: grid.cells[period.month.key][channel].sessions ?? 0,
+          cur: monthGrid.cells[period.month.key][channel].sessions ?? 0,
           prev: before ? (before.rows.find((row) => row.channel === channel)?.sessions ?? 0) : null,
         }))
         .sort((x, y) => y.cur - x.cur)

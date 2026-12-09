@@ -6,21 +6,34 @@
  *   - the client comes from the roster (the same list and the same
  *     `seodash_domain` cookie the original top-bar switcher uses), so
  *     choosing one rescopes every screen;
- *   - the month and comparison pickers write `?month=&compare=` into the URL,
- *     so a link or a generated report reproduces the same numbers;
+ *   - the period is a month against another month, or a range of months
+ *     (the last 3, 6 or 12, the year to date, or any From–To) against the
+ *     range before it or the same months a year earlier; the pickers write
+ *     `?month=&compare=` into the URL, so a link or a generated report
+ *     reproduces the same numbers;
  *   - PDF opens the printable report for this client and period, and
  *     Generate report opens the report builder preset to them.
  */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
-import type { Month } from '@/lib/kleza/period';
+import { isRange, lastMonthOf, LONGEST_RANGE, monthOf, previousPeriod, rangeOf, sameLastYear, shiftMonth, type Month } from '@/lib/kleza/period';
 import { KzPdfButton } from './KzPdfButton';
 
 export type BarClient = { name: string; domain: string };
 
 /** "Nov 2026": the full name is in the meta line; the pickers stay narrow. */
 const shortLabel = (month: Month) => `${month.short} ${month.key.slice(0, 4)}`;
+
+type Mode = 'month' | 'last3' | 'last6' | 'last12' | 'ytd' | 'custom';
+const MODES: { mode: Mode; label: string }[] = [
+  { mode: 'month', label: 'Month' },
+  { mode: 'last3', label: 'Last 3 months' },
+  { mode: 'last6', label: 'Last 6 months' },
+  { mode: 'last12', label: 'Last 12 months' },
+  { mode: 'ytd', label: 'Year to date' },
+  { mode: 'custom', label: 'Custom range' },
+];
 
 function initials(name: string) {
   const words = name.replace(/\.[a-z.]+$/i, '').split(/[\s._-]+/).filter(Boolean);
@@ -80,6 +93,60 @@ export function KzClientBar({
     const compareKey = c < m ? c : options[options.findIndex((o) => o.key === m) + 1]?.key ?? c;
     setBusyLabel(options.find((o) => o.key === m)?.label ?? m);
     startTransition(() => router.push(`${pathname}?${query(m, compareKey)}`));
+  }
+
+  /* ── Ranges ─────────────────────────────────────────────────────────── */
+  // Counted from the latest month the server offers, not this browser's clock.
+  const latest = options[0]?.key ?? month.key;
+  const earliest = options[options.length - 1]?.key ?? month.key;
+  const lastN = (n: number) => rangeOf(shiftMonth(latest, n - 1), latest);
+  const ytd = rangeOf(`${latest.slice(0, 4)}-01`, latest);
+  // Picking "Custom range" keeps From/To open even when the range happens to match a quick choice.
+  const [customOpen, setCustomOpen] = useState(false);
+  const mode: Mode = customOpen && isRange(month)
+    ? 'custom'
+    : !isRange(month)
+    ? 'month'
+    : month.key === lastN(3).key
+      ? 'last3'
+      : month.key === lastN(6).key
+        ? 'last6'
+        : month.key === lastN(12).key
+          ? 'last12'
+          : month.key === ytd.key
+            ? 'ytd'
+            : 'custom';
+  const againstLastYear = compare.key === sameLastYear(month).key && compare.key !== previousPeriod(month).key;
+
+  function goTo(next: Month, lastYear = againstLastYear) {
+    setBusyLabel(next.months.length >= 6 ? `${next.label}. The first time, a long range can take up to a minute` : next.label);
+    const against = lastYear ? sameLastYear(next) : previousPeriod(next);
+    startTransition(() => router.push(`${pathname}?${query(next.key, against.key)}`));
+  }
+
+  function setMode(next: Mode) {
+    setCustomOpen(next === 'custom');
+    if (next === 'custom' && isRange(month)) return;
+    if (next === 'month') return goTo(monthOf(lastMonthOf(month)), false);
+    if (next === 'ytd') return goTo(ytd);
+    if (next === 'custom') return goTo(isRange(month) ? month : lastN(3));
+    goTo(lastN(next === 'last3' ? 3 : next === 'last6' ? 6 : 12));
+  }
+
+  /** A From or To pick: the other end moves, keeping the range's length, when it would run backwards or past the longest allowed. */
+  function setEnd(end: 'from' | 'to', key: string) {
+    let from = end === 'from' ? key : month.months[0];
+    let to = end === 'to' ? key : lastMonthOf(month);
+    if (from > to) {
+      const length = month.months.length;
+      if (end === 'from') to = shiftMonth(from, -(length - 1));
+      else from = shiftMonth(to, length - 1);
+    }
+    if (rangeOf(from, to).months.length > LONGEST_RANGE) {
+      if (end === 'from') to = shiftMonth(from, -(LONGEST_RANGE - 1));
+      else from = shiftMonth(to, LONGEST_RANGE - 1);
+    }
+    goTo(rangeOf(from < earliest ? earliest : from, to > latest ? latest : to));
   }
 
   const listed = clients.some((client) => client.domain === domain);
@@ -143,23 +210,59 @@ export function KzClientBar({
         )}
         {showPeriod && (
           <>
-            <select aria-label="Reporting month" value={month.key} onChange={(event) => setPeriod(event.target.value, compare.key)}>
-              {options.map((option) => (
-                <option key={option.key} value={option.key}>
-                  {shortLabel(option)}
+            <select aria-label="Period" value={mode} onChange={(event) => setMode(event.target.value as Mode)}>
+              {MODES.filter((m) => m.mode !== 'ytd' || ytd.months.length > 1).map((m) => (
+                <option key={m.mode} value={m.mode}>
+                  {m.label}
                 </option>
               ))}
             </select>
-            <span className="vs">vs</span>
-            <select aria-label="Compare with" value={compare.key} onChange={(event) => setPeriod(month.key, event.target.value)}>
-              {options
-                .filter((option) => option.key < month.key)
-                .map((option) => (
-                  <option key={option.key} value={option.key}>
-                    {shortLabel(option)}
-                  </option>
-                ))}
-            </select>
+            {mode === 'month' ? (
+              <>
+                <select aria-label="Reporting month" value={month.key} onChange={(event) => setPeriod(event.target.value, compare.key)}>
+                  {options.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {shortLabel(option)}
+                    </option>
+                  ))}
+                </select>
+                <span className="vs">vs</span>
+                <select aria-label="Compare with" value={compare.key} onChange={(event) => setPeriod(month.key, event.target.value)}>
+                  {[...options.filter((option) => option.key < month.key), ...(options.some((o) => o.key === compare.key) ? [] : [compare])].map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {shortLabel(option)}
+                    </option>
+                  ))}
+                </select>
+              </>
+            ) : (
+              <>
+                {mode === 'custom' && (
+                  <>
+                    <select aria-label="From month" value={month.months[0]} onChange={(event) => setEnd('from', event.target.value)}>
+                      {options.map((option) => (
+                        <option key={option.key} value={option.key}>
+                          {shortLabel(option)}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="vs">to</span>
+                    <select aria-label="To month" value={lastMonthOf(month)} onChange={(event) => setEnd('to', event.target.value)}>
+                      {options.map((option) => (
+                        <option key={option.key} value={option.key}>
+                          {shortLabel(option)}
+                        </option>
+                      ))}
+                    </select>
+                  </>
+                )}
+                <span className="vs">vs</span>
+                <select aria-label="Compare with" value={againstLastYear ? 'year' : 'previous'} onChange={(event) => goTo(month, event.target.value === 'year')}>
+                  <option value="previous">Previous {month.months.length} months ({previousPeriod(month).label})</option>
+                  <option value="year">Same months last year ({sameLastYear(month).label})</option>
+                </select>
+              </>
+            )}
           </>
         )}
       </div>

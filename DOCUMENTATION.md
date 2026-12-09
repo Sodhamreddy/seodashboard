@@ -104,8 +104,22 @@ say where each month's figures came from, and the report lists them as
 
 ## 6. The screens
 
-Pick the client and month in the header; the comparison month defaults to the
-month before.
+Pick the client and the period in the header. **Period** is a month, compared
+with any earlier month (the month before by default), or a range of whole
+months: **Last 3 / 6 / 12 months**, **Year to date**, or a **Custom range**
+(From and To, up to 12 months). A range is compared with the range just before
+it or with the same months a year earlier. The choice is in the page address,
+so a shared link, the PDF and a generated report show the same period.
+
+- Google Analytics, Google Ads and Search Console are read over the whole
+  range, so a visitor is counted once.
+- Workbook, entered and Business Profile figures are added up month by month:
+  counts are added, rates such as CTR and bounce rate are worked out again,
+  and follower counts are the last month's. A range is only reported when every
+  month in it has figures; otherwise the screen names the months that are
+  missing.
+- The first load of a long range can take up to a minute while Google Analytics
+  answers; it is quick after that.
 
 | Screen | What it shows | Comes from |
 |---|---|---|

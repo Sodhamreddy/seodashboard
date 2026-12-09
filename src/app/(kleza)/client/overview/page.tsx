@@ -8,7 +8,7 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { fmt, isLive, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery } from '@/lib/kleza/period';
+import { periodQuery, spanLabel } from '@/lib/kleza/period';
 
 export const metadata: Metadata = { title: 'Overview · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -118,14 +118,14 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
       <KzKpiStrip metrics={data.kpis} compareShort={compare.short} />
 
       <div className="split">
-        <KzChipCard title="Performance trend" sub={`${period.trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`} chips={chips} panels={panels} />
+        <KzChipCard title="Performance trend" sub={spanLabel(period.trail)} chips={chips} panels={panels} />
 
-        <aside className="ins" aria-label="This month in brief">
+        <aside className="ins" aria-label={month.months.length > 1 ? 'The period in brief' : 'This month in brief'}>
           <div className="ins-h">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
-            This month in brief
+            {month.months.length > 1 ? 'The period in brief' : 'This month in brief'}
             <span className="pill amber" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>

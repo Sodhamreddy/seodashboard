@@ -10,8 +10,9 @@ import { adsMetrics, buildBrief, clientPeriod, loadAds, loadClientContext, perio
 import { adsImportMetrics, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery } from '@/lib/kleza/period';
-import { adsSource, campaignMonths as campaignMonthTables, type CampaignLine } from '@/lib/kleza/sheets';
+import { listLabel, periodQuery, spanLabel } from '@/lib/kleza/period';
+import { withRanges } from '@/lib/kleza/ranges';
+import { adsSource, campaignMonth, campaignMonths as campaignMonthTables, type CampaignLine } from '@/lib/kleza/sheets';
 import type { AdsReport } from '@/lib/providers/ads';
 import { CampaignTable, type CampaignMonth } from './CampaignTable';
 
@@ -20,7 +21,8 @@ export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
 
-const VIEWS = ['Summary', 'Last 3 months', 'Live detail'];
+/** The middle view lays out the trend's months: the last three, or every month of a range. */
+const viewsFor = (month: { months: string[] }) => ['Summary', month.months.length > 1 ? 'By month' : 'Last 3 months', 'Live detail'];
 
 const int = (value: number | null) => formatValue(value, 'int');
 const money = (value: number | null) => formatValue(value, 'money2');
@@ -59,7 +61,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const ctx = await loadClientContext();
   warmOtherClients(ctx, period);
   const months = periodMonths(period);
-  const [ads, imported] = await Promise.all([loadAds(ctx.domain, months), loadImported(ctx.domain)]);
+  const [ads, imported] = await Promise.all([loadAds(ctx.domain, months), loadImported(ctx.domain).then((view) => withRanges(view, period))]);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
   // The workbook's Google Ads tab for a month it covers (what the client was sent), else Google Ads live.
   const source = adsSource(ads, imported, month);
@@ -102,7 +104,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
           title="Google Ads"
           subtitle="Paid campaigns"
           notes={[{ source: 'Google Ads', text: ads.note || `No figures for ${month.label}.` }]}
-          views={VIEWS}
+          views={viewsFor(month)}
           panels={[empty, empty, ads.status === 'live' ? noMonth : notConnected]}
         />
         {drawer}
@@ -123,7 +125,8 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const headline = [clicks, impressions, ctr, cpc, spend, conversions, cpa, calls];
 
   const tables = campaignMonthTables(ads, imported, period);
-  const table = tables.find((t) => t.month.key === month.key) ?? null;
+  // A range's campaigns are its months added up (workbook) or read over the range (live).
+  const table = tables.find((t) => t.month.key === month.key) ?? (source && month.months.length > 1 ? campaignMonth(ads, imported, month, source) : null);
   const campaigns: CampaignLine[] = table ? [...table.campaigns].sort((x, y) => (y.cost ?? 0) - (x.cost ?? 0)) : [];
   const file = imported.from.ads?.[month.key];
   const sourceLine = fromWorkbook ? `As sent to the client · ${file?.file ?? 'imported workbook'}` : `${ads.provider} · live`;
@@ -182,7 +185,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const summary = (
     <>
       <div className="split">
-        <KzChipCard title="Trend" sub={`${trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`} chips={chips} panels={panels} />
+        <KzChipCard title="Trend" sub={spanLabel(trail)} chips={chips} panels={panels} />
 
         <aside className="ins" aria-label="AI insight">
           <div className="ins-h">
@@ -232,10 +235,10 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   /* ── Last 3 months: the workbook's monthly tables ────────────────────── */
   const threeMonths = tables.length ? (
     <>
-      <KzCard title="Clicks, conversions and calls by month" sub={`${[...tables].reverse().map((t) => t.month.short).join(' · ')} ${month.key.slice(0, 4)}`}>
+      <KzCard title="Clicks, conversions and calls by month" sub={listLabel([...tables].reverse().map((t) => t.month))}>
         <KzAdsMonthChart tables={tables} />
       </KzCard>
-      <KzCard title="Campaigns · last three months" sub={sourceLine}>
+      <KzCard title={month.months.length > 1 ? 'Campaigns · month by month' : 'Campaigns · last three months'} sub={sourceLine}>
         <KzCampaignMonths tables={tables} />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
           {totalLine}
@@ -261,7 +264,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
           return [
             {
               key: m.key,
-              label: `${m.short} ${m.key.slice(0, 4)}`,
+              label: m.months.length > 1 ? m.label : `${m.short} ${m.key.slice(0, 4)}`,
               campaigns: report.campaigns.map((c) => ({
                 id: c.id,
                 name: c.name,
@@ -369,7 +372,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         title="Google Ads"
         subtitle={`Paid campaigns · ${month.label}`}
         notes={notes}
-        views={VIEWS}
+        views={viewsFor(month)}
         panels={[summary, threeMonths, detail]}
       />
       {drawer}

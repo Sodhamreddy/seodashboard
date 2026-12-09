@@ -315,6 +315,9 @@ function ChangeCell({ now, before, points = false }: { now: number | null; befor
 }
 
 /** The platform's month against the month before, with the change row. */
+/** "October", or "Aug–Oct" for a range. */
+const rowName = (m: Month) => (m.months.length > 1 ? m.short : m.label.split(' ')[0]);
+
 export function KzPlatformSummary({ sheet, month, prev }: { sheet: PlatformSheet; month: Month; prev: Month }) {
   const p = sheet.prev;
   return (
@@ -332,7 +335,7 @@ export function KzPlatformSummary({ sheet, month, prev }: { sheet: PlatformSheet
         <tbody>
           <tr>
             <td>
-              <b>{month.label.split(' ')[0]}</b>
+              <b>{rowName(month)}</b>
             </td>
             <td className="num">{int(sheet.cur.reach)}</td>
             <td className="num">{int(sheet.cur.engagements)}</td>
@@ -340,7 +343,7 @@ export function KzPlatformSummary({ sheet, month, prev }: { sheet: PlatformSheet
             <td className="num">{int(sheet.cur.followers)}</td>
           </tr>
           <tr>
-            <td>{prev.label.split(' ')[0]}</td>
+            <td>{rowName(prev)}</td>
             <td className="num">{int(p?.reach)}</td>
             <td className="num">{int(p?.engagements)}</td>
             <td className="num">{pct(p?.rate)}</td>

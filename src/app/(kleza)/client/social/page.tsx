@@ -7,7 +7,8 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext, loadSocial, periodMonths, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { periodQuery } from '@/lib/kleza/period';
+import { periodQuery, spanLabel } from '@/lib/kleza/period';
+import { withRanges } from '@/lib/kleza/ranges';
 import { ImportedSocial } from './ImportedSocial';
 import { PagePicker } from './PagePicker';
 import { PostsTable } from './PostsTable';
@@ -31,7 +32,7 @@ export default async function SocialPage({
   const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
   warmOtherClients(ctx, period);
-  const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain)]);
+  const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain).then((view) => withRanges(view, period))]);
   const { month, compare } = period;
   const hasImport = Object.keys(imported.social).length > 0;
   const monthImported = Boolean(imported.social[month.key]?.platforms.length);
@@ -97,7 +98,7 @@ export default async function SocialPage({
       <div className="split">
         <KzChipCard
           title="Social trend"
-          sub={`${period.trail[0].short} – ${month.short} ${month.key.slice(0, 4)}`}
+          sub={spanLabel(period.trail)}
           chips={['Engagements', 'Views', ...(page.instagram ? ['Instagram reach'] : [])]}
           panels={[
             <KzLineChart

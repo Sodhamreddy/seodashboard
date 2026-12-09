@@ -7,10 +7,11 @@ import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { KzChannelCharts, KzChannelGrid, KzToneLegend, monthSpan } from '@/components/kleza/KzSheets';
 import { buildBrief, loadClientContext, loadTraffic, periodMonths, sharedMonth, trafficMetrics, warmOtherClients } from '@/lib/kleza/data';
-import { analyticsImportMetrics, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
+import { analyticsImportMetrics, importGap, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
-import { monthOf, periodQuery, resolvePeriod, shiftMonth } from '@/lib/kleza/period';
+import { isRange, listLabel, monthOf, periodQuery, previousPeriod, resolvePeriod, shiftMonth } from '@/lib/kleza/period';
+import { withRanges } from '@/lib/kleza/ranges';
 import { channelGrid, channelMonth, OTHER_CHANNELS } from '@/lib/kleza/sheets';
 import type { Ga4Report } from '@/lib/providers/ga4';
 
@@ -19,7 +20,8 @@ export const dynamic = 'force-dynamic';
 
 type Search = { month?: string | string[]; compare?: string | string[] };
 
-const VIEWS = ['Summary', 'Last 3 months', 'GA4 detail'];
+/** The middle view lays out the trend's months: the last three, or every month of a range. */
+const viewsFor = (month: { months: string[] }) => ['Summary', month.months.length > 1 ? 'By month' : 'Last 3 months', 'GA4 detail'];
 
 /**
  * ga4.ts asks GA4 for up to 25 channels and the top 10 landing pages. A
@@ -54,6 +56,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const ctx = await loadClientContext();
   const imported = await loadImported(ctx.domain);
   const period = resolvePeriod(searchParams, sharedMonth(imported));
+  withRanges(imported, period);
   const { month, compare, trail } = period;
   warmOtherClients(ctx, period);
   const traffic = await loadTraffic(ctx.domain, periodMonths(period));
@@ -97,7 +100,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
           title="Google Analytics"
           subtitle="Website traffic by channel"
           notes={[{ source: 'Google Analytics', text: traffic.note || `No figures for ${month.label}.` }]}
-          views={VIEWS}
+          views={viewsFor(month)}
           panels={[empty, empty, empty]}
         />
         {drawer}
@@ -114,8 +117,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const totalLine = fromWorkbook
     ? 'Total: users and sessions added up; bounce and engagement rate averaged across the channels, as the workbook works them out.'
     : 'Total: the site’s own GA4 figures (each user counted once). Engagement rate = 100% − bounce rate.';
-  const monthBefore = monthOf(shiftMonth(month.key, 1));
-  const toned = grid.months.some((m) => m.key === monthBefore.key);
+  // The month's table is coloured against the calendar month before it; a range's against the range before.
+  const monthGrid = isRange(month) ? channelGrid(traffic, imported, period, [month]) : null;
+  const monthBefore = isRange(month) ? previousPeriod(month) : monthOf(shiftMonth(month.key, 1));
+  const toned = isRange(month) ? Boolean(channelMonth(traffic, imported, monthBefore, grid.source)) : grid.months.some((m) => m.key === monthBefore.key);
+  const beforeLabel = monthBefore.label;
 
   /* ── Insight: the month's movements, from the same figures ───────────── */
   const brief = buildBrief(headline, period);
@@ -140,7 +146,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
 
   /* ── Summary: the month's table, as the workbook lays it out ─────────── */
   const charts = KzChannelCharts({ grid });
-  const threeMonthsLabel = `${[...grid.months].reverse().map((m) => m.short).join(' · ')} ${month.key.slice(0, 4)}`;
+  const threeMonthsLabel = listLabel([...grid.months].reverse());
   const chartCard = (
     <KzChipCard
       title="Channels by month"
@@ -156,8 +162,16 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
 
       <div className="split">
         <KzCard title="Default channel grouping" sub={`${monthSpan(month)} · ${sourceLine}`}>
-          <KzChannelGrid grid={{ ...grid, months: [grid.months[0]] }} />
-          {toned && <KzToneLegend up={`Users up on ${monthBefore.label}`} down={`Users down on ${monthBefore.label}`} />}
+          {monthGrid ? (
+            <KzChannelGrid grid={monthGrid} />
+          ) : isRange(month) ? (
+            <p className="muted" style={{ margin: 0 }}>
+              {grid.source === 'workbook' ? importGap('Google Analytics', imported.analytics, month) : `Google Analytics returned no figures for ${month.label}.`}
+            </p>
+          ) : (
+            <KzChannelGrid grid={{ ...grid, months: [grid.months[0]] }} />
+          )}
+          {toned && (monthGrid || !isRange(month)) && <KzToneLegend up={`Users up on ${beforeLabel}`} down={`Users down on ${beforeLabel}`} />}
           <p className="foot-note" style={{ margin: '6px 0 0' }}>
             {totalLine}
           </p>
@@ -204,7 +218,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const totalsLabels = [...grid.months].reverse();
   const threeMonths = (
     <>
-      <KzCard title="Channels · last three months" sub={`${sourceLine} · users coloured against the month before`}>
+      <KzCard title={isRange(month) ? 'Channels · month by month' : 'Channels · last three months'} sub={`${sourceLine} · users coloured against the month before`}>
         <KzChannelGrid grid={grid} />
         <KzToneLegend />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
@@ -451,7 +465,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
         title="Google Analytics"
         subtitle={`Website traffic by channel · ${month.label}`}
         notes={notes}
-        views={VIEWS}
+        views={viewsFor(month)}
         panels={[summary, threeMonths, detail]}
       />
       {drawer}

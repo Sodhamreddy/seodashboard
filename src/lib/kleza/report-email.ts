@@ -423,7 +423,7 @@ export function emailDraft(data: OverviewData): EmailDraft {
   const { period } = data;
   const client = data.ctx.name;
   const month = period.month.label;
-  const sameYear = period.compare.key.slice(0, 4) === period.month.key.slice(0, 4);
+  const sameYear = period.compare.to.slice(0, 4) === period.month.to.slice(0, 4);
   // "September" within the year, "December 2025" across it.
   const prevName = sameYear ? period.compare.label.replace(/\s+\d{4}$/, '') : period.compare.label;
 

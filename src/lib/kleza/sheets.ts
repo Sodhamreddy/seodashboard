@@ -9,7 +9,7 @@
 import type { AdsByMonth, SocialByMonth, TrafficByMonth } from './data';
 import { OFF_META, platformBefore, platformOf, workbookCampaignTotal, workbookChannelTotal, type CampaignTotals } from './imported-metrics';
 import type { ImportedView } from './imports';
-import { monthOf, shiftMonth, type Month, type Period } from './period';
+import { isRange, monthOf, previousPeriod, shiftMonth, type Month, type Period } from './period';
 import type { BoostedPost, ChannelRow, SerpImport, SocialMonthImport } from './workbook';
 import type { Campaign } from '@/lib/providers/ads';
 import type { Ga4Report } from '@/lib/providers/ga4';
@@ -143,7 +143,8 @@ export type ChannelGrid = {
  * source for every column: the workbook and GA4 group traffic differently, so
  * mixing them would show changes that never happened.
  */
-export function channelGrid(traffic: TrafficByMonth, view: ImportedView, period: Period): ChannelGrid | null {
+/** `only`: the months (or range) to lay out instead of the trend's months, newest first. */
+export function channelGrid(traffic: TrafficByMonth, view: ImportedView, period: Period, only?: Month[]): ChannelGrid | null {
   const source = channelSource(traffic, view, period.month);
   if (!source) return null;
   const tables = new Map<string, ChannelMonth | null>();
@@ -151,7 +152,7 @@ export function channelGrid(traffic: TrafficByMonth, view: ImportedView, period:
     if (!tables.has(month.key)) tables.set(month.key, channelMonth(traffic, view, month, source));
     return tables.get(month.key) ?? null;
   };
-  const months = newestFirst(period).filter((m) => tableOf(m));
+  const months = (only ?? newestFirst(period)).filter((m) => tableOf(m));
   if (!months.length) return null;
 
   const channels: string[] = [];
@@ -161,8 +162,8 @@ export function channelGrid(traffic: TrafficByMonth, view: ImportedView, period:
   const totals: ChannelGrid['totals'] = {};
   for (const m of months) {
     const table = tableOf(m)!;
-    // Coloured against the calendar month before, as the workbook does.
-    const before = tableOf(monthOf(shiftMonth(m.key, 1)));
+    // Coloured against the calendar month before, as the workbook does; a range against the range before it.
+    const before = tableOf(isRange(m) ? previousPeriod(m) : monthOf(shiftMonth(m.key, 1)));
     cells[m.key] = {};
     for (const channel of channels) {
       const row = table.rows.find((r) => r.channel === channel);

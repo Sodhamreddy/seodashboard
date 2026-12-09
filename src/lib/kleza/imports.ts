@@ -63,8 +63,12 @@ export type ImportRecord = ImportSummary & { data: WorkbookData };
  * figures entered on Data Import, `entered` is set, `file` is the table they
  * were imported from ('' when typed in) and `uploadedAt` is when they were saved.
  */
-/** Where a month's figures came from: an upload, an entry (`entered`), or Google live (`live`, read at `uploadedAt`). */
-export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; live?: true; by?: string };
+/**
+ * Where a month's figures came from: an upload, an entry (`entered`), Google
+ * live (`live`, read at `uploadedAt`), or for a range added up from months of
+ * several of those, which (`range`: "workbook, entered").
+ */
+export type ImportRef = { id: string; file: string; uploadedAt: string; entered?: true; live?: true; by?: string; range?: string };
 
 /** One month of figures entered on Data Import. */
 export type EnteredFigure<T> = {

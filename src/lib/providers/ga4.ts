@@ -364,12 +364,13 @@ async function runReport(
   propertyId: string,
   accessToken: string,
   body: Record<string, unknown>,
+  timeoutMs = 25_000,
 ): Promise<RunReportRow[]> {
   const response = await fetch(`${DATA_ROOT}/properties/${propertyId}:runReport`, {
     method: 'POST',
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) throw classify(response.status, await response.text());
   const payload = (await response.json()) as { rows?: RunReportRow[] };
@@ -404,6 +405,16 @@ export async function getGa4Report(
     ? [{ startDate: options.window.from, endDate: options.window.to }]
     : [{ startDate: isoDaysBack(windowDays), endDate: 'today' }];
 
+  /*
+   * A window of several months (a range on the client screens) can take GA4
+   * 30 s or more to answer one query, then seconds the next time; measured on
+   * a live property, 12-month windows took 0.3–31 s per query. Such a window
+   * gets a minute, so the answer arrives and is cached rather than timing out
+   * on every load.
+   */
+  const spanDays = options.window ? (Date.parse(options.window.to) - Date.parse(options.window.from)) / 86_400_000 + 1 : windowDays;
+  const timeoutMs = spanDays > 92 ? 60_000 : 25_000;
+
   try {
     const cacheKey = options.window
       ? `ga4:report:${property.id}:${options.window.from}:${options.window.to}`
@@ -422,7 +433,7 @@ export async function getGa4Report(
           ],
           orderBys: [{ dimension: { dimensionName: 'date' } }],
           limit: 400,
-        }),
+        }, timeoutMs),
         runReport(property.id, accessToken, {
           dateRanges,
           metrics: [
@@ -438,7 +449,7 @@ export async function getGa4Report(
             // printed the same figure twice.
             { name: 'activeUsers' },
           ],
-        }),
+        }, timeoutMs),
         runReport(property.id, accessToken, {
           dateRanges,
           dimensions: [{ name: 'sessionDefaultChannelGroup' }],
@@ -446,14 +457,14 @@ export async function getGa4Report(
           orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
           // Every channel (GA4 has about 20), so grouped rows add up.
           limit: 25,
-        }),
+        }, timeoutMs),
         runReport(property.id, accessToken, {
           dateRanges,
           dimensions: [{ name: 'landingPagePlusQueryString' }],
           metrics: [{ name: 'sessions' }, { name: 'bounceRate' }],
           orderBys: [{ metric: { metricName: 'sessions' }, desc: true }],
           limit: 10,
-        }),
+        }, timeoutMs),
       ]);
 
       const total = totalRows[0];

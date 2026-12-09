@@ -24,11 +24,12 @@ type Entry<T> = { at: number; value: T };
 const HOUR = 3_600_000;
 const memory = new Map<string, Entry<unknown>>();
 
-/** How long a month's report stays fresh. */
+/** How long a month's (or a range's) report stays fresh: a range is as fresh as its last month. */
 export function monthTtl(monthKey: string): number {
   const latest = lastFullMonth();
-  if (monthKey >= latest) return 6 * HOUR;
-  if (monthKey === shiftMonth(latest, 1)) return 24 * HOUR;
+  const last = monthKey.split('..').pop() ?? monthKey;
+  if (last >= latest) return 6 * HOUR;
+  if (last === shiftMonth(latest, 1)) return 24 * HOUR;
   return 7 * 24 * HOUR;
 }
 

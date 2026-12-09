@@ -12,7 +12,7 @@
  */
 import { join } from 'node:path';
 import { readJson, writeJson } from '@/lib/store';
-import { monthOf, monthOptions, shiftMonth, type Period } from './period';
+import { monthOf, periodOf, type Period } from './period';
 
 /* ── Sections ────────────────────────────────────────────────────────── */
 
@@ -169,15 +169,10 @@ export function reportUrl(entry: Pick<ReportEntry, 'id'>, print = false) {
 
 /**
  * The period a saved report was made for. Built from its own month keys rather
- * than through `resolvePeriod`, which only accepts the last twelve months: a
- * report saved a year ago must still open on the months it was saved with,
- * not silently on the latest one.
+ * than through `resolvePeriod`, which only accepts the months the pickers
+ * offer: a report saved long ago must still open on the months (or range) it
+ * was saved with, not silently on the latest one.
  */
 export function periodForEntry(entry: Pick<ReportEntry, 'month' | 'compare'>): Period {
-  return {
-    month: monthOf(entry.month),
-    compare: monthOf(entry.compare),
-    trail: [2, 1, 0].map((offset) => monthOf(shiftMonth(entry.month, offset))),
-    options: monthOptions(),
-  };
+  return periodOf(monthOf(entry.month), monthOf(entry.compare));
 }

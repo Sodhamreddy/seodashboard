@@ -27,7 +27,7 @@ import {
   monthSpan,
 } from '@/components/kleza/KzSheets';
 import { fmt, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
+import { datesLabel, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import {
   getReport,
   parseSections,
@@ -78,9 +78,8 @@ const first = (value: Param) => (Array.isArray(value) ? value[0] : value);
 const longDate = (iso: string) =>
   new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** "October 1 – 31, 2026" */
-const monthRange = (month: Month) =>
-  `${month.label.split(' ')[0]} 1 – ${Number(month.to.slice(8, 10))}, ${month.key.slice(0, 4)}`;
+/** "October 1 – 31, 2026", or "August 1 – October 31, 2026" for a range. */
+const monthRange = (month: Month) => datesLabel(month);
 
 function safePeriod(entry: ReportEntry): Period {
   try {
@@ -246,7 +245,7 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
           ? 'Google Analytics · users coloured against the month before · Total: users and sessions added up, rates averaged across the channels'
           : `${data.traffic.provider} · users coloured against the month before · Total = the site’s unique users`;
       return (
-        <KzCard title="Traffic by channel · last three months" sub={sub}>
+        <KzCard title={period.month.months.length > 1 ? 'Traffic by channel · month by month' : 'Traffic by channel · last three months'} sub={sub}>
           <div className="rpt-stack">
             <KzChannelGrid grid={grid} />
             {KzChannelCharts({ grid, height: 160, print: true }).users}
@@ -724,7 +723,7 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
             <span>kleza.io</span>
           </div>
           <div>
-            <div className="rpt-eyebrow">Monthly digital marketing report</div>
+            <div className="rpt-eyebrow">{period.month.months.length > 1 ? 'Digital marketing report' : 'Monthly digital marketing report'}</div>
             <h1>{data.ctx.name}</h1>
             <div className="rpt-period">
               {monthRange(month)} · compared with {compare.label}
