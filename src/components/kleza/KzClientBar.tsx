@@ -8,7 +8,7 @@
  *     choosing one rescopes every screen;
  *   - the period is a month against another month, or a range of months
  *     (the last 3, 6 or 12, the year to date, or any From–To) against the
- *     range before it or the same months a year earlier; the pickers write
+ *     range of the same length just before it; the pickers write
  *     `?month=&compare=` into the URL, so a link or a generated report
  *     reproduces the same numbers;
  *   - PDF opens the printable report for this client and period, and
@@ -17,7 +17,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useTransition, type ReactNode } from 'react';
-import { isRange, lastMonthOf, LONGEST_RANGE, monthOf, previousPeriod, rangeOf, sameLastYear, shiftMonth, type Month } from '@/lib/kleza/period';
+import { isRange, lastMonthOf, LONGEST_RANGE, monthOf, previousPeriod, rangeOf, shiftMonth, type Month } from '@/lib/kleza/period';
 import { KzPdfButton } from './KzPdfButton';
 
 export type BarClient = { name: string; domain: string };
@@ -116,18 +116,16 @@ export function KzClientBar({
           : month.key === ytd.key
             ? 'ytd'
             : 'custom';
-  const againstLastYear = compare.key === sameLastYear(month).key && compare.key !== previousPeriod(month).key;
-
-  function goTo(next: Month, lastYear = againstLastYear) {
+  /** A range is always compared with the range of the same length just before it. */
+  function goTo(next: Month) {
     setBusyLabel(next.months.length >= 6 ? `${next.label}. The first time, a long range can take up to a minute` : next.label);
-    const against = lastYear ? sameLastYear(next) : previousPeriod(next);
-    startTransition(() => router.push(`${pathname}?${query(next.key, against.key)}`));
+    startTransition(() => router.push(`${pathname}?${query(next.key, previousPeriod(next).key)}`));
   }
 
   function setMode(next: Mode) {
     setCustomOpen(next === 'custom');
     if (next === 'custom' && isRange(month)) return;
-    if (next === 'month') return goTo(monthOf(lastMonthOf(month)), false);
+    if (next === 'month') return goTo(monthOf(lastMonthOf(month)));
     if (next === 'ytd') return goTo(ytd);
     if (next === 'custom') return goTo(isRange(month) ? month : lastN(3));
     goTo(lastN(next === 'last3' ? 3 : next === 'last6' ? 6 : 12));
@@ -256,11 +254,6 @@ export function KzClientBar({
                     </select>
                   </>
                 )}
-                <span className="vs">vs</span>
-                <select aria-label="Compare with" value={againstLastYear ? 'year' : 'previous'} onChange={(event) => goTo(month, event.target.value === 'year')}>
-                  <option value="previous">Previous {month.months.length} months ({previousPeriod(month).label})</option>
-                  <option value="year">Same months last year ({sameLastYear(month).label})</option>
-                </select>
               </>
             )}
           </>

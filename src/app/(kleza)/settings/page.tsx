@@ -11,7 +11,6 @@ import { smtpSettings } from '@/lib/kleza/mailer';
 import { engineConfigured } from '@/lib/providers/aiVisibility';
 import { getConnection, gmbScopeEnabled, googleRedirectUri, hasAnalyticsScope, hasBusinessScope } from '@/lib/providers/googleAuth';
 import { metaToken } from '@/lib/providers/meta';
-import { placesKey } from '@/lib/providers/places';
 import { ClientSetup } from './ClientSetup';
 
 export const metadata: Metadata = { title: 'Settings · Kleza Reports' };
@@ -70,9 +69,9 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
     { label: 'Google Analytics', on: analytics, note: !google.connected ? 'Not connected' : analytics ? 'Website traffic' : 'Reconnect and allow Google Analytics' },
     { label: 'Google Ads', on: google.connected, note: google.connected ? 'Campaign figures' : 'Not connected' },
     {
-      label: 'Business Profile reviews',
+      label: 'Business Profile',
       on: business,
-      note: business ? 'Reviews and replies' : !gmbScopeEnabled() ? 'Waiting for Google to approve access' : google.connected ? 'Reconnect and allow Business Profile' : 'Not connected',
+      note: business ? 'Calls, visits and review replies' : !gmbScopeEnabled() ? 'Waiting for Google to approve access' : google.connected ? 'Reconnect and allow Business Profile' : 'Not connected',
     },
   ];
 
@@ -89,7 +88,6 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
     { label: 'SERP Agent connection', ready: !!process.env.AUTOMATION_INGEST_TOKEN?.trim(), note: 'City rankings posted by the SERP Agent' },
     { label: 'AI checks (Gemini)', ready: engineConfigured('gemini'), note: 'AI Checks, AI Visibility and AI SERP' },
     { label: 'AI analyst', ready: claudeReady() || engineConfigured('gemini'), note: 'AI Marketing Analyst chat' },
-    { label: 'Google reviews (Places API)', ready: !!placesKey(), note: 'Rating and latest reviews on Google Business Profile' },
     { label: 'Report email', ready: smtpSettings().ready, note: 'Emailing reports from Reports & History' },
   ];
 

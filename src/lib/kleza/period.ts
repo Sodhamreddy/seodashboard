@@ -128,8 +128,6 @@ export function shiftPeriod(month: Month, offset: number): Month {
 
 /** The period of the same length just before `month`. */
 export const previousPeriod = (month: Month) => shiftPeriod(month, month.months.length);
-/** The same months a year earlier. */
-export const sameLastYear = (month: Month) => shiftPeriod(month, 12);
 
 /** The most recent month that has fully ended. */
 export function lastFullMonth(now = new Date()): string {
@@ -141,14 +139,6 @@ export function lastFullMonth(now = new Date()): string {
 export function monthOptions(now = new Date()): Month[] {
   const latest = lastFullMonth(now);
   return Array.from({ length: MONTHS_OFFERED }, (_, i) => single(shiftMonth(latest, i)));
-}
-
-/** The quick choices: the last 3, 6 or 12 complete months, and the year to date. */
-export function presetRange(preset: 'last3' | 'last6' | 'last12' | 'ytd', now = new Date()): Month {
-  const latest = lastFullMonth(now);
-  if (preset === 'ytd') return rangeOf(`${latest.slice(0, 4)}-01`, latest);
-  const length = preset === 'last3' ? 3 : preset === 'last6' ? 6 : 12;
-  return rangeOf(shiftMonth(latest, length - 1), latest);
 }
 
 function first(value: string | string[] | undefined) {

@@ -14,7 +14,7 @@
  * up.
  */
 import type { ImportedView, ImportRef } from './imports';
-import { isRange, type Month, type Period } from './period';
+import { isRange, type Period } from './period';
 import type { CampaignRow, ChannelRow, GbpLocation, GbpMonth, SocialMonthImport, SocialPlatform, YelpCall, YelpMonth } from './workbook';
 import type { SocialMonth } from '../providers/meta';
 
@@ -267,9 +267,4 @@ export function withRanges(view: ImportedView, period: Pick<Period, 'month' | 'c
     }
   }
   return view;
-}
-
-/** The months of a range that have no figures in `byKey`, for saying why the range has none. */
-export function missingMonths(byKey: Record<string, unknown>, month: Month): string[] {
-  return month.months.filter((key) => byKey[key] == null);
 }

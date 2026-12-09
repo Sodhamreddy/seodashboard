@@ -36,7 +36,6 @@ export async function PATCH(request: Request) {
     ga4PropertyId?: string;
     adsCustomerId?: string;
     gmbLocationId?: string;
-    placeIds?: string;
     facebookPageId?: string;
     reportTo?: string;
     reportCc?: string;
@@ -48,7 +47,7 @@ export async function PATCH(request: Request) {
 
   // A provider/keyword update and a rename are different edits; the presence of
   // any such field selects the former so an empty string can still clear one.
-  const idFields = ['ga4PropertyId', 'adsCustomerId', 'gmbLocationId', 'placeIds', 'facebookPageId', 'reportTo', 'reportCc', 'reportGreeting'] as const;
+  const idFields = ['ga4PropertyId', 'adsCustomerId', 'gmbLocationId', 'facebookPageId', 'reportTo', 'reportCc', 'reportGreeting'] as const;
   const touchesKeywords = 'keywordText' in body;
   const touchesIds = idFields.some((field) => field in body) || touchesKeywords;
 

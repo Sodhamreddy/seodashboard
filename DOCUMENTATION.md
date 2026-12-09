@@ -57,7 +57,6 @@ figures.
 | **Google Ads account ID** | The 10-digit number at the top of Google Ads | Google Ads, Overview |
 | **Facebook Page** | The Page link or its ID; the linked Instagram account is found from it | Social Media |
 | **Business Profile listings** | Tick the client's listings from those the connected Google account manages (once Google approves access). Until then, type each listing's Business Profile ID (Business Profile settings → Advanced settings, not the store code), separated by commas | Google Business Profile, Overview, Review Replies |
-| **Google reviews** | **Find on Google** by business name and city, then **Add** each of the client's listings | Google Business Profile → Reviews (rating and up to 5 reviews per listing) |
 | **Monthly report email: To, CC** | Who receives the PDF; separate several with a comma | Reports & History |
 | **Greeting name** | The email opens "Hi *name*,"; blank opens "Hello," | Reports & History |
 | **Tracked keywords** | One per line as `Location \| Keyword`; the location is optional. A CSV of `location,keyword` rows adds to the list | Rank Checks, Local Rankings |
@@ -107,8 +106,8 @@ say where each month's figures came from, and the report lists them as
 Pick the client and the period in the header. **Period** is a month, compared
 with any earlier month (the month before by default), or a range of whole
 months: **Last 3 / 6 / 12 months**, **Year to date**, or a **Custom range**
-(From and To, up to 12 months). A range is compared with the range just before
-it or with the same months a year earlier. The choice is in the page address,
+(From and To, up to 12 months). A range is compared with the range of the same
+length just before it. The choice is in the page address,
 so a shared link, the PDF and a generated report show the same period.
 
 - Google Analytics, Google Ads and Search Console are read over the whole
@@ -124,7 +123,7 @@ so a shared link, the PDF and a generated report show the same period.
 | Screen | What it shows | Comes from |
 |---|---|---|
 | Overview | Headline figures, trend, the month in brief, an executive summary | Every connected source |
-| Google Business Profile | Calls, website visits, direction requests and profile views by location; reviews | Workbook or entered figures; Business Profile API once Google approves access |
+| Google Business Profile | Calls, website visits, direction requests and profile views by location | Workbook or entered figures; Business Profile API once Google approves access |
 | Google Analytics | Users, sessions, channels, landing pages | GA4 |
 | Google Ads | Spend, clicks, conversions, campaigns | Google Ads |
 | Yelp Ads | Leads, calls, clicks, impressions, spend, call length | Workbook or entered figures |
@@ -171,7 +170,7 @@ reads test accounts; apply for Basic access for live clients. Set the manager
 account ID as `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when client accounts sit under it.
 
 **Google Business Profile** (calls, website visits, direction requests, profile
-views and reviews) needs Google to approve the app for the Business Profile
+views, and review replies) needs Google to approve the app for the Business Profile
 APIs first (a request form; days to weeks). Only after approval, set
 `ENABLE_GMB_SCOPE=true` and reconnect Google in Settings. Turning it on earlier
 can break the Google sign-in for everything else. Then tick each client's
@@ -183,16 +182,6 @@ listings in Settings → Client setup.
   Google's for that month: what was saved is what the client was sent.
 - If any of a client's listings cannot be read, that client shows the reason
   instead of a smaller total.
-
-**Google reviews before Business Profile approval** come from the Places API:
-an API key (`GOOGLE_PLACES_API_KEY`) from a Google Cloud project with
-**Places API (New)** turned on and a billing account linked; if the key has API
-restrictions, they must include Places API (New). For each listing it gives the
-star rating, the review count and up to 5 reviews Google picks by relevance; it
-cannot list every review or reply. Each listing is read at most every 12 hours,
-which keeps a few dozen listings inside Google's free monthly allowance. Once
-Business Profile access is approved, the Reviews view shows every review
-instead.
 
 **Facebook and Instagram** need a Meta token with `pages_show_list`,
 `pages_read_engagement`, `read_insights`, `instagram_basic` and
