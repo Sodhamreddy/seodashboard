@@ -173,8 +173,8 @@ export function workbookCampaignTotal(rows: CampaignRow[]): CampaignTotals {
 
 /**
  * Google Ads as the imported workbook records it, under the live metrics'
- * keys: used for every month the workbook covers, so the screen, the report
- * and the email carry the figures the client was sent.
+ * keys: used for a month the live account has no figures for, so the screen,
+ * the report and the email agree.
  */
 export function adsImportMetrics(view: ImportedView, period: Period): Record<string, Metric> {
   const source = 'Google Ads (workbook)';

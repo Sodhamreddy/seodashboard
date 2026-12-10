@@ -698,7 +698,7 @@ export function GbpFigures({
           <h3>Business Profile figures</h3>
           <div className="card-sub">
             {clientName} · phone calls and website visits per location, a month at a time. Type them in, or import a CSV or Excel file
-            with the same columns. A month saved here is shown instead of Google’s own figures for it.
+            with the same columns. Once Google’s own figures are connected, they are used instead for every month Google has.
           </div>
         </div>
         <div className="fig-tools">

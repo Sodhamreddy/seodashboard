@@ -13,8 +13,8 @@
  * saved last, an upload or an entry, is shown.
  *
  * Google's own Business Profile figures, where a client's listings are
- * connected, fill only the months with nothing saved: like the workbook's
- * Analytics and Ads tabs, what was saved is what the client was sent.
+ * connected, come first: a month Google has replaces what was saved for it,
+ * and saved figures fill only the months Google does not have.
  *
  * Server-only.
  */
@@ -262,8 +262,8 @@ function merge(records: ImportRecord[], entered: EnteredFigures): ImportedView {
 
 /**
  * Every upload and entry for a client merged: the latest saved wins per
- * section and month. With `liveGbp`, Google's Business Profile figures fill
- * the months nothing was saved for; they are left out of `months`, so they do
+ * section and month. With `liveGbp`, Google's Business Profile figures come
+ * first for every month Google has; they are left out of `months`, so they do
  * not move the month a client's screens open on.
  */
 export async function loadImported(domain: string, options: { liveGbp?: boolean } = {}): Promise<ImportedView> {
@@ -274,8 +274,8 @@ export async function loadImported(domain: string, options: { liveGbp?: boolean 
   ]);
   const view = merge(records, entered);
   if (live) {
+    // Live first: Google's month replaces a saved one.
     for (const [month, value] of Object.entries(live.months)) {
-      if (view.gbp[month]) continue;
       view.gbp[month] = value;
       (view.from.gbp ??= {})[month] = { id: 'google', file: '', uploadedAt: live.fetchedAt ?? '', live: true };
     }

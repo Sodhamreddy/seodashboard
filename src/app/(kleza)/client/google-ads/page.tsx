@@ -63,7 +63,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const months = periodMonths(period);
   const [ads, imported] = await Promise.all([loadAds(ctx.domain, months), loadImported(ctx.domain).then((view) => withRanges(view, period))]);
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
-  // The workbook's Google Ads tab for a month it covers (what the client was sent), else Google Ads live.
+  // Live first: the Google Ads account, else the workbook's Google Ads tab for a month it covers.
   const source = adsSource(ads, imported, month);
   const fromWorkbook = source === 'workbook';
   const hasWorkbookAds = Object.values(imported.ads).some((rows) => rows.length);
@@ -129,7 +129,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const table = tables.find((t) => t.month.key === month.key) ?? (source && month.months.length > 1 ? campaignMonth(ads, imported, month, source) : null);
   const campaigns: CampaignLine[] = table ? [...table.campaigns].sort((x, y) => (y.cost ?? 0) - (x.cost ?? 0)) : [];
   const file = imported.from.ads?.[month.key];
-  const sourceLine = fromWorkbook ? `As sent to the client · ${file?.file ?? 'imported workbook'}` : `${ads.provider} · live`;
+  const sourceLine = fromWorkbook ? `Imported workbook · ${file?.file ?? 'workbook'}` : `${ads.provider} · live`;
   const totalLine = fromWorkbook
     ? 'Total: impressions, clicks, views, cost, conversions and phone calls added up; CTR and avg. cost averaged across the campaigns, as the workbook works them out.'
     : 'Total: the campaigns that ran, added up; CTR = clicks ÷ impressions and avg. cost = cost ÷ clicks. Budget and bid strategy are each campaign’s current settings.';
@@ -254,7 +254,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
 
   /* ── Live detail: the account as Google Ads reports it now ───────────── */
   const live = ads.status === 'live' ? ads.byKey[month.key] : null;
-  const detailNote = fromWorkbook ? ' · live Google Ads, not the workbook figures the client was sent' : '';
+  const detailNote = fromWorkbook ? ' · live Google Ads' : '';
   // Every loaded month with a live report, newest first, for the table's month picker.
   const liveMonths: CampaignMonth[] =
     ads.status === 'live'
@@ -339,13 +339,13 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   if (fromWorkbook) {
     notes.push({
       source: 'Source',
-      text: `${month.label} is shown as the imported workbook’s Google Ads tab records it (${provenance(file)}) — the figures the client was sent. The live account is under Live detail.`,
+      text: `Google Ads has no figures for ${month.label}, so it is shown from the imported workbook’s Google Ads tab (${provenance(file)}).`,
     });
     // What the import flagged on that tab (a total that averages rates, a status in the bid strategy column).
     notes.push(...workbookChecks(imported, 'ads', month.key));
   } else {
-    if (hasWorkbookAds) {
-      notes.push({ source: 'Source', text: `No workbook covers ${month.label}, so it is Google Ads live. Import that month’s workbook under Data Import to show the client’s figures.` });
+    if (imported.ads[month.key]?.length) {
+      notes.push({ source: 'Source', text: `Google Ads live. The imported workbook also has ${month.label}; live figures come first, so it is not used.` });
     }
     notes.push({
       source: 'Campaigns',

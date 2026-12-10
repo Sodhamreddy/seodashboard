@@ -113,7 +113,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const w = analyticsImportMetrics(imported, period);
   const headline = fromWorkbook ? [w.users, w.sessions, w.bounce, w.engagement] : [{ ...t.users, label: 'Users' }, t.sessions, t.bounce, t.engagement];
   const file = imported.from.analytics?.[month.key];
-  const sourceLine = fromWorkbook ? `As sent to the client · ${file?.file ?? 'imported workbook'}` : `${traffic.provider} · live`;
+  const sourceLine = fromWorkbook ? `Imported workbook · ${file?.file ?? 'workbook'}` : `${traffic.provider} · live`;
   const totalLine = fromWorkbook
     ? 'Total: users and sessions added up; bounce and engagement rate averaged across the channels, as the workbook works them out.'
     : 'Total: the site’s own GA4 figures (each user counted once). Engagement rate = 100% − bounce rate.';
@@ -257,7 +257,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   /* ── GA4 detail: GA4's own channels and pages, for the team ──────────── */
   const ga4Cur = traffic.status === 'live' ? traffic.byKey[month.key] : null;
   const ga4Prev = traffic.status === 'live' ? traffic.byKey[compare.key] : null;
-  const detailNote = fromWorkbook ? ' · live GA4, not the workbook figures the client was sent' : '';
+  const detailNote = fromWorkbook ? ' · live GA4' : '';
   let detail: ReactNode;
   if (traffic.status !== 'live') {
     detail = (
@@ -421,7 +421,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   if (fromWorkbook) {
     notes.push({
       source: 'Source',
-      text: `${month.label} is shown as the imported workbook’s Google Analysis tab records it (${provenance(file)}) — the figures the client was sent. GA4’s live figures, which group traffic differently, are under GA4 detail.`,
+      text: `GA4 has no figures for ${month.label}, so it is shown from the imported workbook’s Google Analysis tab (${provenance(file)}).`,
     });
     // What the import flagged on that tab (a Total that does not add up, a figure in the wrong row).
     notes.push(...workbookChecks(imported, 'analytics', month.key));
@@ -430,8 +430,8 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
       source: 'Channels',
       text: 'GA4’s default channels in the workbook’s rows: Social = Organic + Paid Social; Paid Traffic = Paid Search, Cross-network, Display and other paid; Organic Search = Organic Search, Video and Shopping; Referral, Email and Unassigned under “Referral & other”.',
     });
-    if (imported.months.length) {
-      notes.push({ source: 'Source', text: `No workbook covers ${month.label}, so it is GA4 live. Import that month’s workbook under Data Import to show the client’s figures.` });
+    if (imported.analytics[month.key]?.length) {
+      notes.push({ source: 'Source', text: `GA4 live. The imported workbook also has ${month.label}; live figures come first, so it is not used.` });
     }
   }
   const property = traffic.status === 'live' ? (ga4Cur ?? ga4Prev ?? Object.values(traffic.byKey).find((r): r is Ga4Report => r != null) ?? null) : null;

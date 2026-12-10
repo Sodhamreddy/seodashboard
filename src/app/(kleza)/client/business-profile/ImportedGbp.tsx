@@ -193,12 +193,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
 
       <p className="foot-note" style={{ margin: 0 }}>
         {fromNote(ref)}
-        {ref?.live ? (
-          <>
-            {' '}
-            · Saving figures for a month on <Link href={enterHref}>Data Import</Link> shows those instead.
-          </>
-        ) : (
+        {ref?.live ? null : (
           <>
             {' '}
             · <Link href={enterHref}>Edit figures</Link>

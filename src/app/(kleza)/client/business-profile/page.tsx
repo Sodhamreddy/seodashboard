@@ -40,7 +40,7 @@ export default async function BusinessProfilePage({
         ? gbpGap(imported, period.month)
         : ref.live
           ? `${fromNote(ref)}, ${live?.listings ?? 0} listing${live?.listings === 1 ? '' : 's'} added up. Website visits are clicks to the website from the listing.`
-          : `${fromNote(ref)}. Direction requests and profile views are not among these figures${live?.state === 'live' ? '; Google’s own figures fill only months with nothing saved' : ''}.`,
+          : `${fromNote(ref)}. Direction requests and profile views are not among these figures${live?.state === 'live' ? '; Google has no figures for this month' : ''}.`,
     },
     ...(ref && live?.state === 'off' ? [{ source: 'Google figures', text: live.reason }] : []),
     ...workbookChecks(imported, 'gbp', period.month.key),

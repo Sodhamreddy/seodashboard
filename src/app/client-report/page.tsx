@@ -8,7 +8,7 @@ import { KzCard, KzKpiStrip, KzMetricTable } from '@/components/kleza/KzBlocks';
 // The report keeps the fixed-frame charts it was designed with.
 import { KzHBars, KzLineChartPrint as KzLineChart } from '@/components/kleza/KzCharts';
 import { buildAnalyst } from '@/lib/kleza/analyst';
-import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
+import { loadClientContext, loadOverview, socialFromWorkbook, type OverviewData } from '@/lib/kleza/data';
 import { cityRankingGroups, cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonths, channelGrid, platformSheets, workbookSheets } from '@/lib/kleza/sheets';
@@ -301,9 +301,8 @@ function sectionsFor(data: OverviewData, recs: string[]): Record<ReportSectionKe
     },
 
     social: () => {
-      // A month the workbook covers is reported as the workbook has it (every
-      // platform); otherwise Facebook and Instagram come from Meta.
-      const fromWorkbook = Boolean(data.imported.social[month.key]?.platforms.length);
+      // Live first: Facebook and Instagram from Meta, else the workbook's platforms for a month it covers.
+      const fromWorkbook = socialFromWorkbook(data.social, data.imported, month);
       const sheets = fromWorkbook ? workbookSheets(data.imported, period) : platformSheets(data.social, data.imported, period);
       if (!sheets.length) return null;
       return (
@@ -649,7 +648,7 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const render = sectionsFor(data, recs);
 
   const imp = data.imported;
-  const importedSocial = Boolean(imp.social[month.key]?.platforms.length);
+  const importedSocial = socialFromWorkbook(data.social, imp, month);
   // Yelp and Business Profile figures may be the workbook's or entered on Data Import.
   const enteredOr = (label: string, live: boolean, ref: ImportRef | undefined) =>
     ref?.live

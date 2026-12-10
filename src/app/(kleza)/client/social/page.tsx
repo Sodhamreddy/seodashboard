@@ -4,7 +4,7 @@ import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks'
 import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
-import { buildBrief, clientPeriod, loadClientContext, loadSocial, periodMonths, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
+import { buildBrief, clientPeriod, loadClientContext, loadSocial, periodMonths, socialFromWorkbook, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery, spanLabel } from '@/lib/kleza/period';
@@ -35,7 +35,8 @@ export default async function SocialPage({
   const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain).then((view) => withRanges(view, period))]);
   const { month, compare } = period;
   const hasImport = Object.keys(imported.social).length > 0;
-  const monthImported = Boolean(imported.social[month.key]?.platforms.length);
+  // Live first: the workbook's platforms only for a month Meta has nothing for.
+  const monthImported = socialFromWorkbook(social, imported, month);
   const allPlatforms = <ImportedSocial view={imported} period={period} domain={ctx.domain} />;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
 
@@ -62,7 +63,7 @@ export default async function SocialPage({
             { source: 'Social', text: social.note },
             ...(monthImported
               ? [
-                  { source: 'All platforms', text: `${month.label} as the imported workbook’s SM Insights tab records it (${provenance(imported.from.social?.[month.key])}) — the figures the client was sent.` },
+                  { source: 'All platforms', text: `${month.label} from the imported workbook’s SM Insights tab (${provenance(imported.from.social?.[month.key])}), since Meta has no figures for it.` },
                   ...workbookChecks(imported, 'social', month.key),
                 ]
               : []),
@@ -211,7 +212,7 @@ export default async function SocialPage({
           { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
           ...(monthImported
             ? [
-                { source: 'All platforms', text: `${month.label} as the imported workbook’s SM Insights tab records it (${provenance(imported.from.social?.[month.key])}) — the figures the client was sent.` },
+                { source: 'All platforms', text: `${month.label} from the imported workbook’s SM Insights tab (${provenance(imported.from.social?.[month.key])}), since Meta has no figures for it.` },
                 ...workbookChecks(imported, 'social', month.key),
               ]
             : []),

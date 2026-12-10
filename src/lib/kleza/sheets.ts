@@ -107,9 +107,10 @@ function workbookMonth(rows: ChannelRow[]): ChannelMonth {
  * The source of a month's website figures: the imported workbook when it
  * covers the month — the figures the client was sent — else GA4 live.
  */
+/** Live first: GA4 when it has the month, the imported workbook only when it does not. */
 export function channelSource(traffic: TrafficByMonth, view: ImportedView, month: Month): ChannelSource | null {
-  if (view.analytics[month.key]?.length) return 'workbook';
   if (traffic.status === 'live' && traffic.byKey[month.key]) return 'ga4';
+  if (view.analytics[month.key]?.length) return 'workbook';
   return null;
 }
 
@@ -210,9 +211,10 @@ export type CampaignLine = {
 export type CampaignMonthTable = { month: Month; source: AdsSource; campaigns: CampaignLine[]; total: CampaignTotals };
 
 /** The workbook when it covers the month (what the client was sent), else Google Ads live. */
+/** Live first: the Google Ads account when it has the month, the imported workbook only when it does not. */
 export function adsSource(ads: AdsByMonth, view: ImportedView, month: Month): AdsSource | null {
-  if (view.ads[month.key]?.length) return 'workbook';
   if (ads.status === 'live' && ads.byKey[month.key]) return 'live';
+  if (view.ads[month.key]?.length) return 'workbook';
   return null;
 }
 

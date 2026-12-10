@@ -383,6 +383,15 @@ export async function loadSocial(domain: string, months: Month[]): Promise<Socia
   };
 }
 
+/**
+ * Live first: a month's social figures come from the imported workbook only
+ * when Meta has nothing for it (not connected, or no insights that month).
+ */
+export function socialFromWorkbook(social: SocialByMonth, view: ImportedView, month: Month) {
+  if (social.status === 'live' && social.byKey[month.key]) return false;
+  return Boolean(view.social[month.key]?.platforms.length);
+}
+
 /* ── Metric builders ─────────────────────────────────────────────────── */
 
 function fromMonths<R>(
@@ -519,14 +528,14 @@ export type OverviewData = {
   /** Figures from imported monthly workbooks (Yelp, Business Profile, X, LinkedIn, city rankings). */
   imported: ImportedView;
   /**
-   * Where the month's website figures come from: the workbook's Google
-   * Analysis tab when it covers the month (what the client was sent), else
-   * GA4 live; null when neither has the month.
+   * Where the month's website figures come from: GA4 live, else the
+   * workbook's Google Analysis tab when it covers the month; null when
+   * neither has the month.
    */
   gaSource: ChannelSource | null;
   /**
-   * Where the month's Google Ads figures come from: the workbook's Google Ads
-   * tab when it covers the month, else Google Ads live; null when neither.
+   * Where the month's Google Ads figures come from: Google Ads live, else the
+   * workbook's Google Ads tab when it covers the month; null when neither.
    */
   adsSource: AdsSource | null;
   kpis: Metric[];
@@ -635,17 +644,15 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   const adsFrom = adsSource(ads, imported, period.month);
   const a = adsFrom === 'workbook' ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
 
-  // A month the workbook covers is reported with its Google Analysis tab —
-  // the figures the client was sent; other months use GA4 live.
+  // Live first: GA4, else the workbook's Google Analysis tab for a month it covers.
   const gaSource = channelSource(traffic, imported, period.month);
   const wbTraffic = gaSource === 'workbook';
   const w = analyticsImportMetrics(imported, period);
   const users = wbTraffic ? w.users : t.users;
 
   const sm = socialMetrics(social, period);
-  // A month the workbook covers is reported as the workbook has it, every
-  // platform included; other months use Meta's live Facebook and Instagram.
-  const wbSocial = Boolean(imported.social[period.month.key]?.platforms.length);
+  // Live first: Meta's Facebook and Instagram, else the workbook's platforms for a month it covers.
+  const wbSocial = socialFromWorkbook(social, imported, period.month);
   const socialKpi = wbSocial
     ? importedMetric('socialEng', 'Social engagements', 'Social (workbook)', imported.social, (r) => {
         const values = r.platforms.map((p) => p.engagements).filter((v): v is number => v != null);
@@ -705,13 +712,13 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   if (wbTraffic) {
     notes.push({
       source: 'Google Analytics',
-      text: `Website figures for ${period.month.label} are the imported workbook's Google Analysis tab (${provenance(imported.from.analytics?.[period.month.key])}); GA4's live figures are under Google Analytics → GA4 detail.`,
+      text: `GA4 has no figures for ${period.month.label}, so website figures are the imported workbook's Google Analysis tab (${provenance(imported.from.analytics?.[period.month.key])}).`,
     });
   } else if (traffic.status !== 'live') notes.push({ source: 'Google Analytics', text: traffic.note });
   if (adsFrom === 'workbook') {
     notes.push({
       source: 'Google Ads',
-      text: `Google Ads figures for ${period.month.label} are the imported workbook's campaign tab (${provenance(imported.from.ads?.[period.month.key])}); the live account is under Google Ads → Live detail.`,
+      text: `Google Ads has no figures for ${period.month.label}, so they are the imported workbook's campaign tab (${provenance(imported.from.ads?.[period.month.key])}).`,
     });
   } else if (ads.status !== 'live') notes.push({ source: 'Google Ads', text: ads.note });
   if (positions.status !== 'live') notes.push({ source: 'Rankings', text: positions.note });
@@ -730,7 +737,7 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   if (wbSocial) {
     notes.push({
       source: 'Social',
-      text: `Every platform's figures for ${period.month.label} are the imported workbook's (${provenance(imported.from.social?.[period.month.key])}); Meta's live figures are on the Social Media screen.`,
+      text: `Meta has no figures for ${period.month.label}, so every platform's figures are the imported workbook's (${provenance(imported.from.social?.[period.month.key])}).`,
     });
   }
   for (const metric of [

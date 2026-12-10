@@ -183,7 +183,7 @@ export default async function YelpPage({
         notes={[
           {
             source: 'Yelp Ads',
-            text: `${fromNote(imported.from.yelp?.[month.key])}${imported.from.yelp?.[month.key]?.entered ? '' : ' — the figures the client was sent'}.`,
+            text: `${fromNote(imported.from.yelp?.[month.key])}.`,
           },
           { source: 'Calls', text: 'Phone numbers arrive masked from Yelp and are shown as recorded.' },
           ...workbookChecks(imported, 'yelp', month.key),

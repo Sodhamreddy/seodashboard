@@ -78,6 +78,13 @@ connected), Yelp Ads, social media summaries, city keyword scans and AI SERP. Th
 column was read and lists anything that looks wrong (for example, two months
 with identical figures). Screens mark workbook figures as imported.
 
+Live data comes first. Where a live source has a month (Google Analytics,
+Google Ads, Meta, and Business Profile once Google approves access), the
+screens, report and email use it, and a workbook or entered figures for that
+month are set aside. Workbook and entered figures fill only what no live source
+covers: Yelp Ads, other social platforms, city scans, AI SERP, and Business
+Profile until it is connected.
+
 **Yelp Ads** and **Business Profile.** Yelp has no API the dashboard can use,
 and Google's Business Profile figures need Google's approval first, so their
 monthly figures can also be typed in here, without a workbook.
@@ -178,8 +185,8 @@ listings in Settings → Client setup.
 
 - Google's figures cover the last 13 complete months, add up all of a client's
   listings, and are read at most every 30 minutes.
-- A month saved on Data Import (workbook or entered) is shown instead of
-  Google's for that month: what was saved is what the client was sent.
+- Google's figures come first: a month Google has replaces what was saved on
+  Data Import for it; saved figures fill only the months Google does not have.
 - If any of a client's listings cannot be read, that client shows the reason
   instead of a smaller total.
 

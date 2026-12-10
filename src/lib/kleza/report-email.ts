@@ -353,9 +353,8 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
   const imp = data.imported.social[period.month.key];
   const boxBefore = (platform: string) => platformBefore(data.imported, platform, period.month, period.compare);
   const live = social.status === 'live' && cur;
-  // A month the workbook covers is written from it, every platform included,
-  // so the email matches the report; other months use Meta's live figures.
-  if (imp?.platforms.length) {
+  // Live first, as the report: Meta's figures, else the workbook's platforms for a month it covers.
+  if (imp?.platforms.length && !live) {
     const bullets = imp.platforms.map((p) => platformBullet(p, boxBefore(p.platform), prevName));
     const top = imp.platforms
       .flatMap((p) => p.posts)
