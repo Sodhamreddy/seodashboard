@@ -70,14 +70,15 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       />
 
       <div className="split">
-        <KzCard title="Monthly trend" sub={spanLabel(trail.length ? trail : [month])}>
+        {/* Every month of the period, so a range shows its empty months rather than looking shorter. */}
+        <KzCard title="Monthly trend" sub={ref?.partial ? `${spanLabel(period.trail)} · figures for ${ref.partial.months} only` : spanLabel(period.trail)}>
           <KzBarChart
             keep="column"
             label="Phone calls and website visits by month"
-            categories={trail.map((t) => t.short)}
+            categories={period.trail.map((t) => t.short)}
             series={[
-              { name: 'Phone calls', values: trail.map((t) => gbpSum(view.gbp[t.key], 'calls')) },
-              { name: 'Website visits', values: trail.map((t) => gbpSum(view.gbp[t.key], 'visits')) },
+              { name: 'Phone calls', values: period.trail.map((t) => (view.gbp[t.key] ? gbpSum(view.gbp[t.key], 'calls') : null)) },
+              { name: 'Website visits', values: period.trail.map((t) => (view.gbp[t.key] ? gbpSum(view.gbp[t.key], 'visits') : null)) },
             ]}
           />
         </KzCard>
