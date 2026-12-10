@@ -27,33 +27,25 @@ export const GOOGLE_STATE_COOKIE = 'seodash_google_state';
  *
  * `analytics.readonly` was added after the first connections were made, so an
  * existing refresh token will NOT carry it — GA4 calls 403 until the operator
- * reconnects. The GA4 adapter detects exactly that and says so.
+ * reconnects. The GA4 adapter detects exactly that and says so. The same goes
+ * for `business.manage`.
+ *
+ * `business.manage` (Business Profile: listings, performance figures, review
+ * replies) is a Google restricted scope. It used to sit behind an
+ * ENABLE_GMB_SCOPE switch until Google approved the project (Assured,
+ * 170339477039) for the Business Profile APIs; with that approval it is asked
+ * for at every sign-in.
  */
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/webmasters',
   'https://www.googleapis.com/auth/adwords',
   'https://www.googleapis.com/auth/analytics.readonly',
+  'https://www.googleapis.com/auth/business.manage',
 ] as const;
 
-/**
- * The Business Profile scope, requested only when explicitly enabled.
- *
- * `business.manage` is one of Google's **restricted** scopes: requesting it
- * from a project that has not been verified for it can make the consent screen
- * warn, or refuse, which would take Search Console, Ads and GA4 down with it.
- * Since those three work today, this is opt-in via `ENABLE_GMB_SCOPE=true`
- * rather than added to the list above — turn it on once Google has approved
- * Business Profile API access, then reconnect.
- */
-const GMB_SCOPE = 'https://www.googleapis.com/auth/business.manage';
-
-export function gmbScopeEnabled() {
-  return (process.env.ENABLE_GMB_SCOPE ?? '').trim().toLowerCase() === 'true';
-}
-
-/** The scopes an authorisation should actually request, right now. */
+/** The scopes an authorisation should actually request. */
 export function requestedScopes(): string[] {
-  return gmbScopeEnabled() ? [...GOOGLE_SCOPES, GMB_SCOPE] : [...GOOGLE_SCOPES];
+  return [...GOOGLE_SCOPES];
 }
 
 /** Whether a stored connection covers Business Profile. */

@@ -9,7 +9,7 @@ import { serperConfigured } from '@/lib/free-serp';
 import { claudeReady } from '@/lib/kleza/agent';
 import { smtpSettings } from '@/lib/kleza/mailer';
 import { engineConfigured } from '@/lib/providers/aiVisibility';
-import { getConnection, gmbScopeEnabled, googleRedirectUri, hasAnalyticsScope, hasBusinessScope } from '@/lib/providers/googleAuth';
+import { getConnection, googleRedirectUri, hasAnalyticsScope, hasBusinessScope } from '@/lib/providers/googleAuth';
 import { metaToken } from '@/lib/providers/meta';
 import { ClientSetup } from './ClientSetup';
 
@@ -71,7 +71,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
     {
       label: 'Business Profile',
       on: business,
-      note: business ? 'Calls, visits and review replies' : !gmbScopeEnabled() ? 'Waiting for Google to approve access' : google.connected ? 'Reconnect and allow Business Profile' : 'Not connected',
+      note: business ? 'Calls, visits and review replies' : google.connected ? 'Reconnect and allow Business Profile' : 'Not connected',
     },
   ];
 

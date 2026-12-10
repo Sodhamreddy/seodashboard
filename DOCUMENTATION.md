@@ -177,11 +177,10 @@ reads test accounts; apply for Basic access for live clients. Set the manager
 account ID as `GOOGLE_ADS_LOGIN_CUSTOMER_ID` when client accounts sit under it.
 
 **Google Business Profile** (calls, website visits, direction requests, profile
-views, and review replies) needs Google to approve the app for the Business Profile
-APIs first (a request form; days to weeks). Only after approval, set
-`ENABLE_GMB_SCOPE=true` and reconnect Google in Settings. Turning it on earlier
-can break the Google sign-in for everything else. Then tick each client's
-listings in Settings → Client setup.
+views, and review replies) is approved by Google for the app's project
+(Assured), and the Google sign-in asks for it. A Google account connected before
+that needs **Reconnect** in Settings once, allowing Business Profile. Then tick
+each client's listings in Settings → Client setup.
 
 - Google's figures cover the last 13 complete months, add up all of a client's
   listings, and are read at most every 30 minutes.

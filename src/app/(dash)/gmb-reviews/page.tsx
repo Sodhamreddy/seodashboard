@@ -5,7 +5,7 @@ import { Button, Card, CardHeader, EmptyState, Note } from '@/components/ui/prim
 import { getActiveDomain } from '@/lib/domain';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
 import { buildDrafts, loadGmbRules } from '@/lib/providers/gmb-automation';
-import { getConnection, gmbScopeEnabled, hasBusinessScope } from '@/lib/providers/googleAuth';
+import { getConnection, hasBusinessScope } from '@/lib/providers/googleAuth';
 
 export const metadata: Metadata = { title: 'Review Replies' };
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,6 @@ export const dynamic = 'force-dynamic';
 export default async function GmbReviewsPage() {
   const domain = getActiveDomain();
   const google = await getConnection();
-  const scopeEnabled = gmbScopeEnabled();
   const scopeGranted = google.connected && hasBusinessScope(google.scopes);
 
   // Only call the API once a token could plausibly carry the scope — otherwise
@@ -64,24 +63,9 @@ export default async function GmbReviewsPage() {
       ),
     },
     {
-      done: false,
+      done: true,
       title: 'Google approves this app for Business Profile',
-      detail: (
-        <>
-          Google reviews a request for Business Profile access before any reviews can be read. It is
-          asked for once for the whole agency, and usually takes days to weeks.
-        </>
-      ),
-    },
-    {
-      done: scopeEnabled,
-      title: 'Business Profile is added to the Google sign-in',
-      detail: (
-        <>
-          Your developer turns this on after Google approves. Turning it on earlier can stop the
-          Google sign-in working for Search Console, Google Analytics and Google Ads too.
-        </>
-      ),
+      detail: <>Approved for the agency; the Google sign-in asks for Business Profile.</>,
     },
     {
       done: scopeGranted,

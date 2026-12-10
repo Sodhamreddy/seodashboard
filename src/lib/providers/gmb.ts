@@ -1,6 +1,6 @@
 import { providerIdsFor } from '../client-config';
 import { sameListing } from '../listing-id';
-import { getConnection, getGoogleAccessToken, gmbScopeEnabled, hasBusinessScope } from './googleAuth';
+import { getConnection, getGoogleAccessToken, hasBusinessScope } from './googleAuth';
 
 /**
  * Google Business Profile — reviews.
@@ -43,8 +43,6 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
 
 export type GmbFailure =
   | { kind: 'not-connected' }
-  /** The app does not ask for Business Profile yet (ENABLE_GMB_SCOPE), so no call is made. */
-  | { kind: 'not-enabled' }
   | { kind: 'scope-missing' }
   /** The project is not allowlisted, or the API is not enabled. */
   | { kind: 'not-allowlisted'; detail: string }
@@ -156,14 +154,14 @@ export async function apiGet(url: string, accessToken: string) {
 /**
  * An access token that carries Business Profile, or why there is none.
  *
- * Checked against the stored connection first, so until Google approves the
- * project (and ENABLE_GMB_SCOPE is on) no Business Profile call is made at
- * all, and every screen gives the same reason.
+ * Checked against the stored connection first, so a sign-in made before
+ * Business Profile was asked for makes no call at all, and every screen gives
+ * the same reason: reconnect and allow it.
  */
 export async function businessToken(): Promise<string | GmbFailure> {
   const connection = await getConnection();
   if (!connection.connected) return { kind: 'not-connected' };
-  if (!hasBusinessScope(connection.scopes)) return gmbScopeEnabled() ? { kind: 'scope-missing' } : { kind: 'not-enabled' };
+  if (!hasBusinessScope(connection.scopes)) return { kind: 'scope-missing' };
   return (await getGoogleAccessToken()) ?? { kind: 'not-connected' };
 }
 
@@ -400,8 +398,6 @@ export function gmbFailureReason(failure: GmbFailure) {
   switch (failure.kind) {
     case 'not-connected':
       return 'Google account is not connected. Connect it in Settings first.';
-    case 'not-enabled':
-      return 'Waiting for Google to approve Business Profile access for this app. Once it is approved, it is switched on and the Google account is reconnected in Settings.';
     case 'scope-missing':
       return 'The Google account has not allowed Business Profile. Reconnect it in Settings and allow Business Profile.';
     case 'not-allowlisted':

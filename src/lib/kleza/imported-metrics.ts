@@ -234,8 +234,7 @@ export function gbpGap(view: ImportedView, month: Month) {
   const live = view.gbpLive;
   if (!live) return `${saved} ${fix}`;
   if (live.state === 'live') return `${saved} Google’s own figures cover the last 13 complete months. ${fix}`;
-  const awaiting = /^(Waiting for Google|Google has not approved)/.test(live.reason);
-  return `${saved} ${fix} ${awaiting ? 'Google’s own figures will fill past months once Google approves Business Profile access.' : `Google’s own figures: ${live.reason}`}`;
+  return `${saved} ${fix} Google’s own figures: ${live.reason}`;
 }
 
 export function gbpMetrics(view: ImportedView, period: Period): Record<string, Metric> {
