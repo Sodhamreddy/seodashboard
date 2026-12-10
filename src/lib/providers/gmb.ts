@@ -1,4 +1,5 @@
 import { providerIdsFor } from '../client-config';
+import { sameListing } from '../listing-id';
 import { getConnection, getGoogleAccessToken, gmbScopeEnabled, hasBusinessScope } from './googleAuth';
 
 /**
@@ -234,7 +235,7 @@ async function resolveLocation(domain: string): Promise<
   const override = ids.gmbLocationId;
   if (override) {
     const id = override.split('/').pop();
-    const match = locations.find((location) => location.locationId === id);
+    const match = locations.find((location) => sameListing(location.locationId, id ?? ''));
     if (match) {
       return { location: match, others: locations.filter((l) => l !== match) };
     }

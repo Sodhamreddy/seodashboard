@@ -9,6 +9,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 // Type-only: a value import from '@/lib/clients' would pull the file store into the browser bundle.
 import type { Client } from '@/lib/clients';
 import { keywordsToText, parseKeywordCsv, parseKeywordLines, MAX_TRACKED_KEYWORDS } from '@/lib/keywords-list';
+import { sameListing } from '@/lib/listing-id';
 
 type Ga4Option = { id: string; displayName: string; account: string };
 type GbpListing = { id: string; title: string; storeCode: string; address: string; clients: string[] };
@@ -355,7 +356,8 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                 <fieldset className="fld set-listings">
                   <legend>Business Profile listings</legend>
                   {gbp.listings.map((l) => {
-                    const ticked = listingIds(draft.gmbLocationId).includes(l.id);
+                    // A saved ID typed with Business Profile's zero-padding is the same listing.
+                    const ticked = listingIds(draft.gmbLocationId).some((id) => sameListing(id, l.id));
                     const elsewhere = l.clients.filter((domain) => domain !== client.domain);
                     return (
                       <label key={l.id} className="set-listing">
@@ -364,7 +366,7 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                           checked={ticked}
                           onChange={() => {
                             const ids = listingIds(draft.gmbLocationId);
-                            edit('gmbLocationId', (ticked ? ids.filter((id) => id !== l.id) : [...ids, l.id]).join(', '));
+                            edit('gmbLocationId', (ticked ? ids.filter((id) => !sameListing(id, l.id)) : [...ids, l.id]).join(', '));
                           }}
                         />
                         <span>
@@ -377,7 +379,7 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                     );
                   })}
                   {(() => {
-                    const unknown = listingIds(draft.gmbLocationId).filter((id) => !gbp.listings.some((l) => l.id === id));
+                    const unknown = listingIds(draft.gmbLocationId).filter((id) => !gbp.listings.some((l) => sameListing(l.id, id)));
                     return unknown.length ? (
                       <span className="hint warn">
                         Saved but not on the connected Google account: {unknown.join(', ')}.{' '}

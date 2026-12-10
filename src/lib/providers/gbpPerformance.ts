@@ -1,4 +1,5 @@
 import { providerIdsFor } from '../client-config';
+import { bareListingId } from '../listing-id';
 import { lastFullMonth, monthOf, shiftMonth } from '../kleza/period';
 import type { GbpLocation, GbpMonth } from '../kleza/workbook';
 import { apiGet, businessToken, formatAddress, gmbFailureReason, isFailure, type GmbFailure } from './gmb';
@@ -134,12 +135,14 @@ function performanceUrl(id: string, first: string, last: string) {
 }
 
 async function readListing(id: string, token: string, first: string, last: string) {
+  // Asked without the zero-padding Business Profile's screens add ("0397…" → "397…"); the same listing either way.
+  const asked = bareListingId(id);
   const [payload, info] = await Promise.all([
-    (apiGet(performanceUrl(id, first, last), token) as Promise<PerformancePayload>).catch((error: unknown) => {
+    (apiGet(performanceUrl(asked, first, last), token) as Promise<PerformancePayload>).catch((error: unknown) => {
       throw { id, failure: isFailure(error) ? error : ({ kind: 'error', detail: String(error).slice(0, 200) } as GmbFailure) };
     }),
     // The name and address are for display; a listing still counts without them.
-    (apiGet(`${INFO_ROOT}/locations/${id}?readMask=title,storeCode,storefrontAddress`, token) as Promise<ListingInfo>).catch(() => null),
+    (apiGet(`${INFO_ROOT}/locations/${asked}?readMask=title,storeCode,storefrontAddress`, token) as Promise<ListingInfo>).catch(() => null),
   ]);
   return { id, info, totals: monthlyTotals(payload) };
 }

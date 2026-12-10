@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { loadClients, locationIdsOf } from '@/lib/clients';
+import { bareListingId } from '@/lib/listing-id';
 import { listGa4Properties } from '@/lib/providers/ga4';
 import { isGa4Failure } from '@/lib/providers/ga4';
 import { gmbFailureReason, isFailure, listGmbLocations } from '@/lib/providers/gmb';
@@ -25,7 +26,9 @@ export async function GET() {
   ]);
   // Which client each listing is already saved on, so one listing is not ticked for two clients by mistake.
   const owners = new Map<string, string[]>();
-  for (const client of clients) for (const id of locationIdsOf(client.gmbLocationId)) owners.set(id, [...(owners.get(id) ?? []), client.domain]);
+  for (const client of clients) {
+    for (const id of locationIdsOf(client.gmbLocationId)) owners.set(bareListingId(id), [...(owners.get(bareListingId(id)) ?? []), client.domain]);
+  }
 
   return NextResponse.json({
     ga4: isGa4Failure(ga4)
@@ -39,7 +42,7 @@ export async function GET() {
       ? { error: gmbFailureReason(gbp), listings: [] }
       : {
           error: null,
-          listings: gbp.map((l) => ({ id: l.locationId, title: l.title, storeCode: l.storeCode ?? '', address: l.address, clients: owners.get(l.locationId) ?? [] })),
+          listings: gbp.map((l) => ({ id: l.locationId, title: l.title, storeCode: l.storeCode ?? '', address: l.address, clients: owners.get(bareListingId(l.locationId)) ?? [] })),
         },
   });
 }
