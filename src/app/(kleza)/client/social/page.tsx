@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
 import { KzCard, KzKpiStrip, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
@@ -9,9 +10,10 @@ import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery, spanLabel } from '@/lib/kleza/period';
 import { withRanges } from '@/lib/kleza/ranges';
+import { BoostedPosts } from './BoostedPosts';
 import { ImportedSocial } from './ImportedSocial';
 import { PagePicker } from './PagePicker';
-import { PostsTable } from './PostsTable';
+import { PostsTable, type PostsMonth } from './PostsTable';
 
 export const metadata: Metadata = { title: 'Social Media · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -195,10 +197,27 @@ export default async function SocialPage({
     </>
   );
 
+  // The month and its comparison, as the workbook sets them side by side.
+  const postsMonth = (m: typeof month): PostsMonth => {
+    const r = social.byKey[m.key];
+    return {
+      label: m.label,
+      short: m.months.length > 1 ? m.short : m.label.replace(/^(\w{3})\w*/, '$1'),
+      posts: r?.posts ?? null,
+      followers: { Facebook: r?.facebook.followers ?? null, Instagram: r?.instagram?.followersEnd ?? null },
+    };
+  };
   const posts = (
-    <KzCard title="Posts" sub={`${month.label} · Facebook${page.instagram ? ' and Instagram' : ''}`}>
-      <PostsTable posts={cur?.posts ?? []} />
-    </KzCard>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <KzCard title="Posts" sub={`${month.label} against ${compare.label} · Facebook${page.instagram ? ' and Instagram' : ''}`}>
+        <PostsTable month={postsMonth(month)} compare={postsMonth(compare)} hasInstagram={Boolean(page.instagram)} />
+      </KzCard>
+      <KzCard title={`Boosted posts · ${month.label}`} sub="Meta Ads · Facebook and Instagram">
+        <Suspense fallback={<p className="foot-note" style={{ margin: 0 }}>Reading boosted posts from Meta Ads…</p>}>
+          <BoostedPosts page={page} month={month} posts={[...(cur?.posts ?? []), ...(social.byKey[compare.key]?.posts ?? [])]} />
+        </Suspense>
+      </KzCard>
+    </div>
   );
 
   return (
@@ -209,7 +228,11 @@ export default async function SocialPage({
         subtitle={`Facebook “${page.name}”${page.instagram ? ` · Instagram @${page.instagram.username}` : ''}`}
         notes={[
           { source: 'Social', text: `Read live from Facebook Page ${page.id}.` },
-          { source: 'Metrics', text: 'Facebook reach is no longer offered by Meta; views and engagements are. Instagram reach is unique accounts for the month.' },
+          {
+            source: 'Metrics',
+            text: 'Facebook Page reach is no longer offered by Meta; views and engagements are. A post’s reach is its viewers, and E.Rate is engagements ÷ reach (÷ impressions, Meta’s views, on Instagram). Instagram reach is unique accounts for the month.',
+          },
+          { source: 'Boosted posts', text: 'From Meta Ads: every ad account the Meta connection can read, ads that ran this client’s Page or Instagram posts in the month.' },
           ...(monthImported
             ? [
                 { source: 'All platforms', text: `${month.label} from the imported workbook’s SM Insights tab (${provenance(imported.from.social?.[month.key])}), since Meta has no figures for it.` },

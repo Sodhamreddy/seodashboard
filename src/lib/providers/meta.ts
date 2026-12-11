@@ -16,7 +16,10 @@
  *
  * Metrics are the ones Meta still serves (checked 2026-12-01 against a live
  * Page): page_impressions*, page_fans and Instagram impressions are retired,
- * so reach on Facebook is not available — views are.
+ * so reach on Facebook is not available — views are. A post's own reach is,
+ * as viewers (post_total_media_view_unique, checked 2026-12-11).
+ *
+ * Boosted posts come from Meta Ads, which needs ads_read on the same token.
  *
  * Server-only.
  */
@@ -36,6 +39,8 @@ export type MetaPage = {
 
 export type SocialPost = {
   platform: 'Facebook' | 'Instagram';
+  /** The Facebook post id (`<page id>_<post id>`) or Instagram media id; boosts name it. */
+  id: string;
   date: string;
   text: string;
   url: string;
@@ -43,7 +48,17 @@ export type SocialPost = {
   reactions: number;
   comments: number;
   shares: number;
+  /** Clicks on a Facebook post; Instagram counts none. */
+  clicks: number;
+  /**
+   * Facebook: reactions, comments, shares and clicks, as Meta counts a post's
+   * engagements. Instagram: total interactions (likes, comments, shares, saves).
+   */
   engagement: number;
+  /** Unique people who saw it: Facebook "viewers", Meta's replacement for reach. Null when Meta gave none. */
+  reach: number | null;
+  /** Times it was seen: Meta's views, which replaced impressions. Null when Meta gave none. */
+  views: number | null;
 };
 
 export type SocialMonth = {
@@ -57,7 +72,10 @@ export type SocialMonth = {
     videoViews: number;
   };
   instagram: {
+    /** Followers today: Instagram gives only the current count. */
     followers: number;
+    /** Followers on the window's last day, worked back from today's count; null when Instagram cannot say. */
+    followersEnd: number | null;
     reach: number;
     views: number;
     accountsEngaged: number;
@@ -207,6 +225,43 @@ type Series = { data?: { name: string; values?: { value: number | Record<string,
 const asNumber = (value: number | Record<string, number> | undefined) =>
   typeof value === 'number' ? value : value ? Object.values(value).reduce((a, b) => a + b, 0) : 0;
 
+/** A post's lifetime insights by metric name. */
+function postInsights(series: Series | undefined): Record<string, number> {
+  return Object.fromEntries((series?.data ?? []).map((entry) => [entry.name, asNumber(entry.values?.[0]?.value)]));
+}
+
+/**
+ * Instagram followers at `until` (a Unix time): today's count less the
+ * follows and plus the unfollows since. Instagram keeps no follower history,
+ * only these daily counts, asked for in windows of at most 30 days. Null when
+ * any window fails (Instagram gives them only to accounts with 100 followers
+ * or more): an unknown count rather than a wrong one.
+ */
+async function igFollowersAt(ig: NonNullable<MetaPage['instagram']>, until: number, token: string): Promise<number | null> {
+  const now = Math.floor(Date.now() / 1000);
+  if (until >= now) return ig.followers;
+  let net = 0;
+  for (let start = until; start < now; start += 30 * 86_400) {
+    const end = Math.min(now, start + 30 * 86_400);
+    try {
+      type Breakdown = { data?: { total_value?: { breakdowns?: { results?: { dimension_values?: string[]; value?: number }[] }[] } }[] };
+      const body = await graph<Breakdown>(
+        `/${ig.id}/insights?metric=follows_and_unfollows&period=day&metric_type=total_value&breakdown=follow_type&since=${start}&until=${end}`,
+        token,
+      );
+      if (!body.data?.length) return null;
+      for (const row of body.data[0].total_value?.breakdowns?.[0]?.results ?? []) {
+        // FOLLOWER counts the accounts that followed, NON_FOLLOWER those that unfollowed.
+        if (row.dimension_values?.[0] === 'FOLLOWER') net += row.value ?? 0;
+        else if (row.dimension_values?.[0] === 'NON_FOLLOWER') net -= row.value ?? 0;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return ig.followers - net;
+}
+
 /** Insights and posts of one Page (and its Instagram) for a date window. */
 export async function getSocialMonth(page: MetaPage, from: string, to: string): Promise<SocialMonth> {
   const token = await pageToken(page.id);
@@ -261,14 +316,16 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
       }
       return sumValue;
     };
-    const values = await Promise.all(
-      ['reach', 'views', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'profile_views'].map(total),
-    );
+    const [values, followersEnd] = await Promise.all([
+      Promise.all(['reach', 'views', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'profile_views'].map(total)),
+      igFollowersAt(ig, until, token),
+    ]);
     // All unknown means Instagram answered nothing for this month: no data, not zeros.
     if (values.some((value) => value != null)) {
       const [reach, igViews, engaged, interactions, likes, comments, shares, saves, profileViews] = values.map((value) => value ?? 0);
       instagram = {
         followers: ig.followers,
+        followersEnd,
         reach,
         views: igViews,
         accountsEngaged: engaged,
@@ -283,8 +340,21 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
   }
 
   const posts: SocialPost[] = [];
+  /*
+   * Each post's own figures come with the list: a nested insights field is one
+   * call for the month, not one per post. Should Meta refuse it (a post type
+   * without these metrics), the list is asked for again without them.
+   */
+  const withInsights = async <T,>(path: string, metrics: string): Promise<T[]> => {
+    try {
+      return (await graph<{ data?: T[] }>(path.replace('__INSIGHTS__', `,insights.metric(${metrics}).period(lifetime){name,values}`), token)).data ?? [];
+    } catch {
+      return (await graph<{ data?: T[] }>(path.replace('__INSIGHTS__', ''), token)).data ?? [];
+    }
+  };
   try {
     type FbPost = {
+      id: string;
       created_time: string;
       message?: string;
       permalink_url?: string;
@@ -292,17 +362,21 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
       reactions?: { summary?: { total_count?: number } };
       comments?: { summary?: { total_count?: number } };
       shares?: { count?: number };
+      insights?: Series;
     };
-    const body = await graph<{ data?: FbPost[] }>(
-      `/${page.id}/posts?fields=created_time,message,permalink_url,status_type,reactions.summary(total_count),comments.summary(total_count),shares&since=${since}&until=${until}&limit=100`,
-      token,
+    const list = await withInsights<FbPost>(
+      `/${page.id}/posts?fields=id,created_time,message,permalink_url,status_type,reactions.summary(total_count),comments.summary(total_count),shares__INSIGHTS__&since=${since}&until=${until}&limit=100`,
+      'post_total_media_view_unique,post_media_view,post_clicks',
     );
-    for (const post of body.data ?? []) {
+    for (const post of list) {
+      const own = postInsights(post.insights);
       const r = post.reactions?.summary?.total_count ?? 0;
       const c = post.comments?.summary?.total_count ?? 0;
       const s = post.shares?.count ?? 0;
+      const clicks = own.post_clicks ?? 0;
       posts.push({
         platform: 'Facebook',
+        id: post.id,
         date: post.created_time.slice(0, 10),
         text: (post.message ?? '').slice(0, 160),
         url: post.permalink_url ?? '',
@@ -310,7 +384,10 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
         reactions: r,
         comments: c,
         shares: s,
-        engagement: r + c + s,
+        clicks,
+        engagement: r + c + s + clicks,
+        reach: own.post_total_media_view_unique ?? null,
+        views: own.post_media_view ?? null,
       });
     }
   } catch {
@@ -318,18 +395,29 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
   }
   if (ig) {
     try {
-      type IgMedia = { timestamp: string; caption?: string; permalink?: string; media_type?: string; like_count?: number; comments_count?: number };
-      const body = await graph<{ data?: IgMedia[] }>(
-        `/${ig.id}/media?fields=timestamp,caption,permalink,media_type,like_count,comments_count&limit=100`,
-        token,
+      type IgMedia = {
+        id: string;
+        timestamp: string;
+        caption?: string;
+        permalink?: string;
+        media_type?: string;
+        like_count?: number;
+        comments_count?: number;
+        insights?: Series;
+      };
+      const list = await withInsights<IgMedia>(
+        `/${ig.id}/media?fields=id,timestamp,caption,permalink,media_type,like_count,comments_count__INSIGHTS__&limit=100`,
+        'reach,views,total_interactions',
       );
-      for (const media of body.data ?? []) {
+      for (const media of list) {
         const day = media.timestamp.slice(0, 10);
         if (day < from || day > to) continue;
+        const own = postInsights(media.insights);
         const likes = media.like_count ?? 0;
         const comments = media.comments_count ?? 0;
         posts.push({
           platform: 'Instagram',
+          id: media.id,
           date: day,
           text: (media.caption ?? '').slice(0, 160),
           url: media.permalink ?? '',
@@ -337,7 +425,10 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
           reactions: likes,
           comments,
           shares: 0,
-          engagement: likes + comments,
+          clicks: 0,
+          engagement: own.total_interactions ?? likes + comments,
+          reach: own.reach ?? null,
+          views: own.views ?? null,
         });
       }
     } catch {
@@ -358,4 +449,115 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
     instagram,
     posts: posts.sort((a, b) => b.engagement - a.engagement),
   };
+}
+
+/* ── Boosted posts (Meta Ads) ────────────────────────────────────────── */
+
+/** One ad that ran in a window: a boosted post, or a Page promotion. */
+export type BoostedAd = {
+  adId: string;
+  name: string;
+  account: string;
+  currency: string;
+  /** People the ad reached in the window. */
+  reach: number;
+  /** What it spent in the window, in the account's currency. */
+  spend: number;
+  /** The Page post it runs, `<page id>_<post id>`. */
+  storyId: string;
+  /** The Instagram media it runs as, when it runs on Instagram. */
+  igMediaId: string;
+  /** The Instagram account it runs from. */
+  igUserId: string;
+};
+
+export type BoostScan = {
+  ads: BoostedAd[];
+  /** Ad accounts the token reads. */
+  accounts: number;
+  /** Ad accounts that did not answer: the list may miss their ads. */
+  failed: number;
+  error?: string;
+};
+
+const scans = new Map<string, Promise<BoostScan>>();
+
+/**
+ * Every ad that ran between `from` and `to` (inclusive days) in the ad
+ * accounts the token can read (it needs ads_read). Each account is asked for
+ * the ads that delivered, then for those ads' posts; the caller keeps the
+ * ones on its client's Page. One scan serves every client, and a scan already
+ * running is shared rather than repeated.
+ */
+export function getBoostedAds(from: string, to: string): Promise<BoostScan> {
+  const key = `${from}..${to}`;
+  const running = scans.get(key);
+  if (running) return running;
+  const job = scanAds(from, to).finally(() => scans.delete(key));
+  scans.set(key, job);
+  return job;
+}
+
+async function scanAds(from: string, to: string): Promise<BoostScan> {
+  const token = metaToken();
+  if (!token) return { ads: [], accounts: 0, failed: 0, error: 'Facebook and Instagram are not set up on the server yet.' };
+  type Account = { account_id: string; name: string; currency: string };
+  const accounts: Account[] = [];
+  try {
+    let next: string | null = '/me/adaccounts?fields=account_id,name,currency&limit=100';
+    while (next) {
+      const body: { data?: Account[]; paging?: { next?: string } } = await graph(next, token);
+      accounts.push(...(body.data ?? []));
+      next = body.paging?.next ? body.paging.next.replace(/^https:\/\/graph\.facebook\.com\/v[\d.]+/, '').replace(/[?&]access_token=[^&]*/, '') : null;
+    }
+  } catch (error) {
+    return { ads: [], accounts: 0, failed: 0, error: `Meta Ads refused: ${error instanceof Error ? error.message : 'unknown error'}` };
+  }
+
+  const range = encodeURIComponent(JSON.stringify({ since: from, until: to }));
+  let failed = 0;
+  const found = await Promise.all(
+    accounts.map(async (account): Promise<BoostedAd[]> => {
+      try {
+        type Row = { ad_id: string; ad_name: string; reach?: string; spend?: string };
+        const rows =
+          (await graph<{ data?: Row[] }>(`/act_${account.account_id}/insights?level=ad&fields=ad_id,ad_name,reach,spend&time_range=${range}&limit=500`, token))
+            .data ?? [];
+        if (!rows.length) return [];
+        type Ad = { id: string; creative?: { effective_object_story_id?: string; effective_instagram_media_id?: string; instagram_user_id?: string } };
+        const filter = encodeURIComponent(JSON.stringify([{ field: 'id', operator: 'IN', value: rows.map((row) => row.ad_id) }]));
+        const ads =
+          (
+            await graph<{ data?: Ad[] }>(
+              `/act_${account.account_id}/ads?fields=id,creative{effective_object_story_id,effective_instagram_media_id,instagram_user_id}&filtering=${filter}&limit=500`,
+              token,
+            )
+          ).data ?? [];
+        const byId = new Map(ads.map((ad) => [ad.id, ad.creative ?? {}]));
+        return rows.map((row) => {
+          const creative = byId.get(row.ad_id) ?? {};
+          return {
+            adId: row.ad_id,
+            name: row.ad_name,
+            account: account.name,
+            currency: account.currency,
+            reach: Number(row.reach ?? 0),
+            spend: Number(row.spend ?? 0),
+            storyId: creative.effective_object_story_id ?? '',
+            igMediaId: creative.effective_instagram_media_id ?? '',
+            igUserId: creative.instagram_user_id ?? '',
+          };
+        });
+      } catch {
+        failed += 1;
+        return [];
+      }
+    }),
+  );
+  return { ads: found.flat(), accounts: accounts.length, failed };
+}
+
+/** The ads of a scan that run a post of this Page or its Instagram account. */
+export function pageBoosts(scan: BoostScan, page: MetaPage): BoostedAd[] {
+  return scan.ads.filter((ad) => ad.storyId.startsWith(`${page.id}_`) || (page.instagram != null && ad.igUserId === page.instagram.id));
 }

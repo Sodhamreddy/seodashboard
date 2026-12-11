@@ -214,6 +214,7 @@ export function socialRange(parts: SocialMonth[]): SocialMonth {
     instagram: ig.length
       ? {
           followers: ig[ig.length - 1].followers,
+          followersEnd: ig[ig.length - 1].followersEnd,
           reach: igSum('reach'),
           views: igSum('views'),
           accountsEngaged: igSum('accountsEngaged'),

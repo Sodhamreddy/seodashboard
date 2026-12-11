@@ -19,7 +19,7 @@ import { getAdsReport, type AdsReport } from '@/lib/providers/ads';
 import { loadAiVisibility, type AiVisibilityStore } from '@/lib/providers/aiVisibility';
 import type { Ga4Report } from '@/lib/providers/ga4';
 import { getKeywordReport } from '@/lib/providers/keywords';
-import { getSocialMonth, resolveMetaPage, type MetaPage, type SocialMonth } from '@/lib/providers/meta';
+import { getBoostedAds, getSocialMonth, pageBoosts, resolveMetaPage, type BoostScan, type MetaPage, type SocialMonth } from '@/lib/providers/meta';
 import { loadSerp } from '@/lib/providers/serp';
 import { getTrafficReport } from '@/lib/providers/traffic';
 import { compareSnapshots, serpTrend, type SerpRow, type SerpSummary } from '@/lib/serp';
@@ -349,7 +349,8 @@ export async function loadSocial(domain: string, months: Month[]): Promise<Socia
   const page = resolved.page;
   const one = (month: Month) =>
     diskCached(
-      `meta:${page.id}:${month.key}`,
+      // meta2: posts carry their reach and clicks, Instagram its month-end followers.
+      `meta2:${page.id}:${month.key}`,
       monthTtl(month.key),
       () => getSocialMonth(page, month.from, month.to).catch(() => null),
       (report) => report != null,
@@ -370,6 +371,22 @@ export async function loadSocial(domain: string, months: Month[]): Promise<Socia
     pages: [],
     byKey: Object.fromEntries(months.map((month, i) => [month.key, reports[i]])),
   };
+}
+
+/**
+ * The boosted posts of a client's Page (and its Instagram) in a month, from
+ * Meta Ads: one scan of every ad account the token reads, kept on disk per
+ * month and shared by all clients. A scan with an account that did not answer
+ * is not kept, so the next load asks again.
+ */
+export async function loadBoosts(page: MetaPage, month: Month): Promise<BoostScan> {
+  const scan = await diskCached(
+    `meta-ads:${month.from}..${month.to}`,
+    monthTtl(month.key),
+    () => getBoostedAds(month.from, month.to),
+    (result) => !result.error && result.failed === 0,
+  );
+  return { ...scan, ads: pageBoosts(scan, page) };
 }
 
 /**
