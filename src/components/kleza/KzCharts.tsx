@@ -208,11 +208,11 @@ export function KzBarChart({
   const last = series.length - 1;
   const columns = { gridTemplateColumns: `repeat(${Math.max(1, categories.length)}, minmax(0, 1fr))` };
   // The card width (in hundreds of px) below which the values above the bars
-  // would run into each other (about 6.3px a character at 11px): kleza.css
+  // would run into each other (about 6.9px a character at the app's 12px): kleza.css
   // then keeps the reporting month's only.
   const n = Math.max(1, Math.min(3, series.length));
   const longest = Math.max(1, ...all.map((v) => format(v).length));
-  const group = series.length * (longest * 6.3 + 4) + 12;
+  const group = series.length * (longest * 6.9 + 4) + 12;
   const fits = Math.min(16, Math.max(3, Math.ceil((categories.length * group + 60) / 100)));
 
   return (

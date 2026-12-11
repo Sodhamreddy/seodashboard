@@ -432,9 +432,10 @@
 .kz .sh-more .tbl-wrap {border:0;border-radius:0 0 12px 12px}
 
 /* ══════════════════════════════════════════════════════════════════════
- * Kleza theme. The canvas's layouts, dressed in the Kleza brand: a navy
- * sidebar (as on the sign-in page), the lotus gradient as the accent,
- * layered cards, colour-coded KPI cards and firmer table and tab styles.
+ * Kleza theme: flat, compact and easy to read. The canvas's layouts in the
+ * Kleza navy, with white cards on thin borders (no gradients, glows or
+ * lifted shadows), tighter spacing so more fits on a screen, and larger
+ * type (body text about 15–16px).
  * Sidebar rules apply wherever the sidebar is (it is never in the PDF);
  * everything else is scoped to `.app`, the client screens' shell, so the
  * printed report keeps its own plain, print-safe look.
@@ -446,96 +447,172 @@
   --kz-ink:#0B1B33;
   --kz-blue:#1D63D8;
   --kz-line:#E3E9F2;
-  --kz-lotus:linear-gradient(90deg,#7EE0B5 0%,#3FC8D4 45%,#3BA7F0 75%,#1D63D8 100%);
-  --kz-shadow:0 1px 2px rgba(15,23,42,.04),0 14px 34px -24px rgba(15,39,71,.30);
-  --kz-shadow-hover:0 2px 4px rgba(15,23,42,.05),0 18px 40px -22px rgba(15,39,71,.38);
 }
 
-/* Sidebar */
-.kz .side {background:linear-gradient(180deg,var(--kz-navy-800) 0%,var(--kz-navy-900) 100%);border-right:0;color:#E2E8F0}
-.kz .side .brand-n {color:#fff}
-.kz .side .brand-s {color:rgba(255,255,255,.55)}
-.kz .side .logo {background:#fff;border:0;box-shadow:0 6px 16px -6px rgba(0,0,0,.45)}
-.kz .side .nav-g {color:rgba(255,255,255,.42);letter-spacing:.08em}
-.kz .side .nav {position:relative;color:rgba(226,232,240,.80);transition:background .15s,color .15s}
-.kz .side .nav svg {opacity:.8}
+/* Sidebar: solid navy. */
+.kz .side {background:var(--kz-navy-800);border-right:0;color:#E2E8F0}
+.kz .side .brand-n {color:#fff;font-size:16px}
+.kz .side .brand-s {color:rgba(255,255,255,.6);font-size:12.5px}
+.kz .side .logo {background:#fff;border:0}
+.kz .side .nav-g {color:rgba(255,255,255,.5);letter-spacing:.08em;font-size:11.5px}
+.kz .side .nav {position:relative;color:rgba(226,232,240,.85);font-size:15px;transition:background .15s,color .15s}
+.kz .side .nav svg {opacity:.85}
 .kz .side .nav:hover {background:rgba(255,255,255,.07);color:#fff}
-.kz .side .nav.active {background:linear-gradient(90deg,rgba(63,200,212,.20),rgba(59,167,240,.06));color:#fff;font-weight:600}
+.kz .side .nav.active {background:rgba(255,255,255,.12);color:#fff;font-weight:600}
 .kz .side .nav.active svg {opacity:1;color:#7EE0D8}
-.kz .side .nav.active::before {content:"";position:absolute;left:-14px;top:9px;bottom:9px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(180deg,#7EE0B5,#3BA7F0)}
+.kz .side .nav.active::before {content:"";position:absolute;left:-12px;top:8px;bottom:8px;width:4px;border-radius:0 4px 4px 0;background:#3FC8D4}
 .kz .side .side-foot {border-top-color:rgba(255,255,255,.1)}
-.kz .side .who-n {color:#fff}
-.kz .side .who-r {color:rgba(255,255,255,.55)}
-.kz .side .av {background:linear-gradient(135deg,#3FC8D4,#1D63D8);color:#fff}
+.kz .side .who-n {color:#fff;font-size:14px}
+.kz .side .who-r {color:rgba(255,255,255,.6);font-size:12.5px}
+.kz .side .av {background:var(--kz-blue);color:#fff}
 .kz .out-btn {display:grid;place-items:center;width:36px;height:36px;border:none;border-radius:8px;background:transparent;color:rgba(255,255,255,.6);cursor:pointer}
 .kz .out-btn:hover {background:rgba(255,255,255,.08);color:#fff}
+/* Wide enough for "Google Business Profile" on one line, with tighter rows. */
+.kz .app .side {flex-basis:248px;padding:16px 12px}
+@media(min-width:900px) {
+  .kz .app .side {max-width:256px}
+}
+.kz .app .side .brand {padding:2px 6px 12px}
+.kz .app .side .nav-g {padding:12px 10px 4px}
+.kz .app .side .nav {min-height:38px;padding:7px 10px}
+.kz .app .side .side-foot {padding-top:12px}
 
-/* Shell */
-.kz .app {background:#F3F6FB}
-.kz .app .main {background:radial-gradient(1100px 360px at 75% -140px,rgba(59,167,240,.12),transparent 70%),radial-gradient(700px 300px at 0% -120px,rgba(126,224,181,.10),transparent 70%)}
+/* Shell: one flat background, less padding around the page. */
+.kz .app {background:#F3F5F9}
+.kz .app .main {padding:16px 20px 88px;gap:12px}
+.kz .app .grid, .kz .app .split {gap:12px}
+.kz .app .glance, .kz .app .q5 {gap:10px}
 
 /* Client header */
-.kz .app .bar {position:relative;overflow:hidden;border-color:var(--kz-line);border-radius:16px;box-shadow:var(--kz-shadow);padding-top:15px}
-.kz .app .bar::before {content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--kz-lotus)}
-.kz .app .bar .c-logo {background:linear-gradient(135deg,var(--kz-navy-700),var(--kz-blue));color:#fff;box-shadow:0 8px 18px -8px rgba(29,99,216,.7)}
-.kz .app .bar h1 {color:var(--kz-ink)}
-.kz .app .bar-ctrls select {border-color:#D5DEEA;background:#F8FAFD;border-radius:10px}
+.kz .app .bar {border-color:var(--kz-line);border-radius:12px;padding:10px 14px;box-shadow:none}
+.kz .app .bar .c-logo {background:var(--kz-navy-800);color:#fff;box-shadow:none}
+.kz .app .bar h1 {color:var(--kz-ink);font-size:19px}
+.kz .app .bar .c-meta {font-size:14px}
+.kz .app .bar-ctrls select {border-color:#D5DEEA;background:#fff;border-radius:8px;font-size:15px;min-height:38px}
 .kz .app .bar-ctrls select:hover {border-color:#B8C6DA}
+.kz .app .vs {font-size:13.5px}
 
-/* Title row and tabs */
-.kz .app .title-row h2 {font-size:26px;letter-spacing:-.02em;color:var(--kz-ink)}
-.kz .app .seg {background:#E6ECF5;padding:4px;border-radius:12px}
-.kz .app .seg-b {color:#4A5A75}
-.kz .app .seg-b.on {background:var(--kz-navy-800);color:#fff;box-shadow:0 6px 14px -6px rgba(10,42,77,.6)}
-.kz .app .chip-b {border-color:#D9E2EE;color:#4A5A75}
+/* Title row, view switch and chart chips */
+.kz .app .title-row h2 {font-size:24px;letter-spacing:-.02em;color:var(--kz-ink)}
+.kz .app .title-row p {font-size:15px}
+.kz .app .seg {background:#E9EEF5;padding:3px;border-radius:10px}
+.kz .app .seg-b {color:#4A5A75;font-size:15px}
+.kz .app .seg-b.on {background:var(--kz-navy-800);color:#fff;box-shadow:none}
+.kz .app .chip-b {border-color:#D9E2EE;color:#4A5A75;font-size:14px;min-height:34px}
 .kz .app .chip-b:hover {border-color:#B8C6DA;color:var(--kz-ink)}
 .kz .app .chip-b.on {background:var(--kz-navy-800);border-color:var(--kz-navy-800);color:#fff}
+.kz .app .tab {font-size:14.5px}
+.kz .app .tab.on {box-shadow:inset 0 0 0 1px #D5DEEA}
+.kz .app .dq-btn {font-size:14px}
 
-/* Cards */
-.kz .app .card {border-color:var(--kz-line);border-radius:16px;box-shadow:var(--kz-shadow)}
-.kz .app .card > .card-h h3 {display:flex;align-items:center;gap:9px;font-size:15.5px;color:var(--kz-ink)}
-.kz .app .card > .card-h h3::before {content:"";flex:none;width:4px;height:17px;border-radius:4px;background:linear-gradient(180deg,#3FC8D4,var(--kz-blue))}
-.kz .app .card-sub {color:#64748B}
+/* Cards: white, thin border, no shadow. */
+.kz .app .card {border-color:var(--kz-line);border-radius:12px;box-shadow:none;padding:14px 16px}
+.kz .app .card-h {margin-bottom:10px}
+.kz .app .card > .card-h h3 {display:flex;align-items:center;gap:8px;font-size:17px;color:var(--kz-ink)}
+.kz .app .card > .card-h h3::before {content:"";flex:none;width:3px;height:16px;border-radius:2px;background:var(--kz-blue)}
+.kz .app .card-sub {color:#64748B;font-size:14px}
 
-/* KPI cards: a colour per card, a faint wash, a lift on hover. */
-.kz .app .k {position:relative;overflow:hidden;border-color:var(--kz-line);border-radius:16px;padding:15px 15px 13px;box-shadow:var(--kz-shadow);
-  background:linear-gradient(180deg,color-mix(in srgb,var(--k-accent,#1D63D8) 7%,#fff) 0%,#fff 58%);transition:transform .15s,box-shadow .15s}
-.kz .app .k::before {content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--k-accent,#1D63D8)}
-.kz .app .k:hover {transform:translateY(-2px);box-shadow:var(--kz-shadow-hover)}
-.kz .app .kstrip > .k:nth-child(6n+1) {--k-accent:#1D63D8}
-.kz .app .kstrip > .k:nth-child(6n+2) {--k-accent:#0D9488}
-.kz .app .kstrip > .k:nth-child(6n+3) {--k-accent:#7C3AED}
-.kz .app .kstrip > .k:nth-child(6n+4) {--k-accent:#D97706}
-.kz .app .kstrip > .k:nth-child(6n+5) {--k-accent:#DB2777}
-.kz .app .kstrip > .k:nth-child(6n+6) {--k-accent:#0284C7}
-.kz .app .k-l {font-size:12.5px;font-weight:650;color:#4A5A75}
-.kz .app .k-n {font-size:25px;color:var(--kz-ink)}
-.kz .app .bd {border-radius:999px;padding:2px 7px;font-size:11.5px}
-.kz .app .k-v {gap:7px}
-.kz .app .kstrip {grid-template-columns:repeat(auto-fit,minmax(min(100%,158px),1fr))}
+/* KPI cards: plain white, big figures. */
+.kz .app .kstrip {gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.kz .app .k {border-color:var(--kz-line);border-radius:12px;padding:12px 14px;box-shadow:none;background:#fff;gap:4px}
+.kz .app .k-l {font-size:14px;font-weight:600;color:#4A5A75}
+.kz .app .k-n {font-size:30px;color:var(--kz-ink)}
+.kz .app .k-v {gap:8px}
+.kz .app .bd {border-radius:999px;padding:2px 8px;font-size:13px}
+.kz .app .k-f {font-size:13.5px}
+.kz .app .k-dir {font-size:13.5px}
+.kz .app .stat b {font-size:24px}
+.kz .app .stat span {font-size:14px}
 
-/* Insight panel */
-.kz .app .ins {border-color:#D3E3F8;border-radius:16px;box-shadow:var(--kz-shadow);background:linear-gradient(165deg,#EEF6FF 0%,#FFFFFF 42%,#F0FBF7 100%)}
+/* The month in brief, data notes, quick cards */
+.kz .app .ins {border-color:var(--kz-line);border-radius:12px;box-shadow:none;background:#fff;padding:14px 16px;gap:10px}
+.kz .app .ins-h {font-size:16px}
+.kz .app .ins p {font-size:16px}
+.kz .app .ins-l li {font-size:15px}
+.kz .app .ins-k {font-size:12.5px}
+.kz .app .ai-body p, .kz .app .ai-sec ul {font-size:15.5px}
+.kz .app .ai-h {font-size:13px}
+.kz .app .ai-foot {font-size:13px}
+.kz .app .dq-h {font-size:15px}
+.kz .app .dq ul {font-size:14px}
+.kz .app .q, .kz .app .gl {border-color:var(--kz-line);border-radius:12px;padding:12px 14px}
+.kz .app .q-n {font-size:13.5px}
+.kz .app .q-t {font-size:16px}
+.kz .app .q ul {font-size:14.5px}
+.kz .app .gl-h {font-size:14.5px}
 
-/* Tables */
-.kz .app .tbl-wrap {border-color:var(--kz-line);border-radius:12px;background:#fff}
-.kz .app .tbl th {background:#F3F6FB;color:#3E4E68;font-size:12px;font-weight:650}
-.kz .app .tbl th.sh-month {font-size:12.5px;background:#E9EFF8;color:var(--kz-ink)}
+/* Charts: larger axis and value labels, the same plain bars and lines. */
+.kz .app .legend {font-size:14px}
+.kz .app .fc-y {font-size:13px;line-height:15px}
+.kz .app .fc-x, .kz .app .fc-xl {font-size:13.5px}
+.kz .app .fc-v {font-size:12px}
+@container kzchart (max-width:520px) {
+  .kz .app .fc-x {font-size:12px}
+}
+.kz .app .hb {font-size:15px}
+.kz .app .foot-note {font-size:13.5px}
+
+/* Tables: larger text, tighter rows. */
+.kz .app .tbl-wrap {border-color:var(--kz-line);border-radius:10px;background:#fff}
+.kz .app .tbl {font-size:15px}
+.kz .app .tbl th {background:#F5F7FA;color:#3E4E68;font-size:13.5px;font-weight:650;padding:8px 10px}
+.kz .app .tbl td {padding:8px 10px}
+.kz .app .tbl th.sh-month {font-size:14px;background:#EDF1F7;color:var(--kz-ink)}
 .kz .app .tbl tbody tr:hover td {box-shadow:inset 0 0 0 999px rgba(29,99,216,.035)}
-.kz .app .tbl tr.total td {background:#EDF2F9;color:var(--kz-ink)}
+.kz .app .tbl tr.total td {background:#EEF2F8;color:var(--kz-ink)}
+.kz .app .fig-grid td {padding:6px 8px}
+.kz .app .chg {font-size:14px}
+.kz .app .src {font-size:12px}
+.kz .app .pill {font-size:12.5px}
+.kz .app .pos {font-size:14px}
+.kz .app .ct-client b {font-size:15.5px}
+.kz .app .ct-sub, .kz .app .ct-fig > span, .kz .app .ct-fig .chg {font-size:13.5px}
+.kz .app .sh-change td {font-size:14px}
+.kz .app .sh-ads {font-size:14.5px}
+.kz .app .sh-meta {font-size:12.5px}
+.kz .app .sh-legend {font-size:13.5px}
+.kz .app .sh-panel {border-color:var(--kz-line);padding:12px 14px}
+.kz .app .sh-panel-h {font-size:15px}
+.kz .app .sh-mini-l {font-size:13.5px}
+.kz .app .sh-mini-n {font-size:21px}
+.kz .app .sh-more > summary {font-size:15px}
 
-/* Buttons */
-.kz .app .btn {border-color:#D5DEEA;border-radius:10px}
+/* Buttons and fields: solid colours, larger text. */
+.kz .app .btn {border-color:#D5DEEA;border-radius:8px;font-size:15px;min-height:38px}
+.kz .app .btn.sm {font-size:14px;min-height:32px}
 .kz .app .btn:hover {border-color:#B8C6DA;background:#F8FAFD}
-.kz .app .btn.primary {background:linear-gradient(135deg,#2470E8,#1D4FB8);border-color:#1D58C8;box-shadow:0 8px 18px -10px rgba(29,99,216,.8)}
-.kz .app .btn.primary:hover {background:linear-gradient(135deg,#2D7BF2,#1E58C8);border-color:#1E58C8}
-.kz .app .btn.primary:disabled, .kz .app .btn.primary:disabled:hover {background:#1D4ED8;box-shadow:none}
+.kz .app .btn.primary {background:var(--kz-blue);border-color:var(--kz-blue);box-shadow:none}
+.kz .app .btn.primary:hover {background:#1A55BC;border-color:#1A55BC}
+.kz .app .btn.primary:disabled, .kz .app .btn.primary:disabled:hover {background:var(--kz-blue)}
+.kz .app select, .kz .app input[type=text], .kz .app input[type=search] {font-size:15px}
+.kz .app .fld {font-size:13.5px}
+.kz .app .fld .hint {font-size:13px}
 
-/* Empty states and the analyst button */
-.kz .app .empty {border-color:#C9D6E8;border-radius:16px;background:linear-gradient(180deg,#FFFFFF,#F7FAFE)}
-.kz .app .empty > svg {box-sizing:content-box;padding:12px;border-radius:50%;background:#EAF1FB}
-.kz .app .fab {background:linear-gradient(135deg,var(--kz-navy-800),#134A86);box-shadow:0 14px 34px -10px rgba(10,42,77,.55)}
-.kz .app .fab-ic {background:linear-gradient(135deg,#3FC8D4,var(--kz-blue))}
+/* Empty states and the Ask AI button */
+.kz .app .empty {border-color:#C9D6E8;border-radius:12px;background:#fff;padding:28px 20px}
+.kz .app .empty > svg {box-sizing:content-box;padding:12px;border-radius:50%;background:#EEF3FA}
+.kz .app .empty h3 {font-size:18px}
+.kz .app .empty p {font-size:15.5px}
+.kz .app .fab {background:var(--kz-navy-800);box-shadow:0 4px 14px rgba(10,42,77,.25);font-size:15px}
+.kz .app .fab-ic {background:var(--kz-blue)}
+
+/* Settings, reports and import screens: the same larger text. */
+.kz .app .set-notice {font-size:14.5px}
+.kz .app .set-client b {font-size:14.5px}
+.kz .app .set-client small, .kz .app .set-listing small, .kz .app .set-list small {font-size:13px}
+.kz .app .set-listing {font-size:14.5px}
+.kz .app .set-list li {font-size:15px}
+.kz .app .set-sec h4 {font-size:16.5px}
+.kz .app .set-sec > p {font-size:14.5px}
+/* The save bar runs to the card's edges, so it follows the card's padding. */
+.kz .app .set-save {margin:14px -16px 0;padding:12px 16px;border-radius:0 0 12px 12px}
+.kz .app .rp-tab {font-size:15px}
+.kz .app .em-subj {font-size:13.5px}
+.kz .app .em-subj b {font-size:15px}
+.kz .app .mp-head {font-size:14.5px}
+.kz .app .imp-drop {font-size:15.5px}
+.kz .app .imp-cols summary {font-size:15px}
+.kz .app .fig-msg {font-size:14.5px}
 
 /* Phones and small tablets: the sidebar becomes a sticky, scrolling strip
    of the screens instead of a full-height list above the content. */
