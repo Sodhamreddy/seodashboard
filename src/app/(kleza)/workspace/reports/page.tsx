@@ -23,7 +23,7 @@ export default async function ReportsPage({
   searchParams?: { client?: string | string[]; month?: string | string[]; compare?: string | string[] };
 }) {
   const asked = Array.isArray(searchParams?.client) ? searchParams?.client[0] : searchParams?.client;
-  const period = await clientPeriod(searchParams, asked || null);
+  const period = await clientPeriod(searchParams);
   const [data, history] = await Promise.all([loadOverview(period, asked || null), listReports()]);
 
   const smtp = smtpSettings();

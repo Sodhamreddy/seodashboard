@@ -38,7 +38,7 @@ import {
 } from './imported-metrics';
 import { loadImported, type ImportedView } from './imports';
 import { change, fmt, fmtPrev, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
-import { daysOf, isRange, lastFullMonth, monthOf, resolvePeriod, shiftMonth, type Month, type Period } from './period';
+import { daysOf, isRange, monthOf, resolvePeriod, type Month, type Period } from './period';
 import { socialRange, withRanges } from './ranges';
 import {
   type AdsSource,
@@ -81,23 +81,12 @@ export async function loadClientContext(domain?: string | null): Promise<ClientC
 }
 
 /**
- * The month a client's screens open on when the URL names none: the newest
- * month of its imported workbook — the report the agency last shared — as
- * long as that is one of the last two complete months. Otherwise (no
- * workbook, or an old one) the latest complete month.
+ * The period for a client screen: the URL's month and comparison, else last
+ * month against the month before it (in December: November vs October),
+ * whatever month an imported workbook ends on. The same for every client.
  */
-export function sharedMonth(view: ImportedView, now = new Date()): string | null {
-  const newest = view.months[view.months.length - 1];
-  return newest && newest >= shiftMonth(lastFullMonth(now), 1) ? newest : null;
-}
-
-/** The period for a client screen: the URL's month, else the client's shared month. */
-export async function clientPeriod(
-  params?: { month?: string | string[]; compare?: string | string[] },
-  domain?: string | null,
-): Promise<Period> {
-  const ctx = await loadClientContext(domain);
-  return resolvePeriod(params, sharedMonth(await loadImported(ctx.domain)));
+export async function clientPeriod(params?: { month?: string | string[]; compare?: string | string[] }): Promise<Period> {
+  return resolvePeriod(params);
 }
 
 /**

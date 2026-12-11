@@ -4,7 +4,7 @@
  * button (kleza.css) on the form.
  */
 
-.kl {min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);background:#F6F7F9;color:#0F172A;font-family:"Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.kl {min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr);background:#F6F7F9;color:#0F172A;font-family:Mulish,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 @media (min-width:1024px) {
   .kl {grid-template-columns:minmax(0,1.05fr) minmax(0,1fr)}
 }
@@ -25,7 +25,7 @@
 .kl-side-logo {display:block;align-self:flex-start;height:40px;width:auto}
 .kl-hero {max-width:560px}
 .kl-eyebrow {margin:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#7FE0D0}
-.kl-headline {margin:12px 0 0;font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:34px;line-height:1.18;font-weight:600;letter-spacing:-.02em}
+.kl-headline {margin:12px 0 0;font-family:Mulish,system-ui,sans-serif;font-size:34px;line-height:1.18;font-weight:600;letter-spacing:-.02em}
 .kl-lead {margin:14px 0 0;max-width:500px;font-size:15px;line-height:1.65;color:rgba(255,255,255,.8)}
 .kl-groups {margin-top:36px;display:grid;gap:20px}
 .kl-group-label {margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
@@ -42,7 +42,7 @@
   .kl-mobile-logo {display:none}
 }
 .kl-card {background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:32px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 16px 36px -16px rgba(15,23,42,.14)}
-.kl-title {margin:0;font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:24px;font-weight:600;letter-spacing:-.01em;color:#0F172A}
+.kl-title {margin:0;font-family:Mulish,system-ui,sans-serif;font-size:24px;font-weight:600;letter-spacing:-.01em;color:#0F172A}
 .kl-sub {margin:6px 0 0;font-size:14px;line-height:1.5;color:#64748B}
 .kl-form {margin-top:24px;display:grid;gap:16px}
 .kl-field {display:grid;gap:6px}

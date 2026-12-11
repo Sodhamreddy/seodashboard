@@ -54,7 +54,7 @@ function footerTemplate(): string {
   const brand = footerLogo
     ? `<img src="${footerLogo}" alt="Kleza" style="display:block;height:10px;width:auto">`
     : '<b style="color:#08376B">Kleza</b>';
-  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span><span class="title"></span> · Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:Mulish,Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span><span class="title"></span> · Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
 }
 
 /** Hosts only this machine can reach. */

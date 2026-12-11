@@ -67,7 +67,7 @@ export function renderEmail(draft: EmailDraft, { greeting, sender }: { greeting:
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#ffffff">
-<div style="max-width:760px;padding:4px 2px;font-family:Calibri,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1F1F1F">
+<div style="max-width:760px;padding:4px 2px;font-family:Mulish,Calibri,'Segoe UI',Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1F1F1F">
 ${p(esc(greetingLine(greeting)))}
 ${p(esc(intro(draft)))}
 ${sections}

@@ -39,7 +39,7 @@ export function KzChat({ V }: { V: any }) {
               </svg>
             </span>
             <div style={{ flex: "1", minWidth: "0" }}>
-              <div style={{ fontWeight: "700", fontSize: "15px", fontFamily: "Sora,sans-serif" }}>AI Marketing Analyst</div>
+              <div style={{ fontWeight: "700", fontSize: "15px", fontFamily: "Mulish,sans-serif" }}>AI Marketing Analyst</div>
               <div style={{ fontSize: "12px", color: "#CBD5E1" }}>{`${V.cClient} · `}{V.cTab}</div>
             </div>
             {" "}

@@ -27,7 +27,7 @@
 /* In the app the shell fills the window; on the canvas it filled a 900px frame. */
 .kz {min-height: 100vh}
 
-.kz {margin:0;background:#F6F7F9;font-family:"Plus Jakarta Sans",system-ui,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased}
+.kz {margin:0;background:#F6F7F9;font-family:Mulish,system-ui,sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased}
 .kz a {color:#1D4ED8}
 .kz a:hover {color:#1E3A8A}
 .kz * {box-sizing:border-box}
@@ -40,7 +40,7 @@
 /* Kleza's lotus in place of the canvas's "K" tile. */
 .kz .logo {width:34px;height:34px;flex:none;border-radius:9px;background:#fff;border:1px solid #E2E8F0;display:grid;place-items:center}
 .kz .logo img {display:block;width:26px;height:auto}
-.kz .brand-n {font-weight:700;font-size:15px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
+.kz .brand-n {font-weight:700;font-size:15px;font-family:Mulish,system-ui,sans-serif}
 .kz .brand-s {font-size:12px;color:#64748B}
 .kz .nav-g {font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#64748B;padding:16px 10px 6px}
 .kz .nav {display:flex;align-items:center;gap:10px;padding:9px 10px;min-height:40px;border-radius:8px;color:#334155;text-decoration:none;font-size:14px;font-weight:500}
@@ -54,9 +54,9 @@
 .kz .main {flex:999 1 560px;min-width:0;padding:24px 32px 48px;display:flex;flex-direction:column;gap:20px}
 .kz .top {display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:16px 20px}
 .kz .client {display:flex;gap:14px;align-items:center;min-width:0}
-.kz .c-logo {width:48px;height:48px;border-radius:12px;background:#EFF4FF;color:#1D4ED8;display:grid;place-items:center;font-weight:700;font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:17px;flex:none}
+.kz .c-logo {width:48px;height:48px;border-radius:12px;background:#EFF4FF;color:#1D4ED8;display:grid;place-items:center;font-weight:700;font-family:Mulish,system-ui,sans-serif;font-size:17px;flex:none}
 .kz .c-row {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.kz h1 {margin:0;font-size:20px;font-family:Sora,"Plus Jakarta Sans",sans-serif;letter-spacing:-.01em}
+.kz h1 {margin:0;font-size:20px;font-family:Mulish,system-ui,sans-serif;letter-spacing:-.01em}
 .kz .c-meta {display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:#475569;margin-top:3px}
 .kz .dot {width:3px;height:3px;border-radius:50%;background:#94A3B8}
 .kz .actions {display:flex;gap:8px;flex-wrap:wrap}
@@ -67,7 +67,7 @@
 .kz .btn.sm {min-height:32px;padding:0 10px;font-size:13px}
 .kz .btn:disabled, .kz .btn:disabled:hover {opacity:.5;cursor:not-allowed}
 .kz .btn.primary:disabled:hover {background:#1D4ED8}
-.kz h2 {margin:0;font-size:26px;font-family:Sora,"Plus Jakarta Sans",sans-serif;letter-spacing:-.02em}
+.kz h2 {margin:0;font-size:26px;font-family:Mulish,system-ui,sans-serif;letter-spacing:-.02em}
 .kz .fld {display:flex;flex-direction:column;gap:4px;font-size:12px;color:#475569;font-weight:500}
 .kz select,
 .kz input[type=text],
@@ -187,7 +187,7 @@
 .kz .tab.on {background:#fff;color:#0F172A;box-shadow:0 1px 2px rgba(15,23,42,.08)}
 .kz .filters {display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
 .kz .stat {display:flex;flex-direction:column;gap:2px}
-.kz .stat b {font-size:22px;font-family:Sora,"Plus Jakarta Sans",sans-serif}
+.kz .stat b {font-size:22px;font-family:Mulish,system-ui,sans-serif}
 .kz .stat span {font-size:12.5px;color:#475569}
 .kz .stats {display:flex;gap:28px;flex-wrap:wrap}
 .kz .pos {display:inline-grid;place-items:center;min-width:38px;height:26px;border-radius:7px;font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
@@ -237,7 +237,7 @@
 .kz .k {background:#fff;border:1px solid #E2E8F0;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}
 .kz .k-l {font-size:12.5px;color:#64748B;font-weight:600;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .kz .k-v {display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-.kz .k-n {font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;font-feature-settings:"tnum" 1}
+.kz .k-n {font-family:Mulish,system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;font-feature-settings:"tnum" 1}
 .kz .bd {display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;padding:2px 7px;border-radius:6px;white-space:nowrap}
 .kz .bd.good {background:#DCFCE7;color:#166534}
 .kz .bd.bad {background:#FEE2E2;color:#991B1B}
@@ -422,7 +422,7 @@
 }
 .kz .sh-mini {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .kz .sh-mini-l {font-size:12px;color:#64748B;font-weight:600}
-.kz .sh-mini-n {font-family:Sora,"Plus Jakarta Sans",sans-serif;font-size:19px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum" 1;margin-top:2px}
+.kz .sh-mini-n {font-family:Mulish,system-ui,sans-serif;font-size:19px;font-weight:700;letter-spacing:-.01em;font-feature-settings:"tnum" 1;margin-top:2px}
 .kz .sh-more {border:1px solid #E2E8F0;border-radius:12px;padding:0}
 .kz .sh-more > summary {cursor:pointer;list-style:none;padding:11px 16px;font-size:13.5px;font-weight:600;color:#1D4ED8;display:flex;align-items:center;gap:8px}
 .kz .sh-more > summary::-webkit-details-marker {display:none}

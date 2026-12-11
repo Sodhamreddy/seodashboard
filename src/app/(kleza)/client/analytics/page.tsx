@@ -6,7 +6,7 @@ import { KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { KzChannelCharts, KzChannelGrid, KzToneLegend, monthSpan } from '@/components/kleza/KzSheets';
-import { buildBrief, loadClientContext, loadTraffic, periodMonths, sharedMonth, trafficMetrics, warmOtherClients } from '@/lib/kleza/data';
+import { buildBrief, loadClientContext, loadTraffic, periodMonths, trafficMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { analyticsImportMetrics, importGap, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
@@ -55,7 +55,8 @@ function channelRows(cur: Ga4Report, prev: Ga4Report | null): ChannelRow[] {
 export default async function AnalyticsPage({ searchParams }: { searchParams?: Search }) {
   const ctx = await loadClientContext();
   const imported = await loadImported(ctx.domain);
-  const period = resolvePeriod(searchParams, sharedMonth(imported));
+  // Last month against the month before, unless the URL picks others.
+  const period = resolvePeriod(searchParams);
   withRanges(imported, period);
   const { month, compare, trail } = period;
   warmOtherClients(ctx, period);

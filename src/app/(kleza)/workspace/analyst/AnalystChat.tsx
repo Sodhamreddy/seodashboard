@@ -55,7 +55,7 @@ export function AnalystChat({ pack, context }: { pack: AnalystPack; context: str
             </svg>
           </span>
           <div style={{ flex: 1, minWidth: 200 }}>
-            <div style={{ fontWeight: 700, fontSize: 16, fontFamily: 'Sora,sans-serif' }}>AI Marketing Analyst · voice &amp; chat</div>
+            <div style={{ fontWeight: 700, fontSize: 16, fontFamily: 'Mulish,sans-serif' }}>AI Marketing Analyst · voice &amp; chat</div>
             <div style={{ fontSize: 12.5, color: '#CBD5E1' }}>{context}</div>
           </div>
           <button type="button" className={V.cSpeakCls} onClick={V.cSpeakToggle}>

@@ -88,9 +88,10 @@ export function KzClientBar({
   }
 
   function setPeriod(m: string, c: string) {
-    // A comparison must be an earlier month; picking a month at or before it
-    // moves the comparison to the month before.
-    const compareKey = c < m ? c : options[options.findIndex((o) => o.key === m) + 1]?.key ?? c;
+    // A new reporting month is compared with the month before it (November →
+    // October). Only the "Compare with" picker chooses another earlier month.
+    const before = options[options.findIndex((o) => o.key === m) + 1]?.key;
+    const compareKey = m !== month.key ? (before ?? c) : c < m ? c : (before ?? c);
     setBusyLabel(options.find((o) => o.key === m)?.label ?? m);
     startTransition(() => router.push(`${pathname}?${query(m, compareKey)}`));
   }
