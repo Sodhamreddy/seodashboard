@@ -14,7 +14,18 @@ import type { MetaPage, SocialPost } from '@/lib/providers/meta';
 const money = (value: number, currency: string) =>
   value.toLocaleString('en-US', { style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export async function BoostedPosts({ page, month, posts }: { page: MetaPage; month: Month; posts: SocialPost[] }) {
+export async function BoostedPosts({
+  page,
+  month,
+  posts,
+  categories,
+}: {
+  page: MetaPage;
+  month: Month;
+  posts: SocialPost[];
+  /** Post category by post id, from the workbook: the workbook's "Type Of Post". */
+  categories: Record<string, string>;
+}) {
   const scan = await loadBoosts(page, month).catch((error: unknown) => ({
     ads: [],
     accounts: 0,
@@ -76,11 +87,11 @@ export async function BoostedPosts({ page, month, posts }: { page: MetaPage; mon
                   {post ? (
                     <>
                       {post.url ? (
-                        <a href={post.url} target="_blank" rel="noopener">
-                          {post.text.slice(0, 90) || `(${post.type})`}
+                        <a href={post.url} target="_blank" rel="noopener" title={post.text || undefined}>
+                          {categories[post.id] ?? (post.text.slice(0, 90) || `(${post.type})`)}
                         </a>
                       ) : (
-                        post.text.slice(0, 90) || `(${post.type})`
+                        categories[post.id] ?? (post.text.slice(0, 90) || `(${post.type})`)
                       )}{' '}
                       <span className="muted">· posted {post.date.split('-').reverse().join('-')}</span>
                     </>

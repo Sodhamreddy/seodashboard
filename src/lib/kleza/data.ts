@@ -349,8 +349,8 @@ export async function loadSocial(domain: string, months: Month[]): Promise<Socia
   const page = resolved.page;
   const one = (month: Month) =>
     diskCached(
-      // meta2: posts carry their reach and clicks, Instagram its month-end followers.
-      `meta2:${page.id}:${month.key}`,
+      // meta3: posts carry their reach, clicks and time, Instagram its month-end followers.
+      `meta3:${page.id}:${month.key}`,
       monthTtl(month.key),
       () => getSocialMonth(page, month.from, month.to).catch(() => null),
       (report) => report != null,

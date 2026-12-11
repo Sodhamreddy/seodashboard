@@ -42,6 +42,8 @@ export type SocialPost = {
   /** The Facebook post id (`<page id>_<post id>`) or Instagram media id; boosts name it. */
   id: string;
   date: string;
+  /** When it was published, ISO: orders a day's posts. */
+  at: string;
   text: string;
   url: string;
   type: string;
@@ -378,6 +380,7 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
         platform: 'Facebook',
         id: post.id,
         date: post.created_time.slice(0, 10),
+        at: post.created_time,
         text: (post.message ?? '').slice(0, 160),
         url: post.permalink_url ?? '',
         type: (post.status_type ?? 'post').replace(/_/g, ' '),
@@ -419,6 +422,7 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
           platform: 'Instagram',
           id: media.id,
           date: day,
+          at: media.timestamp,
           text: (media.caption ?? '').slice(0, 160),
           url: media.permalink ?? '',
           type: (media.media_type ?? 'post').toLowerCase().replace(/_/g, ' '),

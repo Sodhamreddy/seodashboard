@@ -9,6 +9,9 @@
  * Facebook's reach is a post's viewers; Instagram's measure is impressions,
  * which Meta now calls views, so its E.Rate is engagements ÷ impressions, as
  * the workbook divides it.
+ *
+ * A post shows its category, as the workbook names it, when the month's
+ * workbook is imported (lib/kleza/post-categories); else its text.
  */
 import { useMemo, useState } from 'react';
 import type { SocialPost } from '@/lib/providers/meta';
@@ -23,6 +26,8 @@ export type PostsMonth = {
   short: string;
   posts: SocialPost[] | null;
   followers: Record<Platform, number | null>;
+  /** Post category by post id, from the month's workbook; empty without one. */
+  categories: Record<string, string>;
 };
 
 const int = (value: number | null | undefined) => (value == null ? '—' : value.toLocaleString('en-US'));
@@ -71,9 +76,9 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
         .slice()
         .sort((a, b) =>
           sort === 'date'
-            ? a.date.localeCompare(b.date)
+            ? (a.at || a.date).localeCompare(b.at || b.date)
             : sort === 'newest'
-              ? b.date.localeCompare(a.date)
+              ? (b.at || b.date).localeCompare(a.at || a.date)
               : sort === 'rate'
                 ? (rate(b.engagement, base(b)) ?? -1) - (rate(a.engagement, base(a)) ?? -1)
                 : b.engagement - a.engagement,
@@ -85,6 +90,7 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
   const followersNow = month.followers[platform];
   const followersBefore = compare.followers[platform];
   const cols = isFb ? 10 : 8;
+  const categorised = shown.some((post) => month.categories[post.id]);
 
   return (
     <>
@@ -193,7 +199,7 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
             <tr>
               <th className="num">S.No</th>
               <th>Date of post</th>
-              <th>Post</th>
+              <th>{categorised ? 'Post category' : 'Post'}</th>
               <th className="num">{measure}</th>
               <th className="num">{isFb ? 'Reactions' : 'Likes'}</th>
               <th className="num">Comments</th>
@@ -211,30 +217,37 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
                 </td>
               </tr>
             )}
-            {shown.map((post, i) => (
-              <tr key={`${post.id || post.url}-${i}`}>
-                <td className="num muted">{i + 1}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{post.date.split('-').reverse().join('-')}</td>
-                <td style={{ maxWidth: 380 }} title={post.text || undefined}>
-                  {post.url ? (
-                    <a href={post.url} target="_blank" rel="noopener" style={clamp}>
-                      {post.text || <span className="muted">({post.type})</span>}
-                    </a>
-                  ) : (
-                    <span style={clamp}>{post.text || <span className="muted">({post.type})</span>}</span>
-                  )}
-                </td>
-                <td className="num">{int(base(post))}</td>
-                <td className="num">{int(post.reactions)}</td>
-                <td className="num">{int(post.comments)}</td>
-                {isFb && <td className="num">{int(post.shares)}</td>}
-                {isFb && <td className="num">{int(post.clicks)}</td>}
-                <td className="num">
-                  <b>{int(post.engagement)}</b>
-                </td>
-                <td className="num">{pct(rate(post.engagement, base(post)))}</td>
-              </tr>
-            ))}
+            {shown.map((post, i) => {
+              const category = month.categories[post.id];
+              // The category when the workbook names one; else the post's own words, quieter.
+              const label = category ?? (post.text || `(${post.type})`);
+              return (
+                <tr key={`${post.id || post.url}-${i}`}>
+                  <td className="num muted">{i + 1}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{post.date.split('-').reverse().join('-')}</td>
+                  <td style={{ maxWidth: 380 }} title={post.text || undefined}>
+                    {post.url ? (
+                      <a href={post.url} target="_blank" rel="noopener" style={clamp} className={category || !categorised ? undefined : 'muted'}>
+                        {label}
+                      </a>
+                    ) : (
+                      <span style={clamp} className={category || !categorised ? undefined : 'muted'}>
+                        {label}
+                      </span>
+                    )}
+                  </td>
+                  <td className="num">{int(base(post))}</td>
+                  <td className="num">{int(post.reactions)}</td>
+                  <td className="num">{int(post.comments)}</td>
+                  {isFb && <td className="num">{int(post.shares)}</td>}
+                  {isFb && <td className="num">{int(post.clicks)}</td>}
+                  <td className="num">
+                    <b>{int(post.engagement)}</b>
+                  </td>
+                  <td className="num">{pct(rate(post.engagement, base(post)))}</td>
+                </tr>
+              );
+            })}
             {shown.length > 0 && (
               <tr className="total">
                 <td />
@@ -255,7 +268,10 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
       <p className="foot-note" style={{ margin: '8px 0 0' }}>
         {isFb
           ? 'Reach is each post’s viewers (Meta’s measure for reach since it retired the old one). Engagements are reactions, comments, shares and clicks. E.Rate = engagements ÷ reach.'
-          : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. E.Rate = engagements ÷ impressions.'}
+          : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. E.Rate = engagements ÷ impressions.'}{' '}
+        {categorised
+          ? `Post categories are the imported ${month.label} workbook’s; hover a post for its text.`
+          : `Post categories come from the month’s imported workbook; ${month.label} has none, so posts show their text.`}
       </p>
     </>
   );

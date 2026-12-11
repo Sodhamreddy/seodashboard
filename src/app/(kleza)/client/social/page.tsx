@@ -9,6 +9,7 @@ import { buildBrief, clientPeriod, loadClientContext, loadSocial, periodMonths, 
 import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery, spanLabel } from '@/lib/kleza/period';
+import { postCategories } from '@/lib/kleza/post-categories';
 import { withRanges } from '@/lib/kleza/ranges';
 import { BoostedPosts } from './BoostedPosts';
 import { ImportedSocial } from './ImportedSocial';
@@ -205,16 +206,23 @@ export default async function SocialPage({
       short: m.months.length > 1 ? m.short : m.label.replace(/^(\w{3})\w*/, '$1'),
       posts: r?.posts ?? null,
       followers: { Facebook: r?.facebook.followers ?? null, Instagram: r?.instagram?.followersEnd ?? null },
+      categories: postCategories(r?.posts ?? [], imported.social[m.key]),
     };
   };
+  const shownMonths = [postsMonth(month), postsMonth(compare)];
   const posts = (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <KzCard title="Posts" sub={`${month.label} against ${compare.label} · Facebook${page.instagram ? ' and Instagram' : ''}`}>
-        <PostsTable month={postsMonth(month)} compare={postsMonth(compare)} hasInstagram={Boolean(page.instagram)} />
+        <PostsTable month={shownMonths[0]} compare={shownMonths[1]} hasInstagram={Boolean(page.instagram)} />
       </KzCard>
       <KzCard title={`Boosted posts · ${month.label}`} sub="Meta Ads · Facebook and Instagram">
         <Suspense fallback={<p className="foot-note" style={{ margin: 0 }}>Reading boosted posts from Meta Ads…</p>}>
-          <BoostedPosts page={page} month={month} posts={[...(cur?.posts ?? []), ...(social.byKey[compare.key]?.posts ?? [])]} />
+          <BoostedPosts
+            page={page}
+            month={month}
+            posts={[...(cur?.posts ?? []), ...(social.byKey[compare.key]?.posts ?? [])]}
+            categories={{ ...shownMonths[1].categories, ...shownMonths[0].categories }}
+          />
         </Suspense>
       </KzCard>
     </div>
