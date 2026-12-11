@@ -371,7 +371,7 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                         />
                         <span>
                           <b>{l.title}</b>
-                          {l.storeCode && <span className="muted"> · {l.storeCode}</span>}
+                          {l.storeCode && <span className="muted"> · store code {l.storeCode}</span>}
                           {l.address && <small>{l.address}</small>}
                           {elsewhere.length > 0 && <small className="set-listing-on">Saved on {elsewhere.join(', ')}</small>}
                         </span>
@@ -380,9 +380,12 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                   })}
                   {(() => {
                     const unknown = listingIds(draft.gmbLocationId).filter((id) => !gbp.listings.some((l) => sameListing(l.id, id)));
+                    // A store code typed in as an ID matches no listing; say whose it is.
+                    const codeOf = (id: string) => gbp.listings.find((l) => l.storeCode === id);
                     return unknown.length ? (
                       <span className="hint warn">
-                        Saved but not on the connected Google account: {unknown.join(', ')}.{' '}
+                        Saved but not on the connected Google account:{' '}
+                        {unknown.map((id) => (codeOf(id) ? `${id} (the store code of “${codeOf(id)!.title}”, not a listing ID)` : id)).join(', ')}.{' '}
                         <button type="button" className="linkish" onClick={() => edit('gmbLocationId', listingIds(draft.gmbLocationId).filter((id) => !unknown.includes(id)).join(', '))}>
                           Remove {unknown.length === 1 ? 'it' : 'them'}
                         </button>

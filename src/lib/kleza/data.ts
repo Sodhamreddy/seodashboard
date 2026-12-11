@@ -670,7 +670,8 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   const yelpNow = Boolean(imported.yelp[period.month.key]);
   const gbpNow = Boolean(imported.gbp[period.month.key]);
   const workbookSocial = wbSocial ? socialImportMetrics(imported, period, ['Facebook', 'Instagram', ...OFF_META]) : [];
-  const kpis = [users, position, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : gbpOff];
+  // No Avg. Google position card: it stays in All metrics and on Local Rankings.
+  const kpis = [users, a.clicks, socialKpi, hasYelp ? y.leads : NOT_CONNECTED.yelp, hasGbp ? g.calls : gbpOff];
   const metrics = [
     ...(wbTraffic
       ? [w.users, w.sessions, w.bounce, w.engagement, w.organic, w.paid, w.direct, w.social]
