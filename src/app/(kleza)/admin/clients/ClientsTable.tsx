@@ -307,18 +307,6 @@ export function ClientsTable({
                         <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M8 13h8M8 17h8" />
                       </svg>
                     </a>
-                    <button
-                      type="button"
-                      className="ct-icon"
-                      disabled={!!busy}
-                      onClick={() => openAs(row.domain, `/workspace/analyst?${query}`)}
-                      aria-label={`Ask AI about ${row.name}`}
-                      title="Ask AI"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
-                      </svg>
-                    </button>
                   </div>
                 </td>
               </tr>

@@ -415,7 +415,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         </table>
       </div>
       <p className="foot-note" style={{ margin: '10px 0 0' }}>
-        Averages cover ranking keywords only; ▼ on position is an improvement.
+        Averages cover ranking keywords only; ▲ on position means it climbed (a lower number).
       </p>
     </KzCard>
   ) : (

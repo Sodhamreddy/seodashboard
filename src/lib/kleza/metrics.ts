@@ -71,6 +71,9 @@ export function fmtPrev(metric: Pick<Metric, 'prev' | 'format'>) {
 /**
  * The change as shown on a badge. Positions and percentages move in points
  * ("▲ 1.4"), everything else as a relative change ("▼ 8.7%").
+ *
+ * A Google position's arrow follows the ranking, not the number: 40.6 → 36.5
+ * climbed, so it reads "▲ 4.1" in green. `direction` stays the number's.
  */
 export function change(metric: Pick<Metric, 'value' | 'prev' | 'format' | 'better'>): {
   text: string;
@@ -93,7 +96,8 @@ export function change(metric: Pick<Metric, 'value' | 'prev' | 'format' | 'bette
 
   const direction = delta > 0 ? 'up' : 'down';
   const tone: Tone = metric.better === 'none' ? 'flat' : direction === metric.better ? 'good' : 'bad';
-  const arrow = direction === 'up' ? '▲' : '▼';
+  const rises = metric.format === 'pos' ? direction === 'down' : direction === 'up';
+  const arrow = rises ? '▲' : '▼';
   const text = absolute
     ? `${arrow} ${amount.toFixed(metric.format === 'pct' ? 2 : 1)}${metric.format === 'pct' ? ' pts' : ''}`
     : `${arrow} ${amount.toFixed(1)}%`;

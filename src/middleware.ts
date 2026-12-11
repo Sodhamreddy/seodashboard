@@ -17,6 +17,12 @@ const PUBLIC_PATHS = [
   '/api/serp/runs',
 ];
 
+/**
+ * Screens taken out of the app (AI SERP, AI Marketing Analyst). Their code
+ * stays; old links and bookmarks land on the client overview instead.
+ */
+const RETIRED_PATHS = ['/client/ai-serp', '/workspace/analyst'];
+
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -28,6 +34,10 @@ export async function middleware(request: NextRequest) {
 
   if (session && pathname === '/login') {
     return NextResponse.redirect(publicUrl(request, HOME_PATH));
+  }
+
+  if (session && RETIRED_PATHS.includes(pathname)) {
+    return NextResponse.redirect(publicUrl(request, `/client/overview${search}`));
   }
 
   if (isPublic || session) return NextResponse.next();

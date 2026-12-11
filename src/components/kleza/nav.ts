@@ -82,28 +82,12 @@ export const KZ_NAV: KzNavGroup[] = [
         "paths": [
           "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 100-6 3 3 0 000 6z"
         ]
-      },
-      {
-        "href": "/client/ai-serp",
-        "board": "AISERP.dc.html",
-        "label": "AI SERP",
-        "paths": [
-          "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"
-        ]
       }
     ]
   },
   {
     "label": "Workspace",
     "items": [
-      {
-        "href": "/workspace/analyst",
-        "board": "Analyst.dc.html",
-        "label": "AI Marketing Analyst",
-        "paths": [
-          "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"
-        ]
-      },
       {
         "href": "/workspace/reports",
         "board": "Reports.dc.html",

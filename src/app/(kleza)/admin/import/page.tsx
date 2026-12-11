@@ -22,7 +22,8 @@ const SCREEN: Record<SectionKey, string> = {
   social: '/client/social',
   serp: '/client/local-rankings',
   aiVisibility: '/client/ai-visibility',
-  aiSerp: '/client/ai-serp',
+  // AI SERP no longer has a screen of its own; its answers sit beside AI Visibility.
+  aiSerp: '/client/ai-visibility',
 };
 
 const STATUS: Record<SheetMapping['status'], { label: string; tone: string }> = {

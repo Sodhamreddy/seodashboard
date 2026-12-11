@@ -86,8 +86,8 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
     { label: 'Facebook & Instagram', ready: !!metaToken(), note: 'Social Media' },
     { label: 'Google rank checks', ready: serperConfigured(), note: 'Rank Checks and Local Rankings' },
     { label: 'SERP Agent connection', ready: !!process.env.AUTOMATION_INGEST_TOKEN?.trim(), note: 'City rankings posted by the SERP Agent' },
-    { label: 'AI checks (Gemini)', ready: engineConfigured('gemini'), note: 'AI Checks, AI Visibility and AI SERP' },
-    { label: 'AI analyst', ready: claudeReady() || engineConfigured('gemini'), note: 'AI Marketing Analyst chat' },
+    { label: 'AI checks (Gemini)', ready: engineConfigured('gemini'), note: 'AI Checks and AI Visibility' },
+    { label: 'AI analyst', ready: claudeReady() || engineConfigured('gemini'), note: 'Ask AI chat' },
     { label: 'Report email', ready: smtpSettings().ready, note: 'Emailing reports from Reports & History' },
   ];
 

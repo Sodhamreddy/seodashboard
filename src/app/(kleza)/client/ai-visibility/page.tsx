@@ -167,7 +167,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   if (!hasKeywordRun) {
     notes.unshift({
       source: 'Ranking keywords',
-      text: 'No ranking-keyword check has run yet, so this screen shows the buyer-question run (also broken down on AI SERP). Run a keyword check from AI Checks.',
+      text: 'No ranking-keyword check has run yet, so this screen shows the buyer-question run. Run a keyword check from AI Checks.',
     });
   }
 

@@ -17,12 +17,12 @@ import type { Period } from '@/lib/kleza/period';
 
 const scanDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const p2 = (v: number | null | undefined) => (v == null ? '—' : v.toFixed(2));
-/** Movement of a position in points, two decimals: "▼ 0.08" (down is better). */
+/** Movement of a position in points, two decimals: "▲ 0.08" when it climbed (the number fell). */
 function posDelta(now: number | null, before: number | null) {
   if (now == null || before == null) return null;
   const d = now - before;
   if (Math.abs(d) < 0.005) return { text: '0.00', tone: 'flat' };
-  return { text: `${d < 0 ? '▼' : '▲'} ${Math.abs(d).toFixed(2)}`, tone: d < 0 ? 'good' : 'bad' };
+  return { text: `${d < 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(2)}`, tone: d < 0 ? 'good' : 'bad' };
 }
 
 function Stat({ label, value, foot, badge }: { label: string; value: string; foot: string; badge?: { text: string; tone: string } | null }) {
