@@ -66,7 +66,7 @@ src/
   app/
     (kleza)/               Client screens, workspace, admin, settings
     (dash)/                Rank Checks, AI Checks, Review Replies
-    client-report/         Printable report (A4), rendered to PDF by puppeteer-core
+    client-report/         Printable report (A4 landscape, workbook layout), rendered to PDF by puppeteer-core
     api/                   auth · clients · domain · integrations · serp · ai-* · gmb · kleza/*
   components/kleza/        Shell, KPI cards, charts, sheets, analyst drawer
   lib/

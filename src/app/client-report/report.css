@@ -1,7 +1,9 @@
 /*
- * The printable client report (/client-report). Layered on kleza.css: the
- * cards, tables, pills and charts are the design's own; these rules only add
- * the page frame, the cover band and what changes on paper.
+ * The printable client report (/client-report), laid out as the monthly
+ * workbook: a slim header, then one table per tab. Layered on kleza.css: the
+ * cards, tables and pills are the design's own; these rules add the page
+ * frame, the header band and what changes on paper (A4 landscape, so three
+ * months sit side by side without squeezing).
  */
 
 .kz.rpt-root {background:#F6F7F9;min-height:100vh}
@@ -17,102 +19,65 @@
 .kz .rpt-print button:hover {background:#F8FAFC}
 .kz .rpt-print button:disabled {opacity:.6;cursor:default}
 
-.kz .rpt-sheet {max-width:1000px;margin:24px auto 64px;padding:0 20px;display:flex;flex-direction:column;gap:16px}
+/* Wide: the tables set three months side by side, so the page uses the screen. */
+.kz .rpt-sheet {max-width:1600px;margin:20px auto 48px;padding:0 24px;display:flex;flex-direction:column;gap:14px}
 /* In the preview frame: as tall as the report, no more, so the frame can fit it. */
 .kz.rpt-root.rpt-embed {min-height:0;display:flow-root}
 .kz.rpt-embed .rpt-sheet {margin:0 auto;padding:16px 16px 20px}
 
-/* Cover band, as on the design's PDF preview. */
-.kz .rpt-cover {background:#0F172A;color:#fff;border-radius:14px;padding:28px 32px;display:flex;flex-direction:column;gap:26px}
-/* Kleza's logo, reversed for the navy band, with the site on the right. */
-.kz .rpt-brand {display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:#CBD5E1}
-.kz .rpt-logo {display:block;height:30px;width:auto}
-.kz .rpt-eyebrow {font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8}
-.kz .rpt-cover h1 {margin:8px 0 6px;font-size:30px;color:#fff;letter-spacing:-.02em}
-.kz .rpt-period {font-size:14px;color:#CBD5E1}
-.kz .rpt-meta {display:grid;gap:14px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));margin:0;border-top:1px solid #1E293B;padding-top:18px}
-.kz .rpt-meta dt {font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#94A3B8}
-.kz .rpt-meta dd {margin:3px 0 0;font-size:13.5px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+/* Header band: logo, client and month, prepared date. */
+.kz .rpt-head {background:#0F172A;color:#fff;border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.kz .rpt-logo {display:block;height:26px;width:auto;flex:none}
+.kz .rpt-head-main {flex:1;min-width:0;border-left:1px solid #1E293B;padding-left:20px}
+.kz .rpt-head h1 {margin:0;font-size:22px;color:#fff;letter-spacing:-.01em}
+.kz .rpt-head h1 span {font-size:15px;font-weight:500;color:#CBD5E1}
+.kz .rpt-head-sub {margin-top:2px;font-size:13px;color:#CBD5E1}
+.kz .rpt-head-meta {display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;color:#94A3B8}
+.kz .rpt-sourceline {margin:-4px 2px 0;font-size:12px;color:#64748B}
 
 /* "Not connected" lines: a reason, never a number. */
 .kz .rpt-nc {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0;font-size:13.5px;color:#475569}
-.kz .rpt-nc + .rpt-nc {margin-top:8px}
-.kz .rpt-stack {display:flex;flex-direction:column;gap:14px}
-.kz .rpt-recs {margin:0;padding-left:20px;font-size:14px;line-height:1.65;color:#1E293B}
-
-.kz .rpt-sources {list-style:none;margin:0;padding:0;display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
-.kz .rpt-sources li {display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:13px;border:1px solid #EEF2F6;border-radius:9px;padding:8px 10px}
+.kz .rpt-stack {display:flex;flex-direction:column;gap:12px}
+.kz .rpt-addr {font-size:11.5px;color:#64748B;margin-top:1px}
+.kz .tbl .rpt-name {min-width:200px;white-space:normal}
 .kz .rpt-imprint {font-size:12px;color:#64748B;text-align:center;margin:4px 0 0}
 
-/* Social media: one block per platform, as the workbook's SM Insights tab. */
-.kz .rpt-platform {border-top:1px solid #EEF2F6;padding-top:10px}
-.kz .rpt-platform:first-child {border-top:0;padding-top:0}
-.kz .rpt-platform-h {font-size:14px;margin-bottom:8px}
-.kz .rpt-platform-h .muted {font-size:12.5px;margin-left:6px}
-.kz .rpt-sub-h {font-size:12px;font-weight:600;color:#475569;margin:0 0 6px}
-
-/* Short sections side by side. */
-.kz .rpt-pair {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
-.kz .rpt-appendix .card-h h3::before {content:"Appendix · ";color:#64748B;font-weight:500}
-
 /*
- * On paper. Sections may run across pages — keeping each whole pushed a tall
- * one onto the next page and left half pages blank (a 6-page report); only
- * small blocks (cards, table rows, charts, headings) are kept together.
- * Everything is tighter and the charts shorter than on screen.
+ * On paper: A4 landscape. Sections may run across pages; only table rows and
+ * headings are kept together, so no half pages are left blank.
  */
-@page {size:A4;margin:11mm 10mm}
+@page {size:A4 landscape;margin:9mm 9mm}
 /* .kz.rpt-root: wins over kleza.css whichever stylesheet loads first. */
 @media print {
   .kz.rpt-root .rpt-bar {display:none !important}
   .kz.rpt-root {background:#fff;min-height:0;font-size:12px}
-  .kz.rpt-root .rpt-sheet {max-width:none;margin:0;padding:0;gap:9px}
-  .kz.rpt-root .card {box-shadow:none;padding:11px 14px;border-radius:10px}
-  .kz.rpt-root .card-h {margin-bottom:7px;break-after:avoid}
+  .kz.rpt-root .rpt-sheet {max-width:none;margin:0;padding:0;gap:8px}
+  .kz.rpt-root .card {box-shadow:none;padding:9px 12px;border-radius:9px}
+  .kz.rpt-root .card-h {margin-bottom:6px;break-after:avoid}
   .kz.rpt-root .card h3 {font-size:13px}
-  .kz.rpt-root .card-sub {font-size:10.5px;margin-top:1px}
-  .kz.rpt-root .kstrip {gap:7px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
-  .kz.rpt-root .k {padding:8px 10px;gap:2px;border-radius:9px;box-shadow:none}
-  .kz.rpt-root .k-l {font-size:10.5px}
-  .kz.rpt-root .k-n {font-size:17px}
-  .kz.rpt-root .bd, .kz.rpt-root .k-dir, .kz.rpt-root .k-f {font-size:10px}
-  .kz.rpt-root .tbl {font-size:11px;min-width:0 !important}
-  .kz.rpt-root .tbl th, .kz.rpt-root .tbl td {padding:4px 8px}
-  /* The appendix lists every metric: one row each, as tight as stays readable. */
-  .kz.rpt-root .rpt-appendix .tbl {font-size:10.5px}
-  .kz.rpt-root .rpt-appendix .tbl th, .kz.rpt-root .rpt-appendix .tbl td {padding:2.5px 8px}
-  .kz.rpt-root .rpt-appendix .src {font-size:9.5px;padding:1px 5px}
-  /* The cover and every page's footer already name the client, month and preparer; alone on a last page it would be a blank sheet. */
-  .kz.rpt-root .rpt-imprint {display:none}
-  .kz.rpt-root .rpt-sources {grid-template-columns:repeat(2,minmax(0,1fr))}
-  /* Workbook-style tables are wide: smaller type so three months fit across A4. */
-  .kz.rpt-root .sh-grid, .kz.rpt-root .sh-ads {font-size:9.5px}
-  .kz.rpt-root .sh-grid th, .kz.rpt-root .sh-grid td, .kz.rpt-root .sh-ads th, .kz.rpt-root .sh-ads td {padding:3px 5px}
-  .kz.rpt-root .rpt-platform {break-inside:avoid}
-  .kz.rpt-root .rpt-platform-h {font-size:12px;margin-bottom:5px}
+  .kz.rpt-root .card-sub {font-size:10px;margin-top:1px}
+  .kz.rpt-root .tbl {font-size:10.5px;min-width:0 !important}
+  .kz.rpt-root .tbl th, .kz.rpt-root .tbl td {padding:3.5px 7px}
+  .kz.rpt-root .sh-grid, .kz.rpt-root .sh-ads {font-size:10px}
+  .kz.rpt-root .sh-grid th, .kz.rpt-root .sh-grid td, .kz.rpt-root .sh-ads th, .kz.rpt-root .sh-ads td {padding:3px 6px}
   .kz.rpt-root .sh-legend {font-size:9.5px;margin-top:4px}
+  /* The city grid is the longest table: tighter rows keep it on one page. */
+  .kz.rpt-root .sh-city {font-size:9.5px}
+  .kz.rpt-root .sh-city th, .kz.rpt-root .sh-city td {padding:1.5px 6px;line-height:1.25}
   .kz.rpt-root .tbl-wrap {overflow:visible}
-  .kz.rpt-root .legend {font-size:10.5px;margin-bottom:2px}
-  .kz.rpt-root .chart {max-height:190px}
-  .kz.rpt-root .hb {font-size:11px}
-  .kz.rpt-root .rpt-cover {padding:16px 20px;gap:12px;border-radius:10px}
-  .kz.rpt-root .rpt-cover h1 {font-size:22px;margin:4px 0 2px}
-  .kz.rpt-root .rpt-logo {height:24px}
-  .kz.rpt-root .rpt-meta {padding-top:10px;gap:8px 18px;grid-template-columns:auto auto auto minmax(0,1fr)}
-  .kz.rpt-root .rpt-meta dd {font-size:12px}
-  .kz.rpt-root .rpt-pair {gap:9px;grid-template-columns:1fr 1fr}
-  .kz.rpt-root .rpt-sources {gap:5px}
-  .kz.rpt-root .rpt-sources li {padding:5px 8px;font-size:11px}
-  .kz.rpt-root .k, .kz.rpt-root .tbl tr, .kz.rpt-root .chart-fig, .kz.rpt-root .rpt-cover, .kz.rpt-root .rpt-sources li, .kz.rpt-root .legend, .kz.rpt-root .hb {break-inside:avoid}
-  /* A figure row stays with its labels (the city rankings' 44 · 12 · 64 …). */
-  .kz.rpt-root .stats, .kz.rpt-root .stat {break-inside:avoid}
-  /* Even KPI rows: 6 cards as 3 + 3, 7 or 8 as 4 + 4, never one card alone on a line. */
-  .kz.rpt-root .kstrip:has(> .k:nth-child(6):last-child) {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .kz.rpt-root .kstrip:has(> .k:nth-child(7):last-child),
-  .kz.rpt-root .kstrip:has(> .k:nth-child(8):last-child) {grid-template-columns:repeat(4,minmax(0,1fr))}
-  /* The appendix stays whole: on the last page when it fits, else the next. */
-  .kz.rpt-root .rpt-appendix {break-inside:avoid}
-  /* Fills carry meaning here (the cover band, badges, bars), so print them. */
+  .kz.rpt-root .rpt-head {padding:10px 14px;border-radius:9px;gap:14px}
+  .kz.rpt-root .rpt-logo {height:22px}
+  .kz.rpt-root .rpt-head h1 {font-size:18px}
+  .kz.rpt-root .rpt-head h1 span {font-size:12.5px}
+  .kz.rpt-root .rpt-head-sub {font-size:11px}
+  .kz.rpt-root .rpt-head-meta {font-size:10px}
+  .kz.rpt-root .rpt-sourceline {font-size:10px;margin:-3px 2px 0}
+  .kz.rpt-root .rpt-addr {font-size:9.5px}
+  .kz.rpt-root .tbl .rpt-name {min-width:170px}
+  /* Every page's footer already names the client, month and preparer. */
+  .kz.rpt-root .rpt-imprint {display:none}
+  .kz.rpt-root .tbl tr, .kz.rpt-root .rpt-head, .kz.rpt-root .sh-legend {break-inside:avoid}
+  /* Fills carry meaning here (the header band, green/red cells), so print them. */
   .kz.rpt-root,
   .kz.rpt-root * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }

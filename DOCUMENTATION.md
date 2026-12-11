@@ -154,6 +154,16 @@ Replies (Business Profile reviews, once Google approves access).
 
 **Reports & History**, or **Generate report** in any client header.
 
+The report is laid out like the monthly workbook: an A4 landscape PDF with one
+plain table per source, each showing the report month and the two months
+before it side by side, newest first, with green/red against the month before.
+The sections, in order: Google Business Profile (calls, visits, directions and
+profile views by listing), Google Analytics (channels), Google Ads (every
+campaign, month by month), Yelp Ads, Social media (by platform) and City
+rankings. There are no charts or summaries; one line under the header names
+where the figures came from. A range report sets the range beside the range
+before it.
+
 1. Pick the client, month and sections. Sections without data start switched
    off; included anyway, they print a short "not connected" note.
 2. **Download PDF**, or **Email the PDF**. Recipients and greeting come from

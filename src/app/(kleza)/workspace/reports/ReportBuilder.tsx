@@ -149,10 +149,9 @@ export function ReportBuilder({
     ...sections
       .filter((section) => checked.has(section.key))
       .map((section) => ({ key: section.key, label: section.label, ready: availability[section.key]?.ready ?? false })),
-    { key: 'sources', label: 'Data sources', ready: true, extra: true },
     { key: 'all', label: 'Full report', ready: true },
   ];
-  const [focus, setFocus] = useState<string>('summary');
+  const [focus, setFocus] = useState<string>('all');
   const activeFocus = tabs.some((tab) => tab.key === focus) ? focus : tabs[0].key;
   const focusRef = useRef(activeFocus);
   focusRef.current = activeFocus;
@@ -609,7 +608,7 @@ export function ReportBuilder({
           <div className="ai-body">
             <p>{brief}</p>
           </div>
-          <div className="ai-foot">This is the executive summary the report opens with. Review it before sending.</div>
+          <div className="ai-foot">The month in brief, for you; the report itself is the tables, month by month.</div>
         </section>
 
         <section className="card">

@@ -16,7 +16,7 @@ import {
   type PlatformSheet,
 } from '@/lib/kleza/sheets';
 import type { SerpImport, YelpCall, YelpMonth } from '@/lib/kleza/workbook';
-import { KZ_COLORS, KzBarChart, KzBarChartPrint } from './KzCharts';
+import { KZ_COLORS, KzBarChart } from './KzCharts';
 
 const int = (v: number | null | undefined) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
 const pct = (v: number | null | undefined, digits = 2) => (v == null ? '—' : `${v.toFixed(digits)}%`);
@@ -81,8 +81,8 @@ export function KzChannelGrid({ grid }: { grid: ChannelGrid }) {
 }
 
 /** Users, sessions and engagement rate by channel, the three months side by side. */
-export function KzChannelCharts({ grid, top = 6, height = 210, print = false }: { grid: ChannelGrid; top?: number; height?: number; print?: boolean }) {
-  const Bars = print ? KzBarChartPrint : KzBarChart;
+export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: ChannelGrid; top?: number; height?: number }) {
+  const Bars = KzBarChart;
   const channels = grid.channels.slice(0, top);
   const oldestFirst = [...grid.months].reverse();
   const colors = MONTH_COLORS.slice(-oldestFirst.length);
@@ -315,53 +315,6 @@ function ChangeCell({ now, before, points = false }: { now: number | null; befor
 }
 
 /** The platform's month against the month before, with the change row. */
-/** "October", or "Aug–Oct" for a range. */
-const rowName = (m: Month) => (m.months.length > 1 ? m.short : m.label.split(' ')[0]);
-
-export function KzPlatformSummary({ sheet, month, prev }: { sheet: PlatformSheet; month: Month; prev: Month }) {
-  const p = sheet.prev;
-  return (
-    <div className="tbl-wrap">
-      <table className="tbl sh-grid" style={{ minWidth: 0 }}>
-        <thead>
-          <tr>
-            <th>{sheet.platform}</th>
-            <th className="num">{sheet.measure}</th>
-            <th className="num">Engagements</th>
-            <th className="num">Eng. rate</th>
-            <th className="num">Followers</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>
-              <b>{rowName(month)}</b>
-            </td>
-            <td className="num">{int(sheet.cur.reach)}</td>
-            <td className="num">{int(sheet.cur.engagements)}</td>
-            <td className="num">{pct(sheet.cur.rate)}</td>
-            <td className="num">{int(sheet.cur.followers)}</td>
-          </tr>
-          <tr>
-            <td>{rowName(prev)}</td>
-            <td className="num">{int(p?.reach)}</td>
-            <td className="num">{int(p?.engagements)}</td>
-            <td className="num">{pct(p?.rate)}</td>
-            <td className="num">{int(p?.followers)}</td>
-          </tr>
-          <tr className="sh-change">
-            <td>Change</td>
-            <ChangeCell now={sheet.cur.reach} before={p?.reach ?? null} />
-            <ChangeCell now={sheet.cur.engagements} before={p?.engagements ?? null} />
-            <ChangeCell now={sheet.cur.rate} before={p?.rate ?? null} points />
-            <ChangeCell now={sheet.cur.followers} before={p?.followers ?? null} />
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 export function KzPlatformPosts({ sheet, limit }: { sheet: PlatformSheet; limit?: number }) {
   const posts = limit ? [...sheet.posts].sort((a, b) => (b.engagements ?? -1) - (a.engagements ?? -1)).slice(0, limit) : sheet.posts;
   if (!posts.length) return <p className="foot-note" style={{ margin: 0 }}>No posts recorded this month.</p>;
@@ -408,40 +361,6 @@ export function KzPlatformPosts({ sheet, limit }: { sheet: PlatformSheet; limit?
               {hasReach && <td className="num">{pct(eng != null && reach ? (eng / reach) * 100 : null)}</td>}
             </tr>
           )}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function KzBoostTable({ sheet, month }: { sheet: PlatformSheet; month: Month }) {
-  if (!sheet.boosted.length) return null;
-  const currency = sheet.fbAds?.currency || 'INR';
-  return (
-    <div className="tbl-wrap">
-      <table className="tbl" style={{ minWidth: 0 }}>
-        <thead>
-          <tr>
-            <th colSpan={4} className="sh-month sh-left">
-              Boosted posts · {month.label}
-            </th>
-          </tr>
-          <tr>
-            <th className="num">#</th>
-            <th>Type of post</th>
-            <th className="num">Reach</th>
-            <th className="num">Budget ({currency})</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sheet.boosted.map((b, i) => (
-            <tr key={`${b.post}-${i}`}>
-              <td className="num muted">{i + 1}</td>
-              <td>{b.post}</td>
-              <td className="num">{int(b.reach)}</td>
-              <td className="num">{int(b.budget)}</td>
-            </tr>
-          ))}
         </tbody>
       </table>
     </div>

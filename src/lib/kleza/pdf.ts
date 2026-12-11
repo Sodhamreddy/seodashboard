@@ -110,7 +110,7 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
       path: '/',
       httpOnly: true,
     });
-    await page.setViewport({ width: 1200, height: 1600 });
+    await page.setViewport({ width: 1600, height: 1100 });
     // The report loads every provider for the month; a cold cache takes a while.
     const response = await page.goto(url.toString(), { waitUntil: 'networkidle0', timeout: 180_000 });
     if (!response || !response.ok()) {
@@ -118,12 +118,14 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
     }
     await page.emulateMediaType('print');
     const pdf = await page.pdf({
+      // Landscape: the report sets three months of each table side by side.
       format: 'A4',
+      landscape: true,
       printBackground: true,
       displayHeaderFooter: true,
       headerTemplate: '<span></span>',
       footerTemplate: footerTemplate(),
-      margin: { top: '12mm', bottom: '12mm', left: '10mm', right: '10mm' },
+      margin: { top: '9mm', bottom: '11mm', left: '9mm', right: '9mm' },
     });
     return Buffer.from(pdf);
   } finally {

@@ -28,25 +28,17 @@ export default async function ReportsPage({
 
   const smtp = smtpSettings();
   const ready = (live: boolean, note: string) => ({ ready: live, note: live ? '' : note });
-  const anyLive = data.live;
   const imp = data.imported;
   const availability: SectionAvailability = {
-    summary: ready(anyLive, 'No connected source has data for this month.'),
-    kpis: ready(anyLive, 'No connected source has data for this month.'),
-    metrics: ready(anyLive, 'No connected source has data for this month.'),
-    traffic: ready(data.gaSource != null, data.traffic.note || `No website figures for ${period.month.label}.`),
-    channels: ready(data.channels.length > 0, data.traffic.note || 'GA4 has no channel data for this month.'),
-    ads: ready(data.adsSource != null, data.ads.note || `No Google Ads figures for ${period.month.label}.`),
-    social: ready(data.social.status === 'live' || Boolean(imp.social[period.month.key]?.platforms.length), data.social.note || importGap('social', imp.social, period.month)),
     gbp: ready(Boolean(imp.gbp[period.month.key]), gbpGap(imp, period.month)),
+    channels: ready(data.gaSource != null, data.traffic.note || `No website figures for ${period.month.label}.`),
+    ads: ready(data.adsSource != null, data.ads.note || `No Google Ads figures for ${period.month.label}.`),
     yelp: ready(Boolean(imp.yelp[period.month.key]), importGap('Yelp Ads', imp.yelp, period.month)),
-    rankings: ready(data.positions.status === 'live', data.positions.note),
+    social: ready(data.social.status === 'live' || Boolean(imp.social[period.month.key]?.platforms.length), data.social.note || importGap('social', imp.social, period.month)),
     local: ready(
       Boolean(imp.serp && cityRankingSummary(imp.serp, period)),
       imp.serp ? `No city keyword scan by ${period.month.label}.` : 'No city keyword rankings imported (the workbook’s SERP tab).',
     ),
-    ai: ready(data.ai.status === 'live', data.ai.note),
-    recs: ready(anyLive, 'Recommendations follow from the figures, and there are none yet.'),
   } satisfies Record<ReportSectionKey, { ready: boolean; note: string }>;
 
   const liveSources = [

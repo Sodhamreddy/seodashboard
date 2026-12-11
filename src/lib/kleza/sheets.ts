@@ -386,40 +386,41 @@ function metaSheets(social: SocialByMonth, month: Month, prevMonth: Month): Plat
   return out;
 }
 
+/** One platform's figures for each of several months, for a table that sets them side by side. */
+export type PlatformMonths = {
+  platform: string;
+  /** What `reach` counts, as the newest month's source has it. */
+  measure: PlatformSheet['measure'];
+  byKey: Record<string, PlatformFigures>;
+};
+
 /**
- * The month's platforms: Facebook and Instagram from Meta when it is
- * connected, every other platform (and Facebook/Instagram without Meta) from
- * the imported workbook. `workbookOnly` lists the workbook's own figures for
- * every platform, as its SM Insights tab does.
+ * Every platform's figures for each of `months` (newest first), live first as
+ * the screens are: Facebook and Instagram from Meta for a month it has, every
+ * other platform (and Facebook/Instagram for a month Meta lacks) from the
+ * imported workbook.
  */
-export function platformSheets(
-  social: SocialByMonth,
-  view: ImportedView,
-  period: Period,
-  options: { workbookOnly?: boolean } = {},
-): PlatformSheet[] {
-  const { month, compare } = period;
-  const live = options.workbookOnly ? [] : metaSheets(social, month, compare);
-  const covered = new Set(live.map((s) => s.platform));
-  const order = ['Facebook', 'Instagram', ...OFF_META];
-  const fromWorkbook = (view.social[month.key]?.platforms ?? [])
-    .map((p) => p.platform)
-    .filter((platform) => !covered.has(platform))
-    .map((platform) => workbookSheet(view, platform, month, compare))
-    .filter((s): s is PlatformSheet => s != null);
-  // Boosted posts and Facebook ads come only from the workbook; keep them on the live block.
-  for (const sheet of live) {
-    const wb = workbookSheet(view, sheet.platform, month, compare);
-    if (wb) {
-      sheet.boosted = wb.boosted;
-      sheet.fbAds = wb.fbAds;
-    } else if (sheet.platform === 'Facebook' || sheet.platform === 'Instagram') {
-      const monthData = view.social[month.key];
-      sheet.boosted = monthData?.boosted.filter((b) => b.platform === sheet.platform) ?? [];
-      if (sheet.platform === 'Facebook') sheet.fbAds = monthData?.fbAds ?? null;
+export function platformMonths(social: SocialByMonth, view: ImportedView, months: Month[]): PlatformMonths[] {
+  const rows = new Map<string, PlatformMonths>();
+  const put = (platform: string, measure: PlatformSheet['measure'], key: string, figures: PlatformFigures) => {
+    const row = rows.get(platform) ?? { platform, measure, byKey: {} };
+    row.byKey[key] = figures;
+    rows.set(platform, row);
+  };
+  months.forEach((month, i) => {
+    const live = metaSheets(social, month, month);
+    const covered = new Set(live.map((sheet) => sheet.platform));
+    for (const sheet of live) {
+      // Meta gives Instagram's follower count for today only, so it is shown for the newest month alone.
+      put(sheet.platform, sheet.measure, month.key, sheet.platform === 'Instagram' && i > 0 ? { ...sheet.cur, followers: null } : sheet.cur);
     }
-  }
-  return [...live, ...fromWorkbook].sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform));
+    for (const p of view.social[month.key]?.platforms ?? []) {
+      if (covered.has(p.platform)) continue;
+      put(p.platform, p.measure === 'reach' ? 'Reach' : 'Impressions', month.key, { reach: p.reach, engagements: p.engagements, rate: p.rate, followers: p.followers, posts: p.posts.length });
+    }
+  });
+  const order = ['Facebook', 'Instagram', ...OFF_META];
+  return [...rows.values()].sort((a, b) => order.indexOf(a.platform) - order.indexOf(b.platform));
 }
 
 /** Percentage change, or null. */

@@ -14,7 +14,7 @@
  */
 import { useEffect, useState } from 'react';
 
-const FOCUS_KEYS = ['summary', 'kpis', 'traffic', 'channels', 'ads', 'social', 'gbp', 'yelp', 'rankings', 'local', 'ai', 'recs', 'metrics', 'sources', 'all'] as const;
+const FOCUS_KEYS = ['gbp', 'channels', 'ads', 'yelp', 'social', 'local', 'all'] as const;
 type Focus = (typeof FOCUS_KEYS)[number];
 
 const isFocus = (value: unknown): value is Focus => (FOCUS_KEYS as readonly unknown[]).includes(value);

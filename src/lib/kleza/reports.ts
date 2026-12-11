@@ -17,20 +17,14 @@ import { monthOf, periodOf, type Period } from './period';
 /* ── Sections ────────────────────────────────────────────────────────── */
 
 export const REPORT_SECTIONS = [
-  // In the order the report prints them.
-  { key: 'summary', label: 'Executive summary', hint: 'The month in brief, wins and concerns' },
-  { key: 'kpis', label: 'KPIs', hint: 'Headline figures against the comparison month' },
-  { key: 'traffic', label: 'Website traffic', hint: 'Users, sessions, bounce and engagement rate' },
-  { key: 'channels', label: 'Channels', hint: 'Default channel grouping, last three months' },
-  { key: 'ads', label: 'Google Ads', hint: 'Clicks, spend, conversions, campaigns' },
-  { key: 'social', label: 'Social media', hint: 'Facebook, Instagram, X, LinkedIn and more' },
-  { key: 'gbp', label: 'Business Profile', hint: 'Calls and website visits from the Google listing' },
-  { key: 'yelp', label: 'Yelp Ads', hint: 'Leads, calls, clicks and spend' },
-  { key: 'rankings', label: 'Rankings', hint: 'Average Google position and keywords' },
-  { key: 'local', label: 'City rankings', hint: 'Keyword positions city by city (imported SERP tab)' },
-  { key: 'ai', label: 'AI visibility', hint: 'Latest Gemini citation check' },
-  { key: 'recs', label: 'Recommendations', hint: 'Next steps that follow from the figures' },
-  { key: 'metrics', label: 'All metrics', hint: 'Every live metric in one table, as the appendix' },
+  // In the order the report prints them: the monthly workbook's tabs, each
+  // with the report month and the two before it side by side.
+  { key: 'gbp', label: 'Google Business Profile', hint: 'Phone calls and website visits by listing' },
+  { key: 'channels', label: 'Google Analytics', hint: 'Users, sessions, bounce and engagement rate by channel' },
+  { key: 'ads', label: 'Google Ads', hint: 'Every campaign, month by month' },
+  { key: 'yelp', label: 'Yelp Ads', hint: 'Impressions, clicks, spend, leads and calls' },
+  { key: 'social', label: 'Social media', hint: 'Reach, engagements and followers by platform' },
+  { key: 'local', label: 'City rankings', hint: 'Keyword positions city by city' },
 ] as const;
 
 export type ReportSectionKey = (typeof REPORT_SECTIONS)[number]['key'];
@@ -43,8 +37,9 @@ export function isSectionKey(value: string): value is ReportSectionKey {
 }
 
 /**
- * Sections named in a URL (`summary,kpis`) or a list, in the report's own
- * order; unknown names are dropped. Nothing valid means every section.
+ * Sections named in a URL (`gbp,ads`) or a list, in the report's own order;
+ * unknown names (such as the sections of older reports) are dropped. Nothing
+ * valid means every section.
  */
 export function parseSections(value: string | string[] | null | undefined): ReportSectionKey[] {
   const raw = (Array.isArray(value) ? value : [value ?? ''])
