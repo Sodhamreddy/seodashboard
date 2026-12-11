@@ -99,7 +99,7 @@ export type ImportedView = WorkbookData & {
   /** Newest upload, for "Last import" lines. */
   latest: ImportSummary | null;
   /** Google's live Business Profile figures, when they were asked for: whether they came, and why not. */
-  gbpLive?: { state: 'live' | 'off'; reason: string; listings: number; fetchedAt: string | null };
+  gbpLive?: { state: 'live' | 'off'; reason: string; listings: number; fetchedAt: string | null; fix?: 'settings' };
 };
 
 export async function saveImport(
@@ -279,7 +279,7 @@ export async function loadImported(domain: string, options: { liveGbp?: boolean 
       view.gbp[month] = value;
       (view.from.gbp ??= {})[month] = { id: 'google', file: '', uploadedAt: live.fetchedAt ?? '', live: true };
     }
-    view.gbpLive = { state: live.state, reason: live.reason, listings: live.listings, fetchedAt: live.fetchedAt };
+    view.gbpLive = { state: live.state, reason: live.reason, listings: live.listings, fetchedAt: live.fetchedAt, ...(live.fix ? { fix: live.fix } : {}) };
   }
   return view;
 }

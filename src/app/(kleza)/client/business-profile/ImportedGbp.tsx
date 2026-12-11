@@ -40,8 +40,13 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
   const ref = view.from.gbp?.[month.key];
   const enterHref = `/admin/import?client=${encodeURIComponent(domain)}&view=gbp&month=${lastMonthOf(month)}`;
   if (!cur) {
+    // A wrong or missing listing in Settings: the fix is there, not typing figures in.
+    const settings = view.gbpLive?.fix === 'settings';
     return (
-      <KzNotConnected title={`No calls or visits for ${month.label}`} action={{ href: enterHref, label: 'Enter figures' }}>
+      <KzNotConnected
+        title={settings ? 'Pick this client’s listing in Settings' : `No calls or visits for ${month.label}`}
+        action={settings ? { href: `/settings?client=${encodeURIComponent(domain)}`, label: 'Fix in Settings' } : { href: enterHref, label: 'Enter figures' }}
+      >
         {gbpGap(view, month)}
       </KzNotConnected>
     );

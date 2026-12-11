@@ -2,7 +2,7 @@ import { providerIdsFor } from '../client-config';
 import { bareListingId } from '../listing-id';
 import { lastFullMonth, monthOf, shiftMonth } from '../kleza/period';
 import type { GbpLocation, GbpMonth } from '../kleza/workbook';
-import { apiGet, businessToken, formatAddress, gmbFailureReason, isFailure, type GmbFailure } from './gmb';
+import { apiGet, businessToken, formatAddress, gmbFailureReason, isFailure, listGmbLocations, type GmbFailure } from './gmb';
 
 /**
  * Google Business Profile · performance: phone calls, website clicks,
@@ -56,6 +56,8 @@ export type GbpLive = {
   /** Listings saved for the client. */
   listings: number;
   fetchedAt: string | null;
+  /** 'settings': the client's saved listings are what is wrong (none, or one not on the account), not the connection. */
+  fix?: 'settings';
 };
 
 /** The daily series as Google returns them; `value` is an int64 string, absent when zero. */
@@ -151,15 +153,24 @@ async function readListing(id: string, token: string, first: string, last: strin
  * Why a listing could not be read. Past the token check the app is approved
  * and allowed Business Profile, so a 404, or a 403 that is about permission
  * rather than the project or its quota, means the ID is not one of the
- * connected account's listings.
+ * connected account's listings: a Settings problem, not a connection one.
+ * A store code saved in place of an ID is named as one, with its listing.
  */
-function listingReason(failure: GmbFailure, id: string, domain: string) {
+async function listingReason(failure: GmbFailure, id: string, domain: string): Promise<{ reason: string; fix?: 'settings' }> {
   const detail = 'detail' in failure ? failure.detail.toLowerCase() : '';
   const projectWide = /quota|project|disabled|has not been used|accessnotconfigured/.test(detail);
   if (failure.kind === 'no-location' || (failure.kind === 'not-allowlisted' && detail.includes('permission') && !projectWide)) {
-    return `Google did not return Business Profile ID ${id}, saved for ${domain}: the connected Google account does not manage that listing. Check the IDs in Settings.`;
+    const all = await listGmbLocations();
+    const owner = Array.isArray(all) ? all.find((l) => l.storeCode === id) : undefined;
+    const what = owner
+      ? `${id} is the store code of “${owner.title}”${owner.address ? ` (${owner.address})` : ''}, not a listing ID`
+      : `Google has no listing ${id} on the connected account`;
+    return {
+      reason: `The Business Profile listing saved for ${domain} is wrong: ${what}. The Google connection itself is fine; nothing needs reconnecting. In Settings, on this client, click “Remove it” beside ${id}, tick the client’s listing and save.`,
+      fix: 'settings',
+    };
   }
-  return gmbFailureReason(failure);
+  return { reason: gmbFailureReason(failure) };
 }
 
 /* Figures for a finished month do not change, so a client is read at most every 30 minutes; a failure is retried after 5. */
@@ -171,12 +182,12 @@ export async function loadGbpLive(domain: string, now = new Date()): Promise<Gbp
   const listings = ids.gmbLocationIds;
   const last = lastFullMonth(now);
   const first = shiftMonth(last, MONTHS - 1);
-  const off = (reason: string): GbpLive => ({ state: 'off', reason, months: {}, listings: listings.length, fetchedAt: null });
+  const off = (reason: string, fix?: 'settings'): GbpLive => ({ state: 'off', reason, months: {}, listings: listings.length, fetchedAt: null, ...(fix ? { fix } : {}) });
 
   const token = await businessToken();
   const unlisted = `No Business Profile listing is saved for ${ids.domain}: pick its listings in Settings → Client setup.`;
   if (isFailure(token)) return off(listings.length ? gmbFailureReason(token) : `${gmbFailureReason(token)} ${unlisted}`);
-  if (!listings.length) return off(unlisted);
+  if (!listings.length) return off(unlisted, 'settings');
 
   const key = `${listings.join(',')}|${first}|${last}`;
   const hit = cache.get(key);
@@ -189,7 +200,8 @@ export async function loadGbpLive(domain: string, now = new Date()): Promise<Gbp
     } catch (error) {
       if (error && typeof error === 'object' && 'failure' in error && 'id' in error) {
         const { id, failure } = error as { id: string; failure: GmbFailure };
-        return off(listingReason(failure, id, ids.domain));
+        const why = await listingReason(failure, id, ids.domain);
+        return off(why.reason, why.fix);
       }
       return off(gmbFailureReason({ kind: 'error', detail: String(error).slice(0, 200) }));
     }

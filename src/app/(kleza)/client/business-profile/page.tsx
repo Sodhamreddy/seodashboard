@@ -48,6 +48,10 @@ export default async function BusinessProfilePage({
 
   const calls = hasFigures ? (
     <ImportedGbp view={imported} period={period} domain={ctx.domain} />
+  ) : live?.fix === 'settings' ? (
+    <KzNotConnected title="Pick this client’s listing in Settings" action={{ href: `/settings?client=${encodeURIComponent(ctx.domain)}`, label: 'Fix in Settings' }}>
+      {gbpGap(imported, period.month)}
+    </KzNotConnected>
   ) : (
     <KzNotConnected title="No calls or website visits yet" action={{ href: enterHref, label: 'Enter figures' }}>
       {gbpGap(imported, period.month)}

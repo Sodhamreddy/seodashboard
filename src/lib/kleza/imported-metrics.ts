@@ -234,6 +234,8 @@ export function gbpGap(view: ImportedView, month: Month) {
   const live = view.gbpLive;
   if (!live) return `${saved} ${fix}`;
   if (live.state === 'live') return `${saved} Google’s own figures cover the last 13 complete months. ${fix}`;
+  // A wrong or missing listing in Settings is the thing to fix, so it comes first and alone.
+  if (live.fix === 'settings') return live.reason;
   return `${saved} ${fix} Google’s own figures: ${live.reason}`;
 }
 
