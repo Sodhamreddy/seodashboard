@@ -10,11 +10,21 @@
  * content cross-posted, so it takes that post's category: the two platforms
  * can publish a day's posts in a different order.
  *
- * No workbook for the month means no categories: the posts keep their text.
+ * No workbook for the month means no workbook categories: those posts get
+ * one picked by AI from their text (post-category-ai.ts), and anyone can set
+ * a post's category by hand. A hand-set category wins over the workbook's,
+ * and the workbook's over an AI pick.
  */
 import type { SocialPost } from '@/lib/providers/meta';
 import { platformOf } from './imported-metrics';
+import type { ImportedView } from './imports';
 import type { SocialMonthImport } from './workbook';
+
+/** Where a post's category came from. */
+export type CategorySource = 'you' | 'workbook' | 'ai';
+export type PostCategory = { name: string; by: CategorySource };
+/** A category saved on the dashboard: picked by AI (`by: 'ai'`) or set by a user (their username). */
+export type SavedCategory = { name: string; by: string; at: string };
 
 const MAX_DAYS = 4;
 /** What leaving a post or a row unpaired costs: never cheaper than a pairing allowed. */
@@ -51,7 +61,7 @@ function align(left: number[], right: number[]): [number, number][] {
 }
 
 /** A caption reduced to its words, for spotting the same text on both platforms. */
-const captionKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
+export const captionKey = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 60);
 
 /** Each post's category by post id, from the month's workbook; empty without one. */
 export function postCategories(posts: SocialPost[], sheet: SocialMonthImport | undefined): Record<string, string> {
@@ -80,4 +90,42 @@ export function postCategories(posts: SocialPost[], sheet: SocialMonthImport | u
     if (twin) out[post.id] = twin;
   }
   return out;
+}
+
+/** Each post's category: one set by hand first, then the workbook's, then an AI pick. */
+export function mergeCategories(
+  posts: SocialPost[],
+  workbook: Record<string, string>,
+  saved: Record<string, SavedCategory>,
+): Record<string, PostCategory> {
+  const out: Record<string, PostCategory> = {};
+  for (const post of posts) {
+    const own = saved[post.id];
+    if (own && own.by !== 'ai') out[post.id] = { name: own.name, by: 'you' };
+    else if (workbook[post.id]) out[post.id] = { name: workbook[post.id], by: 'workbook' };
+    else if (own) out[post.id] = { name: own.name, by: 'ai' };
+  }
+  return out;
+}
+
+/**
+ * The categories a client's posts already carry, most used first: every
+ * imported workbook's, then the ones saved on the dashboard. AI picks from
+ * these, and the editor offers them.
+ */
+export function knownCategories(view: ImportedView, saved: Record<string, SavedCategory>): string[] {
+  const seen = new Map<string, { name: string; uses: number }>();
+  const add = (name: string) => {
+    const key = name.trim().toLowerCase();
+    if (!key) return;
+    const entry = seen.get(key) ?? { name: name.trim(), uses: 0 };
+    entry.uses += 1;
+    seen.set(key, entry);
+  };
+  for (const month of Object.values(view.social)) for (const platform of month.platforms) for (const post of platform.posts) add(post.category);
+  for (const entry of Object.values(saved)) add(entry.name);
+  return [...seen.values()]
+    .sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name))
+    .slice(0, 80)
+    .map((entry) => entry.name);
 }

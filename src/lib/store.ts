@@ -50,6 +50,11 @@ export function enteredFiguresPath(domain: string) {
   return join('figures', `${safeName(domain)}.json`);
 }
 
+/** Social post categories picked by AI or set by hand, per domain (lib/kleza/post-category-ai). */
+export function postCategoriesPath(domain: string) {
+  return join('post-categories', `${safeName(domain)}.json`);
+}
+
 /** GMB reply templates, per domain — the review automation's rule set. */
 export function gmbRulesPath(domain: string) {
   return join('gmb', `${safeName(domain)}.json`);

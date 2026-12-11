@@ -33,7 +33,8 @@ export class GeminiAnalystError extends Error {
   }
 }
 
-async function generate(body: Record<string, unknown>): Promise<Content> {
+/** One generateContent call; also used to name post categories (post-category-ai.ts). */
+export async function generate(body: Record<string, unknown>): Promise<Content> {
   const response = await fetch(`${API_ROOT}/${geminiModel()}:generateContent`, {
     method: 'POST',
     // Header rather than ?key=, so the key never sits in a URL or a log line.

@@ -10,24 +10,28 @@
  * which Meta now calls views, so its E.Rate is engagements ÷ impressions, as
  * the workbook divides it.
  *
- * A post shows its category, as the workbook names it, when the month's
- * workbook is imported (lib/kleza/post-categories); else its text.
+ * A post shows its category (lib/kleza/post-categories): one set by hand,
+ * else the imported workbook's, else one AI picks from the post's text, which
+ * the table asks for when it opens on posts without one. ✎ sets a category.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { PostCategory } from '@/lib/kleza/post-categories';
 import type { SocialPost } from '@/lib/providers/meta';
 
 type Platform = SocialPost['platform'];
 type Sort = 'date' | 'engagement' | 'rate' | 'newest';
 
 export type PostsMonth = {
+  /** `2026-10` */
+  key: string;
   /** `October 2026` */
   label: string;
   /** `Oct 2026`, for column heads. */
   short: string;
   posts: SocialPost[] | null;
   followers: Record<Platform, number | null>;
-  /** Post category by post id, from the month's workbook; empty without one. */
-  categories: Record<string, string>;
+  /** Post category by post id, and where it came from. */
+  categories: Record<string, PostCategory>;
 };
 
 const int = (value: number | null | undefined) => (value == null ? '—' : value.toLocaleString('en-US'));
@@ -54,6 +58,101 @@ function totals(posts: SocialPost[]) {
   };
 }
 
+const iconButton = { background: 'none', border: 0, padding: '0 4px', cursor: 'pointer', color: '#64748B', fontSize: 14, lineHeight: 1 } as const;
+
+/** A post's category, with ✎ to set it by hand. */
+function CategoryCell({
+  post,
+  category,
+  categorised,
+  onSave,
+}: {
+  post: SocialPost;
+  category: PostCategory | undefined;
+  categorised: boolean;
+  onSave: (name: string) => Promise<string | null>;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(category?.name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const label = category?.name ?? (post.text || `(${post.type})`);
+  const quiet = !category && categorised ? 'muted' : undefined;
+
+  const save = async () => {
+    const name = value.trim();
+    if (!name || name === category?.name) return setEditing(false);
+    setBusy(true);
+    const failure = await onSave(name);
+    setBusy(false);
+    setProblem(failure);
+    if (!failure) setEditing(false);
+  };
+
+  if (editing) {
+    return (
+      <td style={{ maxWidth: 380 }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <input
+            autoFocus
+            list="post-category-options"
+            aria-label="Post category"
+            value={value}
+            maxLength={60}
+            disabled={busy}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void save();
+              if (event.key === 'Escape') setEditing(false);
+            }}
+            style={{ flex: 1, minWidth: 140, font: 'inherit', padding: '4px 8px', border: '1px solid #CBD5E1', borderRadius: 6 }}
+          />
+          <button type="button" className="btn sm" disabled={busy} onClick={() => void save()}>
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          <button type="button" style={iconButton} aria-label="Cancel" title="Cancel" onClick={() => setEditing(false)}>
+            ✕
+          </button>
+        </div>
+        {problem && <div className="bad" style={{ fontSize: 13, marginTop: 4 }}>{problem}</div>}
+      </td>
+    );
+  }
+  return (
+    <td style={{ maxWidth: 380 }} title={post.text || undefined}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        {post.url ? (
+          <a href={post.url} target="_blank" rel="noopener" style={clamp} className={quiet}>
+            {label}
+          </a>
+        ) : (
+          <span style={clamp} className={quiet}>
+            {label}
+          </span>
+        )}
+        {category?.by === 'ai' && (
+          <span className="pill amber" title="Picked by AI from the post’s text. Click ✎ to change it." style={{ fontSize: 11, padding: '0 6px' }}>
+            AI
+          </span>
+        )}
+        <button
+          type="button"
+          style={iconButton}
+          aria-label="Change category"
+          title="Change category"
+          onClick={() => {
+            setValue(category?.name ?? '');
+            setProblem(null);
+            setEditing(true);
+          }}
+        >
+          ✎
+        </button>
+      </div>
+    </td>
+  );
+}
+
 /** "+238.73%", the workbook's change row. */
 function Change({ now, before, points }: { now: number | null; before: number | null; points?: boolean }) {
   if (now == null || before == null || (!points && before === 0)) return <td className="num muted">—</td>;
@@ -62,9 +161,68 @@ function Change({ now, before, points }: { now: number | null; before: number | 
   return <td className={`num ${value > 0 ? 'good' : value < 0 ? 'bad' : 'muted'}`}>{text}</td>;
 }
 
-export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth; compare: PostsMonth; hasInstagram: boolean }) {
+export function PostsTable({
+  month,
+  compare,
+  hasInstagram,
+  domain,
+  known: knownAtFirst,
+  aiReady,
+}: {
+  month: PostsMonth;
+  compare: PostsMonth;
+  hasInstagram: boolean;
+  domain: string;
+  /** Categories the client's posts already use, for the editor's suggestions. */
+  known: string[];
+  /** Whether the server can ask AI for the categories missing. */
+  aiReady: boolean;
+}) {
   const [platform, setPlatform] = useState<Platform>('Facebook');
   const [sort, setSort] = useState<Sort>('date');
+  const [categories, setCategories] = useState(month.categories);
+  const [known, setKnown] = useState(knownAtFirst);
+  const [naming, setNaming] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+
+  // Posts with no category yet get one picked by AI, once: the picks are saved.
+  useEffect(() => {
+    setCategories(month.categories);
+    const missing = (month.posts ?? []).filter((post) => !month.categories[post.id]).length;
+    if (!missing || !aiReady) return;
+    let live = true;
+    setNaming({ busy: true, error: null });
+    fetch('/api/kleza/post-categories', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client: domain, month: month.key }),
+    })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as { categories?: Record<string, PostCategory>; known?: string[]; error?: string };
+        if (!live) return;
+        if (data.categories) setCategories(data.categories);
+        if (data.known) setKnown(data.known);
+        setNaming({ busy: false, error: data.error ?? (response.ok ? null : `The categories could not be named (${response.status}).`) });
+      })
+      .catch(() => live && setNaming({ busy: false, error: 'The categories could not be named; reload to try again.' }));
+    return () => {
+      live = false;
+    };
+  }, [month.key, month.categories, month.posts, domain, aiReady]);
+
+  const saveCategory = async (post: SocialPost, name: string): Promise<string | null> => {
+    const response = await fetch('/api/kleza/post-categories', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client: domain, month: month.key, postId: post.id, category: name }),
+    }).catch(() => null);
+    const data = (await response?.json().catch(() => ({}))) as { categories?: Record<string, PostCategory>; error?: string } | undefined;
+    // The post, and its copy on the other platform.
+    const changed = data?.categories;
+    if (!response?.ok || !changed?.[post.id]) return data?.error ?? 'The category could not be saved.';
+    setCategories((current) => ({ ...current, ...changed }));
+    setKnown((current) => (current.some((entry) => entry.toLowerCase() === name.toLowerCase()) ? current : [...current, name]));
+    return null;
+  };
   const isFb = platform === 'Facebook';
   const measure = isFb ? 'Reach' : 'Impressions';
 
@@ -90,7 +248,7 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
   const followersNow = month.followers[platform];
   const followersBefore = compare.followers[platform];
   const cols = isFb ? 10 : 8;
-  const categorised = shown.some((post) => month.categories[post.id]);
+  const categorised = naming.busy || shown.some((post) => categories[post.id]);
 
   return (
     <>
@@ -110,6 +268,16 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
           ))}
         </div>
         <div className="ct-tools">
+          {naming.busy && (
+            <span className="muted" role="status" style={{ fontSize: 13 }}>
+              AI is naming the post categories…
+            </span>
+          )}
+          {naming.error && (
+            <span className="bad" role="status" style={{ fontSize: 13 }}>
+              {naming.error}
+            </span>
+          )}
           <select aria-label="Sort posts" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
             <option value="date">Sort: Date of post</option>
             <option value="newest">Sort: Newest</option>
@@ -218,24 +386,11 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
               </tr>
             )}
             {shown.map((post, i) => {
-              const category = month.categories[post.id];
-              // The category when the workbook names one; else the post's own words, quieter.
-              const label = category ?? (post.text || `(${post.type})`);
               return (
                 <tr key={`${post.id || post.url}-${i}`}>
                   <td className="num muted">{i + 1}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{post.date.split('-').reverse().join('-')}</td>
-                  <td style={{ maxWidth: 380 }} title={post.text || undefined}>
-                    {post.url ? (
-                      <a href={post.url} target="_blank" rel="noopener" style={clamp} className={category || !categorised ? undefined : 'muted'}>
-                        {label}
-                      </a>
-                    ) : (
-                      <span style={clamp} className={category || !categorised ? undefined : 'muted'}>
-                        {label}
-                      </span>
-                    )}
-                  </td>
+                  <CategoryCell post={post} category={categories[post.id]} categorised={categorised} onSave={(name) => saveCategory(post, name)} />
                   <td className="num">{int(base(post))}</td>
                   <td className="num">{int(post.reactions)}</td>
                   <td className="num">{int(post.comments)}</td>
@@ -269,10 +424,14 @@ export function PostsTable({ month, compare, hasInstagram }: { month: PostsMonth
         {isFb
           ? 'Reach is each post’s viewers (Meta’s measure for reach since it retired the old one). Engagements are reactions, comments, shares and clicks. E.Rate = engagements ÷ reach.'
           : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. E.Rate = engagements ÷ impressions.'}{' '}
-        {categorised
-          ? `Post categories are the imported ${month.label} workbook’s; hover a post for its text.`
-          : `Post categories come from the month’s imported workbook; ${month.label} has none, so posts show their text.`}
+        Post categories are the imported workbook’s where it has the month, else picked by AI from the post’s text (marked AI); ✎ changes one. Hover a post for its
+        text.
       </p>
+      <datalist id="post-category-options">
+        {known.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
     </>
   );
 }
