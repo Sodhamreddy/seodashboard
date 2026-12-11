@@ -9,6 +9,7 @@ import { buildAnalyst } from '@/lib/kleza/analyst';
 import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { fmt, isLive, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, spanLabel } from '@/lib/kleza/period';
+import { platformMonths, type PlatformFigures } from '@/lib/kleza/sheets';
 
 export const metadata: Metadata = { title: 'Overview · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -109,6 +110,54 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
           Average position {fmt(byKey.position)} · {data.positions.source}
         </p>
       </>
+    ),
+  );
+
+  // Social media last: each platform's month against the comparison, live from Meta first.
+  chips.push('Social media');
+  const platforms = platformMonths(data.social, data.imported, [month, compare]).filter((p) => p.byKey[month.key] || p.byKey[compare.key]);
+  const socialBars = (title: string, pick: (f: PlatformFigures) => number | null) => (
+    <div>
+      <div className="foot-note" style={{ margin: '0 0 6px', fontWeight: 600 }}>
+        {title}
+      </div>
+      <KzBarChart
+        height={200}
+        label={`${title} by platform`}
+        categories={platforms.map((p) => p.platform)}
+        series={[
+          { name: compare.label, values: platforms.map((p) => (p.byKey[compare.key] ? pick(p.byKey[compare.key]) : null)) },
+          { name: month.label, values: platforms.map((p) => (p.byKey[month.key] ? pick(p.byKey[month.key]) : null)) },
+        ]}
+      />
+    </div>
+  );
+  panels.push(
+    platforms.length ? (
+      <>
+        {/* One above the other, so every platform's name fits under its bars. */}
+        <div style={{ display: 'grid', gap: 16 }}>
+          {socialBars('Engagements', (f) => f.engagements)}
+          {socialBars('Reach', (f) => f.reach)}
+        </div>
+        <p className="foot-note" style={{ margin: '10px 0 0' }}>
+          {[
+            data.social.status === 'live' ? 'Facebook and Instagram live from Meta' : null,
+            platforms.some((p) => p.platform === 'Facebook' && p.measure === 'Views') ? 'reach is views on Facebook' : null,
+            // Meta covers Facebook and Instagram only; any other platform is the imported workbook's.
+            (() => {
+              const others = platforms.map((p) => p.platform).filter((name) => name !== 'Facebook' && name !== 'Instagram');
+              return others.length ? `${others.join(', ')} from the imported workbook` : null;
+            })(),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </p>
+      </>
+    ) : (
+      <KzNotConnected title="Social media is not connected" action={{ href: '/settings', label: 'Open Settings' }}>
+        {data.social.note || `No Facebook or Instagram figures for ${month.label}.`}
+      </KzNotConnected>
     ),
   );
 
