@@ -6,6 +6,7 @@
  */
 import type { ReactNode } from 'react';
 import { change, formatValue, type Metric } from '@/lib/kleza/metrics';
+import { pageSpot } from '@/lib/kleza/position';
 
 /** A figure as the report shows it: a Metric, or one built for the report (rankings). */
 export type Fig = Pick<Metric, 'key' | 'label' | 'value' | 'prev' | 'format' | 'better'> & {
@@ -291,17 +292,26 @@ function posMove(now: number | null, before: number | null | undefined, format: 
 }
 
 /**
- * Every keyword in every city as small city cards, fifteen to a page: the
- * position as a coloured badge and its change. Printed after the rankings page.
+ * Every keyword in every city on as few pages as it takes: a table with a row
+ * per city and a column per keyword, two tables side by side, so 30 cities ×
+ * 4 keywords fit on one page. Each cell shows the position as a coloured
+ * badge, its change, and in words where that is on Google ("page 4 · 2nd").
+ * Printed after the rankings page.
  */
 export function KeywordPages({ title, sub, rows, format }: { title: string; sub: string; rows: KeywordCell[]; format: 'int' | 'dec' }) {
   const cities = [...new Set(rows.map((r) => r.location))];
-  const PER_PAGE = 15;
-  const pages = Array.from({ length: Math.ceil(cities.length / PER_PAGE) }, (_, i) => cities.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+  const keywords = [...new Set(rows.map((r) => r.keyword))];
+  /** Cities in one table, tables side by side on a page, keyword columns in one table. */
+  const PER_TABLE = 15;
+  const SIDE_BY_SIDE = keywords.length <= 4 ? 2 : 1;
+  const COLUMNS = 6;
+  const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
+  const pages = chunk(keywords, COLUMNS).flatMap((kwGroup) => chunk(cities, PER_TABLE * SIDE_BY_SIDE).map((cityGroup) => ({ kwGroup, tables: chunk(cityGroup, PER_TABLE) })));
   const show = (p: number | null) => (p == null ? '—' : format === 'int' ? String(p) : p.toFixed(1));
+  const cell = (city: string, keyword: string) => rows.find((r) => r.location === city && r.keyword === keyword);
   return (
     <>
-      {pages.map((group, i) => (
+      {pages.map((page, i) => (
         <div key={i} className="vr-page vr-kw" data-sec="local">
           <header className="vr-kw-head">
             <div>
@@ -313,26 +323,41 @@ export function KeywordPages({ title, sub, rows, format }: { title: string; sub:
             </div>
             <p className="vr-kw-legend">
               <span className="vr-pos p-top">1–3</span> top 3 <span className="vr-pos p-page1">4–10</span> first page <span className="vr-pos p-far">11+</span> further down{' '}
-              <span className="vr-pos p-none">—</span> not found
+              <span className="vr-pos p-none">—</span> not found · 10 results a page: 32 is page 4, 2nd result
             </p>
           </header>
-          <div className="vr-cities">
-            {group.map((city) => (
-              <section key={city} className="vr-city">
-                <h3>{city}</h3>
-                {rows
-                  .filter((r) => r.location === city)
-                  .map((r) => {
-                    const move = posMove(r.now, r.before, format);
-                    return (
-                      <div key={r.keyword} className="vr-kwrow">
-                        <span className="vr-kwname">{r.keyword}</span>
-                        <span className={`vr-pos ${posTone(r.now)}`}>{show(r.now)}</span>
-                        <span className={`vr-kwmove ${move?.tone ?? ''}`}>{move?.text ?? ''}</span>
-                      </div>
-                    );
-                  })}
-              </section>
+          <div className={`vr-kwtables n${page.tables.length}`}>
+            {page.tables.map((group, t) => (
+              <table key={t} className="vr-kwtable">
+                <thead>
+                  <tr>
+                    <th>City</th>
+                    {page.kwGroup.map((k) => (
+                      <th key={k}>{k}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.map((city) => (
+                    <tr key={city}>
+                      <td className="vr-kwcity">{city}</td>
+                      {page.kwGroup.map((k) => {
+                        const r = cell(city, k);
+                        if (!r) return <td key={k} />;
+                        const move = posMove(r.now, r.before, format);
+                        const spot = pageSpot(r.now);
+                        return (
+                          <td key={k}>
+                            <span className={`vr-pos ${posTone(r.now)}`}>{show(r.now)}</span>
+                            {move ? <span className={`vr-kwmove ${move.tone}`}>{move.text}</span> : null}
+                            {spot ? <span className="vr-spot">{spot}</span> : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ))}
           </div>
         </div>

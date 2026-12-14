@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { RankRow, RankStatus } from './rankings';
+import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
 
 type Sort = 'loc' | 'best' | 'gain' | 'drop' | 'kw' | 'clicks';
 
@@ -26,10 +27,16 @@ function posText(value: number | null) {
   return Number.isInteger(value) ? String(value) : value.toFixed(1);
 }
 
-/** The canvas's position chip: green in the top 3, amber to 10, red beyond, grey when absent. */
+/** The canvas's position chip: green in the top 3, amber to 10, red beyond, grey when absent; with its page and place under it. */
 function Pos({ value }: { value: number | null }) {
   const tone = value == null ? 'pna' : value <= 3 ? 'p1' : value <= 10 ? 'p2' : 'p3';
-  return <span className={`pos ${tone}`}>{posText(value)}</span>;
+  const spot = pageSpot(value);
+  return (
+    <span className="pos-cell" title={pageSpotLong(value) ?? undefined}>
+      <span className={`pos ${tone}`}>{posText(value)}</span>
+      {spot ? <span className="pos-spot">{spot}</span> : null}
+    </span>
+  );
 }
 
 function Gain({ gain }: { gain: number | null }) {
@@ -221,8 +228,8 @@ export function RankingsTable({
         </table>
       </div>
       <p className="foot-note" style={{ margin: '10px 0 0' }}>
-        Showing {shown.length} of {rows.length} · lower position is better · ▲ is places gained
-        {searchConsole ? ' · Search Console positions are averages over the period, so they can be fractional' : ''}
+        Showing {shown.length} of {rows.length} · Google shows 10 results a page, so position 32 is page 4, 2nd result · lower is better · ▲ is places gained
+        {searchConsole ? ' · Search Console positions are averages over the period (28.9 ≈ 29: page 3, 9th)' : ''}
       </p>
     </>
   );

@@ -10,6 +10,7 @@ import type { CityKeyword, CitySerp } from '@/lib/kleza/city-serp';
 import { citySerpSummary } from '@/lib/kleza/city-serp';
 import type { Metric } from '@/lib/kleza/metrics';
 import { CheckNowButton } from './CheckNowButton';
+import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
@@ -85,6 +86,8 @@ export function SearchRankings({
   const keywordNames = [...new Set(serp.rows.map((r) => r.keyword))];
   const cities = [...new Set(serp.rows.map((r) => r.location))];
   const cell = (location: string, keyword: string) => serp.rows.find((r) => r.location === location && r.keyword === keyword);
+  const half = Math.ceil(cities.length / 2);
+  const halves = cities.length > 12 && keywordNames.length <= 5 ? [cities.slice(0, half), cities.slice(half)] : [cities];
   const perKeyword = keywordNames.map((keyword) => {
     const rows = serp.rows.filter((r) => r.keyword === keyword);
     const found = rows.filter((r) => r.positions[s.latest] != null);
@@ -135,7 +138,10 @@ export function SearchRankings({
                     {k.found} of {k.cities} cities
                   </td>
                   <td className="num">{k.top3}</td>
-                  <td className="num">{k.avg == null ? '—' : k.avg.toFixed(1)}</td>
+                  <td className="num">
+                    {k.avg == null ? '—' : k.avg.toFixed(1)}
+                    {k.avg != null && <span className="pos-spot">{pageSpot(k.avg)}</span>}
+                  </td>
                   <td className="muted">{k.page ?? '—'}</td>
                 </tr>
               ))}
@@ -145,43 +151,154 @@ export function SearchRankings({
       </KzCard>
 
       <KzCard title="Position in every city" sub={`Where ${domain} comes up for each keyword · hover a number for the page that ranks · change against ${was}`}>
-        <div className="tbl-wrap">
-          <table className="tbl lr-grid">
-            <thead>
-              <tr>
-                <th>City</th>
-                {keywordNames.map((k) => (
-                  <th key={k} className="num">
-                    {k}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {cities.map((location) => (
-                <tr key={location}>
-                  <td>{location}</td>
-                  {keywordNames.map((keyword) => {
-                    const r = cell(location, keyword);
-                    const now = r?.positions[s.latest] ?? null;
-                    const move = posMove(now, s.prev >= 0 ? r?.positions[s.prev] ?? null : undefined);
-                    return (
-                      <td key={keyword} className="num" title={r?.url ? `${pathOf(r.url)} · ${r.url}` : now == null ? 'Not in the top 30' : undefined}>
-                        <span className={`lr-pos ${posTone(now)}`}>{now ?? '—'}</span>
-                        {move && <span className={`lr-move ${move.tone}`}>{move.text}</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* Two tables side by side on a wide screen, so 30 cities need no long scroll. */}
+        <div className={`lr-split${halves.length > 1 ? ' n2' : ''}`}>
+          {halves.map((group, i) => (
+            <div key={i} className="tbl-wrap">
+              <table className="tbl lr-grid">
+                <thead>
+                  <tr>
+                    <th>City</th>
+                    {keywordNames.map((k) => (
+                      <th key={k} className="num">
+                        {k}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.map((location) => (
+                    <tr key={location}>
+                      <td>{location}</td>
+                      {keywordNames.map((keyword) => {
+                        const r = cell(location, keyword);
+                        const now = r?.positions[s.latest] ?? null;
+                        const move = posMove(now, s.prev >= 0 ? r?.positions[s.prev] ?? null : undefined);
+                        return (
+                          <td key={keyword} className="num" title={now == null ? 'Not in the top 30' : [pageSpotLong(now), r?.url].filter(Boolean).join(' · ')}>
+                            <span className={`lr-pos ${posTone(now)}`}>{now ?? '—'}</span>
+                            {move && <span className={`lr-move ${move.tone}`}>{move.text}</span>}
+                            {now != null && <span className="pos-spot">{pageSpot(now)}</span>}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
         </div>
         <p className="sh-legend">
           <span className="lr-pos p-top">1–3</span> top 3 <span className="lr-pos p-page1">4–10</span> first page <span className="lr-pos p-far">11+</span> past page 1{' '}
-          <span className="lr-pos p-none">—</span> not in the top 30
+          <span className="lr-pos p-none">—</span> not in the top 30 · 10 results a page, so 32 is page 4, 2nd result
         </p>
       </KzCard>
     </div>
+  );
+}
+
+/**
+ * Local Rankings · Locations, from the Google search check: every city with
+ * how many of its keywords come up, in the top 3 and on page 1, and their
+ * average position against the check before. Cities not checked yet are
+ * listed with the check button.
+ */
+export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySerp; keywords: CityKeyword[]; domain: string; ready: boolean }) {
+  const s = citySerpSummary(serp);
+  const cities = [...new Set([...keywords.map((k) => k.location), ...serp.rows.map((r) => r.location)])];
+  const avg = (list: number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
+  const rows = cities
+    .map((location) => {
+      const own = serp.rows.filter((r) => r.location === location);
+      const now = s ? own.map((r) => r.positions[s.latest]).filter((p): p is number => p != null) : [];
+      const before = s && s.prev >= 0 ? own.map((r) => r.positions[s.prev]).filter((p): p is number => p != null) : [];
+      return {
+        location,
+        keywords: Math.max(own.length, keywords.filter((k) => k.location === location).length),
+        checked: Boolean(s && own.length),
+        found: now.length,
+        top3: now.filter((p) => p <= 3).length,
+        top10: now.filter((p) => p <= 10).length,
+        average: avg(now),
+        prevAverage: s && s.prev >= 0 ? avg(before) : undefined,
+      };
+    })
+    // Best average first; cities with nothing found, then unchecked ones, last.
+    .sort((a, b) => Number(!a.checked) - Number(!b.checked) || (a.average ?? 999) - (b.average ?? 999) || a.location.localeCompare(b.location));
+
+  const button = (
+    <CheckNowButton
+      domain={domain}
+      count={keywords.length}
+      disabled={!ready || !keywords.length}
+      reason={!ready ? 'Add the Serper API key in Settings first.' : !keywords.length ? 'Add keywords in Settings (Location | Keyword) first.' : undefined}
+    />
+  );
+  const latestDay = s ? serp.scans[s.latest] : null;
+  const prevDay = s && s.prev >= 0 ? serp.scans[s.prev] : null;
+
+  return (
+    <KzCard
+      title="Location comparison"
+      sub={
+        latestDay
+          ? `${cities.length} cities · Google search, checked ${day(latestDay)}${prevDay ? ` against ${day(prevDay)}` : ''} · best average first`
+          : `${cities.length} cities · not checked on Google search yet`
+      }
+      right={button}
+    >
+      <div className="tbl-wrap" style={{ maxHeight: 560, overflow: 'auto' }}>
+        <table className="tbl">
+          <thead>
+            <tr>
+              <th>City</th>
+              <th className="num">Keywords</th>
+              <th className="num">Found in top 30</th>
+              <th className="num">Top 3</th>
+              <th className="num">Top 10</th>
+              <th className="num">Avg. position</th>
+              <th className="num">Prev. avg.</th>
+              <th className="num">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => {
+              const change = r.average != null && r.prevAverage != null ? r.prevAverage - r.average : null;
+              return (
+                <tr key={r.location}>
+                  <td>
+                    <b>{r.location}</b>
+                  </td>
+                  <td className="num">{r.keywords}</td>
+                  <td className="num">{r.checked ? `${r.found} of ${r.keywords}` : '—'}</td>
+                  <td className="num">{r.checked ? r.top3 : '—'}</td>
+                  <td className="num">{r.checked ? r.top10 : '—'}</td>
+                  <td className="num">
+                    {r.average == null ? '—' : <span className={`lr-pos ${posTone(Math.round(r.average))}`}>{r.average.toFixed(1)}</span>}
+                    {r.average != null && <span className="pos-spot">{pageSpot(r.average)}</span>}
+                  </td>
+                  <td className="num">{r.prevAverage == null ? '—' : r.prevAverage.toFixed(1)}</td>
+                  <td className="num">
+                    {change == null || Math.abs(change) < 0.05 ? (
+                      '—'
+                    ) : (
+                      <span className={`lr-move ${change > 0 ? 'good' : 'bad'}`}>
+                        {change > 0 ? '▲' : '▼'} {Math.abs(change).toFixed(1)}
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="foot-note" style={{ margin: '10px 0 0' }}>
+        {s
+          ? 'Averages cover keywords found in the top 30 only; ▲ means the city climbed (a lower number). “Found in” counts keywords where the website came up. Google shows 10 results a page, so 32 is page 4, 2nd result.'
+          : `“Check now” searches each keyword on Google from its city and fills in where ${domain} comes up.`}
+      </p>
+    </KzCard>
   );
 }

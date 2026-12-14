@@ -93,16 +93,72 @@ async function lookUp(k: CityKeyword, domain: string) {
   }
 }
 
-const running = new Map<string, Promise<CitySerp>>();
+/** Where a client's check has got to, for the "Check now" button to follow it (and pick it up again after the screen is left). */
+export type CitySerpProgress = {
+  running: boolean;
+  /** Keywords to look up, and how many have been (found, not found or failed). */
+  total: number;
+  done: number;
+  failed: number;
+  startedAt: string;
+  /** Seconds the rest should take, from the pace so far. */
+  secondsLeft: number | null;
+  finishedAt?: string;
+  /** When it finished: keywords checked, or why the check failed. */
+  checked?: number;
+  error?: string;
+};
 
-/** Checks every city keyword now and saves the day's column. One check per client at a time. */
+type Job = { promise?: Promise<CitySerp>; started: number; total: number; done: number; failed: number; finished?: number; checked?: number; error?: string };
+
+/** Kept on globalThis so every route module, and a reloaded one in dev, sees the same jobs. */
+const jobs: Map<string, Job> = ((globalThis as { __kzCitySerpJobs?: Map<string, Job> }).__kzCitySerpJobs ??= new Map());
+
+/** A finished check is reported for this long, so a screen opened after it ended still hears how it went. */
+const REPORT_FOR_MS = 10 * 60_000;
+/** Pace assumed until a few lookups are in: about a minute for 120 keywords. */
+const SECONDS_PER_KEYWORD = 0.5;
+
+/** The client's running check, or the one that ended in the last ten minutes; null when there is neither. */
+export function citySerpProgress(domain: string): CitySerpProgress | null {
+  const job = jobs.get(domain);
+  if (!job || (job.finished && Date.now() - job.finished > REPORT_FOR_MS)) return null;
+  const elapsed = (Date.now() - job.started) / 1000;
+  const left = job.total - job.done;
+  const pace = job.done >= AT_ONCE ? elapsed / job.done : SECONDS_PER_KEYWORD;
+  return {
+    running: !job.finished,
+    total: job.total,
+    done: job.done,
+    failed: job.failed,
+    startedAt: new Date(job.started).toISOString(),
+    secondsLeft: job.finished ? 0 : job.total ? Math.max(0, Math.round(job.done >= AT_ONCE ? pace * left : SECONDS_PER_KEYWORD * job.total - elapsed)) : null,
+    ...(job.finished ? { finishedAt: new Date(job.finished).toISOString(), checked: job.checked, error: job.error } : {}),
+  };
+}
+
+/** Why a check cannot start for this client, or null when it can. */
+export async function citySerpBlocked(domain: string): Promise<string | null> {
+  if (!serperConfigured()) return 'Google rank checks need a Serper API key. Add it in Settings → Serper API key.';
+  if (!(await cityKeywords(domain)).keywords.length) return 'There are no city keywords to check: add them in Settings (Location | Keyword) or import the workbook’s SERP tab.';
+  return null;
+}
+
+/**
+ * Checks every city keyword now and saves the day's column. One check per
+ * client at a time: a second call joins the running one. The check runs on
+ * the server to the end whether or not anyone is still waiting on it.
+ */
 export function runCitySerp(domain: string): Promise<CitySerp> {
-  const busy = running.get(domain);
-  if (busy) return busy;
+  const busy = jobs.get(domain);
+  if (busy?.promise && !busy.finished) return busy.promise;
+  const state: Job = { started: Date.now(), total: 0, done: 0, failed: 0 };
+  jobs.set(domain, state);
   const job = (async () => {
-    if (!serperConfigured()) throw new Error('Google rank checks need a Serper API key. Add it in Settings → Serper API key.');
+    const blocked = await citySerpBlocked(domain);
+    if (blocked) throw new Error(blocked);
     const { keywords } = await cityKeywords(domain);
-    if (!keywords.length) throw new Error('There are no city keywords to check: add them in Settings (Location | Keyword) or import the workbook’s SERP tab.');
+    state.total = keywords.length;
 
     const found: ({ position: number | null; url?: string } | null)[] = new Array(keywords.length).fill(null);
     const failed: NonNullable<CitySerp['last']>['failed'] = [];
@@ -117,9 +173,11 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Lookup failed.';
             failed.push({ ...keywords[i], message });
+            state.failed++;
             // A rejected key or an empty quota fails every lookup the same way: stop rather than spend the rest.
             if (/rejected|quota/i.test(message)) quota = true;
           }
+          state.done++;
         }
       }),
     );
@@ -151,8 +209,17 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
     };
     await writeJson(citySerpPath(domain), result);
     return result;
-  })().finally(() => running.delete(domain));
-  running.set(domain, job);
+  })().then(
+    (result) => {
+      Object.assign(state, { finished: Date.now(), checked: result.last?.checked ?? 0 });
+      return result;
+    },
+    (error) => {
+      Object.assign(state, { finished: Date.now(), error: error instanceof Error ? error.message : 'The check failed.' });
+      throw error;
+    },
+  );
+  state.promise = job;
   return job;
 }
 

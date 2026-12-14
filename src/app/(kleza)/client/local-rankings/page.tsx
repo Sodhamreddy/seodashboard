@@ -13,7 +13,7 @@ import type { Metric } from '@/lib/kleza/metrics';
 import { periodQuery } from '@/lib/kleza/period';
 import { ImportedRankings } from './ImportedRankings';
 import { RankingsTable } from './RankingsTable';
-import { SearchRankings } from './SearchRankings';
+import { CityLocations, SearchRankings } from './SearchRankings';
 import { cityKeywords, loadCitySerp } from '@/lib/kleza/city-serp';
 import { serperConfigured } from '@/lib/free-serp';
 import { byKeyword, byLocation, formatPos, loadRankings, shortDay, summarize, type RankRow, type Rankings } from './rankings';
@@ -431,12 +431,10 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         Averages cover ranking keywords only; ▲ on position means it climbed (a lower number).
       </p>
     </KzCard>
-  ) : (
-    <KzNotConnected title="Search Console does not split rankings by location" action={{ href: '/serp', label: 'Open Rank Checks' }}>
-      Its positions are one average across every searcher. Add tracked keywords as “Location | Keyword” lines in Settings and run them from Rank
-      Checks to compare cities.
-    </KzNotConnected>
-  );
+  ) : cityList.keywords.length || citySerp.scans.length ? (
+    // Search Console has one average across every searcher; the Google search check has each city.
+    <CityLocations serp={citySerp} keywords={cityList.keywords} domain={ctx.domain} ready={serperConfigured()} />
+  ) : null;
 
   return (
     <>
@@ -454,7 +452,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
           ...(searchView ? ['Google search'] : []),
           'Summary',
           'Keywords',
-          'Locations',
+          ...(locationView ? ['Locations'] : []),
           ...(cityView && !cityFirst ? ['City keywords'] : []),
         ]}
         panels={[
@@ -462,7 +460,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
           ...(searchView ? [searchView] : []),
           summary,
           keywordView,
-          locationView,
+          ...(locationView ? [locationView] : []),
           ...(cityView && !cityFirst ? [cityView] : []),
         ]}
       />

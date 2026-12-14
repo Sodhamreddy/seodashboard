@@ -1,21 +1,87 @@
 'use client';
 
 /**
- * "Check now": runs every city keyword through Google search (Serper) on the
- * server, then reloads the screen with the new positions. A check of 120
- * keywords takes about a minute.
+ * "Check now": starts a check of every city keyword on Google search
+ * (Serper). The check runs on the server, so leaving this tab or screen does
+ * not stop it: the button asks the server where it has got to when it
+ * appears, follows it with a count of keywords done and a countdown, and
+ * reloads the screen with the new positions when it ends.
  */
 import { useRouter } from 'next/navigation';
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
+import type { CitySerpProgress } from '@/lib/kleza/city-serp';
+
+/** How often a running check is asked about. */
+const POLL_MS = 2000;
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 export function CheckNowButton({ domain, count, disabled, reason }: { domain: string; count: number; disabled?: boolean; reason?: string }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<CitySerpProgress | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [starting, setStarting] = useState(false);
+  /** When the last answer came, so the countdown runs down between polls. */
+  const [heardAt, setHeardAt] = useState(0);
+  const [now, setNow] = useState(() => Date.now());
   const [, startTransition] = useTransition();
+  const following = useRef(false);
+
+  const hear = useCallback(
+    (next: CitySerpProgress | null, fresh: boolean) => {
+      setHeardAt(Date.now());
+      if (next?.running) {
+        following.current = true;
+        setProgress(next);
+        return;
+      }
+      setProgress(null);
+      // Only a check this button watched end is reported; one that ended before the screen opened is already on it.
+      if (!fresh || !following.current) return;
+      following.current = false;
+      if (next?.error) {
+        setMessage({ text: next.error, bad: true });
+        return;
+      }
+      setMessage({ text: `Checked ${next?.checked ?? 0} keywords${next?.failed ? `; ${next.failed} could not be checked` : ''}.` });
+      startTransition(() => router.refresh());
+    },
+    [router],
+  );
+
+  // On arrival: is a check for this client already running (started here earlier, or by someone else)?
+  useEffect(() => {
+    let live = true;
+    following.current = false;
+    setProgress(null);
+    fetch(`/api/kleza/rankings/check?client=${encodeURIComponent(domain)}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((body: { progress?: CitySerpProgress | null }) => live && hear(body.progress ?? null, false))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [domain, hear]);
+
+  // While one runs: ask every two seconds, and tick the countdown every second.
+  const running = Boolean(progress?.running);
+  useEffect(() => {
+    if (!running) return;
+    const poll = setInterval(() => {
+      fetch(`/api/kleza/rankings/check?client=${encodeURIComponent(domain)}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((body: { progress?: CitySerpProgress | null }) => hear(body.progress ?? null, true))
+        .catch(() => undefined);
+    }, POLL_MS);
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearInterval(poll);
+      clearInterval(tick);
+    };
+  }, [running, domain, hear]);
 
   async function run() {
-    setBusy(true);
+    setStarting(true);
     setMessage(null);
     try {
       const response = await fetch('/api/kleza/rankings/check', {
@@ -23,16 +89,22 @@ export function CheckNowButton({ domain, count, disabled, reason }: { domain: st
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ client: domain }),
       });
-      const body = (await response.json().catch(() => null)) as { error?: string; checked?: number; failed?: number } | null;
-      if (!response.ok) throw new Error(body?.error ?? `The check failed (${response.status}).`);
-      setMessage({ text: `Checked ${body?.checked ?? 0} keywords${body?.failed ? `; ${body.failed} could not be checked` : ''}.` });
-      startTransition(() => router.refresh());
+      const body = (await response.json().catch(() => null)) as { error?: string; progress?: CitySerpProgress | null } | null;
+      if (!response.ok) throw new Error(body?.error ?? `The check could not start (${response.status}).`);
+      following.current = true;
+      setNow(Date.now());
+      hear(body?.progress ?? null, true);
     } catch (error) {
-      setMessage({ text: error instanceof Error ? error.message : 'The check failed.', bad: true });
+      setMessage({ text: error instanceof Error ? error.message : 'The check could not start.', bad: true });
     } finally {
-      setBusy(false);
+      setStarting(false);
     }
   }
+
+  const total = progress?.total || count;
+  const done = progress?.done ?? 0;
+  const left = progress?.secondsLeft == null ? null : Math.max(0, progress.secondsLeft - Math.floor((now - heardAt) / 1000));
+  const busy = starting || running;
 
   return (
     <div className="lr-check">
@@ -40,12 +112,23 @@ export function CheckNowButton({ domain, count, disabled, reason }: { domain: st
         {busy ? (
           <>
             <span className="kz-spin" aria-hidden="true" style={{ width: 14, height: 14, borderWidth: 2 }} />
-            Checking {count} keywords… about a minute
+            {running ? `Checking… ${done} of ${total}` : 'Starting the check…'}
           </>
         ) : (
           `Check ${count} keywords now`
         )}
       </button>
+      {running ? (
+        <span className="lr-progress" role="status" aria-live="polite">
+          <span className="lr-bar" aria-hidden="true">
+            <span style={{ width: `${total ? Math.round((done / total) * 100) : 0}%` }} />
+          </span>
+          <span className="muted">
+            {left == null ? 'Working out the time left…' : left > 0 ? `About ${clock(left)} left` : 'Finishing…'}
+            {progress?.failed ? ` · ${progress.failed} could not be checked` : ''} · keeps running if you leave this page
+          </span>
+        </span>
+      ) : null}
       {disabled && reason ? <span className="muted">{reason}</span> : null}
       {message ? <span className={message.bad ? 'bad' : 'muted'}>{message.text}</span> : null}
     </div>
