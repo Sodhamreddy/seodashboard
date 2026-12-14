@@ -84,7 +84,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
     <SearchRankings serp={history} keywords={cityList.keywords} from={cityList.from} domain={ctx.domain} ready={serperConfigured()} />
   ) : null;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
-  const cityView = imported.serp ? <ImportedRankings view={imported} period={period} domain={ctx.domain} /> : null;
+  const cityView = imported.serp ? <ImportedRankings view={imported} period={period} domain={ctx.domain} checks={history} /> : null;
   // The workbook's SERP tab, as the client was sent it, opens first when it has a scan for the month.
   const cityFirst = Boolean(imported.serp && cityRankingSummary(imported.serp, period));
   const cityNotes = imported.serp

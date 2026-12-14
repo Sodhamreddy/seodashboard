@@ -11,10 +11,22 @@ import { KzCard, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { cityRankingSummary, provenance } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import type { Period } from '@/lib/kleza/period';
+import type { CityHistory } from '@/lib/kleza/city-serp';
 
 const scanDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
-export function ImportedRankings({ view, period, domain }: { view: ImportedView; period: Period; domain: string }) {
+export function ImportedRankings({
+  view,
+  period,
+  domain,
+  checks,
+}: {
+  view: ImportedView;
+  period: Period;
+  domain: string;
+  /** The workbook's scans followed by the Google search checks: each check shows as a newer column. */
+  checks?: CityHistory | null;
+}) {
   const serp = view.serp;
   const importHref = `/admin/import?client=${encodeURIComponent(domain)}`;
   if (!serp?.rows.length) {
@@ -32,20 +44,23 @@ export function ImportedRankings({ view, period, domain }: { view: ImportedView;
       </KzNotConnected>
     );
   }
-  const after = serp.scans.filter((d) => d > period.month.to);
+  // With Google search checks, they are the newest columns, after the workbook's own scans.
+  const withChecks = checks && checks.origin.includes('google') ? checks : null;
+  const grid = withChecks ?? serp;
+  const after = grid.scans.filter((d) => d > period.month.to);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <KzCard
         title="Keyword rankings by city"
-        sub={`${serp.rows.length} keywords in ${s.locations} cities · newest scan first${after.length ? ` · * after ${period.month.label}` : ''}`}
+        sub={`${grid.rows.length} keywords in ${s.locations} cities · newest scan first${withChecks ? ', with the Google search checks' : ''}${after.length ? ` · * after ${period.month.label}` : ''}`}
       >
         <p className="lr-explain">
           <b>How to read it:</b> each number is where the website comes up on Google for that search. 1 is the first result, and Google shows 10 results a page, so{' '}
           <b>3</b> is page 1, 3rd result and <b>13</b> is page 2, 3rd. Lower is better. The workbook writes these as page.place (1.3, 2.3); the dashboard shows the
           same positions as plain numbers.
         </p>
-        <KzCityGrid serp={serp} upTo={period.month.to} />
+        <KzCityGrid serp={grid} upTo={period.month.to} origin={withChecks?.origin} />
         <KzCityLegend />
       </KzCard>
 

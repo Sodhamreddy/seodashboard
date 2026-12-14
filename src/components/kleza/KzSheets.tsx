@@ -400,7 +400,7 @@ const scanDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString
  * Every city's keywords at every scan, newest first, coloured as the workbook
  * does: each a plain Google position with its page and place under it.
  */
-export function KzCityGrid({ serp, upTo }: { serp: SerpImport; upTo: string }) {
+export function KzCityGrid({ serp, upTo, origin }: { serp: SerpImport; upTo: string; origin?: ('workbook' | 'google')[] }) {
   const order = serp.scans.map((_, i) => i).reverse();
   return (
     <div className="tbl-wrap">
@@ -412,6 +412,7 @@ export function KzCityGrid({ serp, upTo }: { serp: SerpImport; upTo: string }) {
               <th key={serp.scans[i] || i} className="num">
                 {scanDay(serp.scans[i])}
                 {serp.scans[i] > upTo ? '*' : ''}
+                {origin ? <span className="pos-spot">{origin[i] === 'google' ? 'Google search check' : 'Workbook'}</span> : null}
               </th>
             ))}
           </tr>
