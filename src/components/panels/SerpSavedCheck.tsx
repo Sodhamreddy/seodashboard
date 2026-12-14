@@ -117,7 +117,7 @@ export function SerpSavedCheck({
       {!configured && (
         <div className="mt-3">
           <Note tone="warning" icon="alert">
-            Google rank checks are not set up on the server yet.
+            Google rank checks need a Serper API key. Add it in Settings → Serper API key.
           </Note>
         </div>
       )}

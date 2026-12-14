@@ -54,7 +54,7 @@ export function SearchRankings({
   keywords: CityKeyword[];
   from: 'settings' | 'workbook' | null;
   domain: string;
-  /** SERPER_API_KEY is set on the server. */
+  /** A Serper key is saved in Settings or set on the server. */
   ready: boolean;
 }) {
   const listFrom = from === 'settings' ? 'the tracked keywords in Settings' : from === 'workbook' ? 'the city keywords in the imported workbook’s SERP tab' : 'no list yet';
@@ -63,7 +63,7 @@ export function SearchRankings({
       domain={domain}
       count={keywords.length}
       disabled={!ready || !keywords.length}
-      reason={!ready ? 'Rank checks need SERPER_API_KEY on the server.' : !keywords.length ? 'Add keywords in Settings (Location | Keyword) first.' : undefined}
+      reason={!ready ? 'Add the Serper API key in Settings first.' : !keywords.length ? 'Add keywords in Settings (Location | Keyword) first.' : undefined}
     />
   );
   const s = citySerpSummary(serp);

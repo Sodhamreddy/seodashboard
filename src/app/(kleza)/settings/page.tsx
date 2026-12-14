@@ -11,7 +11,9 @@ import { smtpSettings } from '@/lib/kleza/mailer';
 import { engineConfigured } from '@/lib/providers/aiVisibility';
 import { getConnection, googleRedirectUri, hasAnalyticsScope, hasBusinessScope } from '@/lib/providers/googleAuth';
 import { metaToken } from '@/lib/providers/meta';
+import { savedKeyInfo } from '@/lib/service-keys';
 import { ClientSetup } from './ClientSetup';
+import { SerperKey } from './SerperKey';
 
 export const metadata: Metadata = { title: 'Settings · Kleza Reports' };
 export const dynamic = 'force-dynamic';
@@ -75,6 +77,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
     },
   ];
 
+  const serperSaved = savedKeyInfo('serper');
   const ads = googleAdsConfig();
   const services = [
     { label: 'Google sign-in', ready: google.configurable, note: 'Connecting the Google account above' },
@@ -213,6 +216,10 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
           </ul>
         </KzCard>
       </div>
+
+      <KzCard title="Serper API key" sub="Google rank checks on Local Rankings and Rank Checks search Google through Serper.">
+        <SerperKey saved={serperSaved} fromEnv={!!process.env.SERPER_API_KEY?.trim()} />
+      </KzCard>
     </>
   );
 }

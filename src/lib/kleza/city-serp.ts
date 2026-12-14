@@ -100,7 +100,7 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
   const busy = running.get(domain);
   if (busy) return busy;
   const job = (async () => {
-    if (!serperConfigured()) throw new Error('Google rank checks are not set up on the server: SERPER_API_KEY is missing.');
+    if (!serperConfigured()) throw new Error('Google rank checks need a Serper API key. Add it in Settings → Serper API key.');
     const { keywords } = await cityKeywords(domain);
     if (!keywords.length) throw new Error('There are no city keywords to check: add them in Settings (Location | Keyword) or import the workbook’s SERP tab.');
 

@@ -15,6 +15,8 @@
  * are free. One key, one request, accurate Google positions.
  */
 
+import { savedKey } from './service-keys';
+
 const TIMEOUT_MS = 12_000;
 /** Serper's search endpoint. SERPER_ENDPOINT points it at a stand-in for tests; leave it unset. */
 const ENDPOINT = process.env.SERPER_ENDPOINT?.trim() || 'https://google.serper.dev/search';
@@ -28,8 +30,13 @@ export type FreeSerpMatch = {
   inLocalPack?: boolean;
 };
 
+/** The key pasted in Settings, else SERPER_API_KEY from the server's env. */
+export function serperKey() {
+  return savedKey('serper') || process.env.SERPER_API_KEY?.trim() || '';
+}
+
 export function serperConfigured() {
-  return Boolean(process.env.SERPER_API_KEY?.trim());
+  return Boolean(serperKey());
 }
 
 function bareHost(value: string) {
@@ -73,9 +80,9 @@ export async function checkGoogleRank(
   domain: string,
   options: { country?: string; location?: string; pages?: number } = {},
 ): Promise<FreeSerpMatch> {
-  const apiKey = process.env.SERPER_API_KEY?.trim();
+  const apiKey = serperKey();
   if (!apiKey) {
-    throw new Error('Rank checks need a Google SERP key. Set SERPER_API_KEY in the environment.');
+    throw new Error('Rank checks need a Serper API key. Add it in Settings → Serper API key.');
   }
 
   let seen = 0;
@@ -97,7 +104,7 @@ export async function checkGoogleRank(
     });
 
     if (response.status === 401 || response.status === 403) {
-      throw new Error('The Google SERP key was rejected. Check SERPER_API_KEY.');
+      throw new Error('The Serper API key was rejected. Check it in Settings → Serper API key.');
     }
     if (response.status === 429) {
       throw new Error('Google SERP quota reached for now. Try again later.');

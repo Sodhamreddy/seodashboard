@@ -212,11 +212,26 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
 
   async function uploadCsv(file: File) {
     if (!draft) return;
-    const uploaded = parseKeywordCsv(await file.text());
+    let uploaded;
+    if (/\.xlsx$/i.test(file.name)) {
+      // A monthly workbook: the server reads its SERP tab (location × keyword).
+      const form = new FormData();
+      form.append('file', file);
+      const response = await fetch('/api/kleza/keywords/from-workbook', { method: 'POST', body: form }).catch(() => null);
+      const data = (await response?.json().catch(() => ({}))) as { error?: string; keywords?: { location: string; keyword: string }[] };
+      if (!response?.ok || !data.keywords) {
+        setError(data.error ?? 'Could not read that workbook. Try again.');
+        return;
+      }
+      uploaded = data.keywords;
+    } else {
+      uploaded = parseKeywordCsv(await file.text());
+    }
     if (!uploaded.length) {
-      setError('That CSV has no rows with a keyword in them.');
+      setError('That file has no rows with a keyword in them.');
       return;
     }
+    setError('');
     // Added to what is typed, then rewritten so duplicates collapse.
     const merged = parseKeywordLines(`${draft.keywordText}\n${keywordsToText(uploaded)}`);
     edit('keywordText', keywordsToText(merged));
@@ -442,10 +457,10 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M12 16V4M7 9l5-5 5 5M5 20h14" />
                 </svg>
-                Upload CSV
+                Upload CSV or workbook
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   hidden
                   onChange={(e) => {
                     const file = e.target.files?.[0];
@@ -456,8 +471,8 @@ export function ClientSetup({ clients: initial, selected: initialSelected }: { c
               </label>
             </div>
             <p>
-              The SERP Agent checks these on Google. One per line as <b>Location | Keyword</b>; the location is optional. A CSV of
-              location, keyword rows adds to the list.
+              Google search on Local Rankings checks these, each searched from its city. One per line as <b>Location | Keyword</b>.
+              Upload the monthly workbook (.xlsx) to add every keyword in its SERP tab, or a CSV of location, keyword rows. Then save.
             </p>
             <textarea
               className="set-kw"
