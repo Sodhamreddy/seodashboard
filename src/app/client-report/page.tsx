@@ -4,13 +4,14 @@ import type { ReactNode } from 'react';
 import { AutoPrint } from './AutoPrint';
 import { ReportFocus } from './ReportFocus';
 import { KzPdfButton } from '@/components/kleza/KzPdfButton';
-import { KzCard } from '@/components/kleza/KzBlocks';
 import { loadClientContext, loadOverview, type OverviewData } from '@/lib/kleza/data';
-import { cityRankingSummary, gbpSum } from '@/lib/kleza/imported-metrics';
+import { SCREEN_HELP, metricHelp } from '@/lib/kleza/glossary';
+import { cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
+import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import type { ImportRef } from '@/lib/kleza/imports';
-import { campaignMonth, channelGrid, platformMonths } from '@/lib/kleza/sheets';
-import { KzCallLog, KzCampaignMonths, KzChannelGrid, KzCityLegend, KzCityPivot, KzYelpTable, monthSpan } from '@/components/kleza/KzSheets';
-import { isRange, periodQuery, resolvePeriod, spanLabel, type Month, type Period } from '@/lib/kleza/period';
+import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
+import { BarList, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
+import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
 import '@/components/kleza/kleza.css';
@@ -26,11 +27,13 @@ export async function generateMetadata({ searchParams }: { searchParams?: Search
 export const dynamic = 'force-dynamic';
 
 /**
- * The printable client report, laid out as the monthly workbook the client
- * is sent: one section per tab (Business Profile, Google Analytics, Google
- * Ads, Yelp Ads, social media, city rankings), each with the report month and
- * the two before it side by side, newest first, in plain tables. No charts,
- * summaries or appendix.
+ * The printable client report, made to be read by the client rather than a
+ * marketer: a cover with the month at a glance and a short brief, then one
+ * page per source (Business Profile, website, Google Ads, Yelp Ads, social
+ * media, rankings). Each page shows its main figures as big numbers with the
+ * change in words and the last three months as small bars, one breakdown
+ * chart, and plain sentences on what moved and whether that is good.
+ * On paper each page is one A4 landscape sheet (see report.css).
  *
  *   /client-report?client=<domain>&month=YYYY-MM&compare=YYYY-MM[&sections=a,b][&print=1]
  *   /client-report?id=<saved report id>[&print=1]
@@ -73,270 +76,308 @@ function columnsOf(period: Period): Month[] {
   return isRange(period.month) ? [period.month, period.compare] : [...period.trail].reverse();
 }
 
-const int = (value: number | null | undefined) => (value == null ? '—' : Math.round(value).toLocaleString('en-US'));
-const pct = (value: number | null | undefined) => (value == null ? '—' : `${value.toFixed(2)}%`);
-
-/** Green when up on the older column, red when down, as the workbook colours them. */
-function tone(now: number | null | undefined, before: number | null | undefined) {
-  if (now == null || before == null || now === before) return '';
-  return now > before ? 'sh-up' : 'sh-down';
-}
+/** The month before, as the tiles say it: "Oct", or a range's short label. */
+const prevName = (period: Period) => period.compare.short || period.compare.label;
 
 function NotConnected({ source, note }: { source: string; note?: string }) {
   return (
     <p className="rpt-nc" title={note}>
       <span className="pill gray">Not connected</span>
-      <span>{source} is not connected for this client, so this part of the report has no figures.</span>
+      <span>{source} is not connected for this client, so this page has no figures.</span>
     </p>
   );
 }
 
-/* ── Sections ────────────────────────────────────────────────────────── */
+/* ── Sections: one page each ─────────────────────────────────────────── */
 
-// Short headings, so four figures × three months fit across the page; the card names them in full.
-const GBP_FIELDS = [
-  { field: 'calls', label: 'Calls' },
-  { field: 'visits', label: 'Visits' },
-  { field: 'directions', label: 'Directions' },
-  { field: 'views', label: 'Views' },
-] as const;
+const SECTION_TITLE: Record<ReportSectionKey, { title: string; help: string; short: string }> = {
+  gbp: { title: 'Google Business Profile', help: SCREEN_HELP['Google Business Profile'], short: 'Calls, website visits and directions from the Google listing' },
+  channels: { title: 'Website visitors', help: SCREEN_HELP['Google Analytics'], short: 'How many people visited the website, and how they found it' },
+  ads: { title: 'Google Ads', help: SCREEN_HELP['Google Ads'], short: 'Clicks and enquiries from the paid Google ads, and their cost' },
+  yelp: { title: 'Yelp Ads', help: SCREEN_HELP['Yelp Ads'], short: 'Leads, calls and clicks from the Yelp ads, and their cost' },
+  social: { title: 'Social media', help: SCREEN_HELP['Social Media'], short: 'Who saw and engaged with the posts, and new followers' },
+  local: { title: 'Google search rankings', help: SCREEN_HELP['Local Rankings'], short: 'Where the business shows up in Google, city by city' },
+};
 
-const listingKey = (l: GbpLocation) => (l.store || l.name || l.address).trim().toLowerCase();
+/** A metric with its plain explanation, and without the source's name where the page already says it. */
+function fig(metric: Metric | undefined, drop?: RegExp): Fig | null {
+  if (!metric || metric.status !== 'live' || metric.value == null) return null;
+  const label = drop ? metric.label.replace(drop, '') : metric.label;
+  return { ...metric, label: label.charAt(0).toUpperCase() + label.slice(1), help: metricHelp(metric.key) };
+}
 
-function sectionsFor(data: OverviewData, columns: Month[]): Record<ReportSectionKey, () => ReactNode> {
+type Page = { tiles: Fig[]; more?: Fig[]; chart?: { title: string; sub?: string; body: ReactNode }; note?: ReactNode; extra?: string[] };
+
+function pagesFor(data: OverviewData, columns: Month[]): Record<ReportSectionKey, () => Page | null> {
   const { period } = data;
   const { month } = period;
   const imp = data.imported;
+  const byKey = new Map(data.metrics.map((m) => [m.key, m]));
+  const pick = (keys: string[], drop?: RegExp) => keys.map((k) => fig(byKey.get(k), drop)).filter(shown);
+  const was = prevName(period);
 
   return {
-    /* Business Profile: a row per listing, each month's figures across (the GMB Report tab). */
+    /* Business Profile: calls, website visits, directions and views, then the listings side by side. */
     gbp: () => {
-      const months = columns.filter((c) => imp.gbp[c.key]);
-      if (!months.length) return null;
-      const listings = new Map<string, GbpLocation>();
-      for (const c of months) for (const l of imp.gbp[c.key].locations) if (!listings.has(listingKey(l))) listings.set(listingKey(l), l);
-      // Directions and profile views exist only in Google's own figures.
-      const fields = GBP_FIELDS.filter(({ field }) => field === 'calls' || field === 'visits' || months.some((c) => imp.gbp[c.key].locations.some((l) => l[field] != null)));
-      const cell = (c: Month, id: string, field: (typeof GBP_FIELDS)[number]['field']) => imp.gbp[c.key]?.locations.find((l) => listingKey(l) === id)?.[field] ?? null;
-      const many = listings.size > 1;
-      return (
-        <KzCard
-          title="Google Business Profile"
-          sub={`Phone calls, website visits${fields.length > 2 ? ', direction requests and profile views' : ''} by listing · newest month first · green/red against the month before`}
-        >
-          <div className="tbl-wrap">
-            <table className="tbl sh-grid">
-              <thead>
-                <tr>
-                  <th rowSpan={2}>Store code</th>
-                  <th rowSpan={2} className="rpt-name">
-                    Business name
-                  </th>
-                  {months.map((c) => (
-                    <th key={c.key} colSpan={fields.length} className="sh-month">
-                      {monthSpan(c)}
-                    </th>
-                  ))}
-                </tr>
-                <tr>
-                  {months.flatMap((c) =>
-                    fields.map(({ field, label }, i) => (
-                      <th key={`${c.key}-${field}`} className={i === 0 ? 'num sh-first' : 'num'}>
-                        {label}
-                      </th>
-                    )),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {[...listings.entries()].map(([id, l]) => (
-                  <tr key={id}>
-                    <td>{l.store}</td>
-                    <td className="rpt-name">
-                      {l.name}
-                      {l.address && <div className="rpt-addr">{l.address}</div>}
-                    </td>
-                    {months.flatMap((c, mi) =>
-                      fields.map(({ field }, i) => {
-                        const now = cell(c, id, field);
-                        const before = months[mi + 1] ? cell(months[mi + 1], id, field) : null;
-                        return (
-                          <td key={`${c.key}-${field}`} className={`num ${i === 0 ? 'sh-first' : ''} ${tone(now, before)}`}>
-                            {int(now)}
-                          </td>
-                        );
-                      }),
-                    )}
-                  </tr>
-                ))}
-                {many && (
-                  <tr className="total">
-                    <td colSpan={2}>
-                      <b>Total</b>
-                    </td>
-                    {months.flatMap((c, mi) =>
-                      fields.map(({ field }, i) => {
-                        const now = gbpSum(imp.gbp[c.key], field);
-                        const before = months[mi + 1] ? gbpSum(imp.gbp[months[mi + 1].key], field) : null;
-                        return (
-                          <td key={`${c.key}-${field}`} className={`num ${i === 0 ? 'sh-first' : ''} ${tone(now, before)}`}>
-                            <b>{int(now)}</b>
-                          </td>
-                        );
-                      }),
-                    )}
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </KzCard>
-      );
+      if (!imp.gbp[month.key]) return null;
+      const g = gbpMetrics(imp, period);
+      const tiles = [g.calls, g.visits, g.directions, g.views].map((m) => fig(m, /^Business Profile /)).filter(shown);
+      if (!tiles.length) return null;
+      const listings = imp.gbp[month.key].locations;
+      const before = imp.gbp[period.compare.key]?.locations ?? [];
+      const key = (l: GbpLocation) => (l.store || l.name || l.address).trim().toLowerCase();
+      const chart =
+        listings.length > 1
+          ? {
+              title: 'Calls by listing',
+              sub: 'Each Google listing on its own',
+              body: (
+                <BarList
+                  format="int"
+                  prevLabel={was}
+                  rows={listings.map((l) => ({
+                    label: l.address ? `${l.name || l.store} · ${l.address}` : l.name || l.store,
+                    value: l.calls ?? 0,
+                    prev: before.find((b) => key(b) === key(l))?.calls ?? null,
+                  }))}
+                />
+              ),
+            }
+          : undefined;
+      const one = listings.length === 1 ? listings[0] : null;
+      return {
+        tiles,
+        more: [fig(g.actions, /^Business Profile /)].filter(shown),
+        chart,
+        extra: one ? [`These figures are for the listing “${one.name || one.store}”${one.address ? ` at ${one.address}` : ''}.`] : [],
+      };
     },
 
-    /* Google Analytics: channels × months (the Google Analysis tab). */
+    /* Website: visitors and visits, then where the visits came from. */
     channels: () => {
-      const grid = channelGrid(data.traffic, imp, period, columns);
-      if (!grid) {
-        return (
-          <KzCard title="Google Analytics" sub="Website traffic by channel">
-            {data.traffic.status !== 'live' ? (
+      if (!data.gaSource) {
+        return {
+          tiles: [],
+          note:
+            data.traffic.status !== 'live' ? (
               <NotConnected source="Google Analytics" note={data.traffic.note} />
             ) : (
-              <p className="rpt-nc">Google Analytics recorded no sessions for {month.label}.</p>
-            )}
-          </KzCard>
-        );
+              <p className="rpt-nc">Google Analytics recorded no visits for {month.label}.</p>
+            ),
+        };
       }
-      const sub =
-        grid.source === 'workbook'
-          ? 'Users, sessions, bounce and engagement rate by channel · newest month first · Total: users and sessions added up, rates averaged'
-          : 'Users, sessions, bounce and engagement rate by channel · newest month first · Total: the site’s unique users';
-      return (
-        <KzCard title="Google Analytics" sub={sub}>
-          <KzChannelGrid grid={grid} />
-        </KzCard>
-      );
+      const tiles = pick(['users', 'sessions', 'engagement', 'organic']);
+      const more = pick(['newUsers', 'pageviews', 'avgSession', 'bounce', 'direct', 'paid', 'socialSessions']);
+      const rows = data.channels.filter((c) => c.cur > 0 || (c.prev ?? 0) > 0);
+      return {
+        tiles,
+        more,
+        chart: rows.length
+          ? {
+              title: 'Where the visits came from',
+              sub: `Visits in ${month.label}, by how people arrived`,
+              body: <BarList format="int" prevLabel={was} rows={rows.map((c) => ({ label: c.channel, value: c.cur, prev: c.prev }))} />,
+            }
+          : undefined,
+      };
     },
 
-    /* Google Ads: each month's campaign table (the Google Ads tab). */
+    /* Google Ads: clicks, conversions and their cost, then the money by campaign. */
     ads: () => {
       const source = data.adsSource;
       if (!source) {
-        return (
-          <KzCard title="Google Ads" sub="Paid campaigns">
-            {data.ads.status !== 'live' ? <NotConnected source="Google Ads" note={data.ads.note} /> : <p className="rpt-nc">Google Ads returned no report for {month.label}.</p>}
-          </KzCard>
-        );
+        return {
+          tiles: [],
+          note:
+            data.ads.status !== 'live' ? (
+              <NotConnected source="Google Ads" note={data.ads.note} />
+            ) : (
+              <p className="rpt-nc">Google Ads returned no report for {month.label}.</p>
+            ),
+        };
       }
-      const tables = columns.map((c) => campaignMonth(data.ads, imp, c, source)).filter((t): t is NonNullable<typeof t> => t != null);
-      return (
-        <KzCard title="Google Ads" sub="Every campaign, newest month first · Total: campaigns added up">
-          {tables.length ? <KzCampaignMonths tables={tables} /> : <p className="rpt-nc">No campaign ran in {month.label}.</p>}
-        </KzCard>
-      );
+      const drop = /^Google Ads /;
+      const tiles = pick(['clicks', 'conversions', 'cpa', 'spend'], drop);
+      const more = pick(['impressions', 'ctr', 'cpc', 'adsCalls'], drop);
+      const table = campaignMonth(data.ads, imp, month, source);
+      const ran = (table?.campaigns ?? []).filter((c) => (c.cost ?? 0) > 0 || (c.clicks ?? 0) > 0);
+      const plural = (n: number | null, one: string) => `${formatValue(n ?? 0, 'dec')} ${one}${n === 1 ? '' : 's'}`;
+      return {
+        tiles,
+        more,
+        chart: ran.length
+          ? {
+              title: 'Spend by campaign',
+              sub: `What each campaign cost in ${month.label}, and what it brought`,
+              body: (
+                <BarList
+                  format="money2"
+                  max={6}
+                  rows={ran.map((c) => ({ label: c.name, value: c.cost ?? 0, note: `${plural(c.clicks, 'click')} · ${plural(c.conversions, 'conversion')}` }))}
+                />
+              ),
+            }
+          : undefined,
+      };
     },
 
-    /* Yelp Ads: the months as rows, then the month's calls (the Yelp Ads tab). */
+    /* Yelp Ads: leads, calls and clicks against the spend. */
     yelp: () => {
-      const rows = [...columns]
-        .reverse()
-        .filter((c) => imp.yelp[c.key])
-        .map((c) => ({ month: c, y: imp.yelp[c.key] }));
-      if (!rows.length) return null;
-      const calls = imp.yelpCalls[month.key];
-      return (
-        <KzCard title="Yelp Ads" sub="Yelp Ad Report · green/red against the month before">
-          <div className="rpt-stack">
-            <KzYelpTable rows={rows} />
-            {calls?.length ? <KzCallLog month={month} calls={calls} /> : null}
-          </div>
-        </KzCard>
-      );
+      if (!imp.yelp[month.key]) return null;
+      const y = yelpMetrics(imp, period);
+      const drop = /^Yelp /;
+      const tiles = [y.leads, y.calls, y.clicks, y.spend].map((m) => fig(m, drop)).filter(shown);
+      const more = [y.impressions, y.cpc, y.cpl, y.avgCall].map((m) => fig(m, drop)).filter(shown);
+      const calls = imp.yelpCalls[month.key]?.length ?? 0;
+      return { tiles, more, extra: calls ? [`${calls} call${calls === 1 ? ' was' : 's were'} logged from Yelp in ${month.label}.`] : [] };
     },
 
-    /* Social media: a row per platform, each month's figures across (the SM Insights tab). */
+    /* Social media: engagement and reach, then each platform's reach. */
     social: () => {
-      const platforms = platformMonths(data.social, imp, columns).filter((p) => columns.some((c) => p.byKey[c.key]));
-      if (!platforms.length) return null;
-      const months = columns.filter((c) => platforms.some((p) => p.byKey[c.key]));
-      const head = ['Reach', 'Engagements', 'Eng. rate', 'Followers'];
-      return (
-        <KzCard title="Social media" sub="By platform · newest month first · reach is views on Facebook (Meta) · green/red against the month before">
-          <div className="tbl-wrap">
-            <table className="tbl sh-grid">
-              <thead>
-                <tr>
-                  <th rowSpan={2}>Platform</th>
-                  {months.map((c) => (
-                    <th key={c.key} colSpan={head.length} className="sh-month">
-                      {monthSpan(c)}
-                    </th>
-                  ))}
-                </tr>
-                <tr>
-                  {months.flatMap((c) =>
-                    head.map((label, i) => (
-                      <th key={`${c.key}-${label}`} className={i === 0 ? 'num sh-first' : 'num'}>
-                        {label}
-                      </th>
-                    )),
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {platforms.map((p) => (
-                  <tr key={p.platform}>
-                    <td>
-                      <b>{p.platform}</b>
-                    </td>
-                    {months.flatMap((c, mi) => {
-                      const now = p.byKey[c.key];
-                      const before = months[mi + 1] ? p.byKey[months[mi + 1].key] : undefined;
-                      return [
-                        <td key={`${c.key}-r`} className={`num sh-first ${tone(now?.reach, before?.reach)}`}>
-                          {int(now?.reach)}
-                        </td>,
-                        <td key={`${c.key}-e`} className={`num ${tone(now?.engagements, before?.engagements)}`}>
-                          {int(now?.engagements)}
-                        </td>,
-                        <td key={`${c.key}-t`} className="num">
-                          {pct(now?.rate)}
-                        </td>,
-                        <td key={`${c.key}-f`} className="num">
-                          {int(now?.followers)}
-                        </td>,
-                      ];
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </KzCard>
-      );
+      const social = data.metrics.filter((m) => m.status === 'live' && /^Social|Facebook|Instagram|Meta/.test(m.source) && !['socialSessions'].includes(m.key));
+      const figs = social.map((m) => fig(m)).filter(shown);
+      const platforms = platformMonths(data.social, imp, columns).filter((p) => p.byKey[month.key]);
+      if (!figs.length && !platforms.length) return null;
+      const prevKey = period.compare.key;
+      return {
+        tiles: figs.slice(0, 4),
+        more: figs.slice(4, 9),
+        chart: platforms.length
+          ? {
+              title: 'People reached, by platform',
+              sub: 'How many people saw the posts on each platform (on Facebook, how many times)',
+              body: (
+                <BarList
+                  format="int"
+                  rows={platforms.map((p) => {
+                    const now = p.byKey[month.key];
+                    const before = p.byKey[prevKey];
+                    return {
+                      label: p.platform,
+                      value: now.reach ?? 0,
+                      note: `${formatValue(now.engagements ?? 0, 'int')} engagements${before?.reach != null ? ` · ${was}: ${formatValue(before.reach, 'int')}` : ''}`,
+                    };
+                  })}
+                />
+              ),
+            }
+          : undefined,
+      };
     },
 
-    /* City rankings: keyword positions city by city (the SERP tab). */
+    /* Rankings: the average position, keywords at the top, and city by city. */
     local: () => {
       const serp = imp.serp;
       const s = serp ? cityRankingSummary(serp, period) : null;
       if (!serp || !s) return null;
-      const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-      return (
-        <KzCard
-          title="City rankings"
-          sub={`Scan of ${day(serp.scans[s.latest])}${s.prev >= 0 ? ` against ${day(serp.scans[s.prev])}` : ''} · positions as recorded, lower is better`}
-        >
-          {/* The legend first, so it never lands alone on the page after a long table. */}
-          <div className="rpt-stack">
-            <KzCityLegend />
-            <KzCityPivot serp={serp} latest={s.latest} prev={s.prev} />
-          </div>
-        </KzCard>
-      );
+      const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+      const prevScan = s.prev >= 0 ? day(serp.scans[s.prev]) : '';
+      const ranked: Fig[] = [
+        {
+          key: 'position',
+          label: 'Average position',
+          value: s.average,
+          prev: s.prevAverage,
+          format: 'pos',
+          better: 'down',
+          help: 'Where the business shows up in Google, on average over every keyword and city. 1 is the top of the page, so lower is better.',
+        },
+        {
+          key: 'ones',
+          label: 'Keywords at number 1',
+          value: s.ones,
+          prev: s.prevOnes,
+          format: 'int',
+          better: 'up',
+          help: `Searches where the business is the very first result, out of ${s.tracked} tracked.`,
+        },
+        { key: 'improved', label: 'Keywords that climbed', value: s.improved, prev: null, noCompare: true, format: 'int', better: 'up', help: 'Searches where the business moved up the page since the last check.' },
+        { key: 'declined', label: 'Keywords that slipped', value: s.declined, prev: null, noCompare: true, format: 'int', better: 'down', help: 'Searches where the business moved down the page since the last check.' },
+      ];
+      const tiles = ranked.filter(shown);
+      // How high the business shows up: every tracked search in a position band.
+      const BANDS: { label: string; test: (p: number | null) => boolean }[] = [
+        { label: 'Number 1', test: (p) => p != null && p < 2 },
+        { label: 'Positions 2 – 3', test: (p) => p != null && p >= 2 && p <= 3 },
+        { label: 'Positions 4 – 10 (first page)', test: (p) => p != null && p > 3 && p <= 10 },
+        { label: 'Positions 11 – 20 (second page)', test: (p) => p != null && p > 10 && p <= 20 },
+        { label: 'Lower, or not found', test: (p) => p == null || p > 20 },
+      ];
+      const count = (scan: number, band: (typeof BANDS)[number]) => serp.rows.filter((r) => band.test(r.positions[scan])).length;
+      return {
+        tiles,
+        chart: {
+          title: 'How high the business shows up',
+          sub: `${s.tracked} searches across ${s.locations} cit${s.locations === 1 ? 'y' : 'ies'} · check of ${day(serp.scans[s.latest])}${prevScan ? `, with ${prevScan} beside it` : ''}`,
+          body: (
+            <BarList
+              format="int"
+              ordered
+              prevLabel={prevScan || undefined}
+              rows={BANDS.map((band) => ({ label: band.label, value: count(s.latest, band), prev: s.prev >= 0 ? count(s.prev, band) : null }))}
+            />
+          ),
+        },
+        extra: [`${s.unchanged} keyword${s.unchanged === 1 ? '' : 's'} kept the same place across ${s.locations} cit${s.locations === 1 ? 'y' : 'ies'}.`],
+      };
     },
   };
+}
+
+function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportSectionKey; page: Page; period: Period }) {
+  const { title, help } = SECTION_TITLE[keyName];
+  const was = prevName(period);
+  const hasSide = Boolean(page.chart || page.more?.length);
+  return (
+    <div className="vr-page" data-sec={keyName}>
+      <header className="vr-head">
+        <span className="vr-num">{String(n).padStart(2, '0')}</span>
+        <div>
+          <h2>{title}</h2>
+          <div className="vr-period">
+            {period.month.label} compared with {period.compare.label}
+          </div>
+        </div>
+      </header>
+      <p className="vr-intro">{help}</p>
+      {page.note}
+      {page.tiles.length > 0 && (
+        <div className={`vr-tiles n${Math.min(page.tiles.length, 4)}`}>
+          {page.tiles.map((t) => (
+            <Tile key={t.key} fig={t} prevLabel={was} />
+          ))}
+        </div>
+      )}
+      {page.chart && page.more?.length ? (
+        <div className="vr-strip">
+          {page.more.slice(0, 5).map((f) => (
+            <MiniStat key={f.key} fig={f} prevLabel={was} />
+          ))}
+        </div>
+      ) : null}
+      {(page.tiles.length > 0 || hasSide) && (
+        <div className={hasSide ? 'vr-split' : 'vr-split one'}>
+          {hasSide && (
+            <div className="vr-col">
+              {page.chart && (
+                <Panel title={page.chart.title} sub={page.chart.sub}>
+                  {page.chart.body}
+                </Panel>
+              )}
+              {!page.chart && page.more?.length ? (
+                <Panel title="More figures" sub={`${period.month.label}, with ${was} beside each`}>
+                  <MoreFigures figs={page.more} prevLabel={was} />
+                </Panel>
+              ) : null}
+            </div>
+          )}
+          <Panel title="What this means" className="vr-meaning">
+            <Means figs={[...page.tiles, ...(page.more ?? [])]} extra={page.extra} />
+          </Panel>
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The sources the report's figures came from, in one line. */
@@ -384,8 +425,13 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const { month, compare } = period;
   const prepared = longDate(entry?.createdAt ?? new Date().toISOString());
   const columns = columnsOf(period);
-  const render = sectionsFor(data, columns);
+  const build = pagesFor(data, columns);
+  const pages = sections
+    .map((key) => ({ key, page: build[key]() }))
+    .filter((p): p is { key: ReportSectionKey; page: Page } => p.page != null);
   const sources = sourcesLine(data);
+  const was = prevName(period);
+  const glance = data.kpis.map((m) => fig(m)).filter(shown);
 
   return (
     <div className={embed ? 'kz rpt-root rpt-embed' : 'kz rpt-root'}>
@@ -419,33 +465,88 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
       )}
 
       <article className="rpt-sheet">
-        <header className="rpt-head">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
-          <img className="rpt-logo" src="/brand/kleza-logo-white.png" alt="Kleza" width={133} height={30} />
-          <div className="rpt-head-main">
-            <h1>
-              {data.ctx.name} <span>· {isRange(month) ? 'Digital marketing report' : 'Monthly report'}</span>
-            </h1>
-            <div className="rpt-head-sub">
-              {isRange(month) ? `${month.label} against ${compare.label}` : `${month.label} · with ${spanLabel([...columns].reverse())}`} · {data.ctx.domain}
+        <div className="vr-page vr-cover" data-sec="cover">
+          <header className="vr-band">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+            <img className="rpt-logo" src="/brand/kleza-logo-white.png" alt="Kleza" width={133} height={30} />
+            <div className="vr-band-main">
+              <div className="vr-kicker">{isRange(month) ? 'Digital marketing report' : 'Monthly marketing report'}</div>
+              <h1>{data.ctx.name}</h1>
+              <div className="vr-band-sub">
+                {month.label} · compared with {compare.label}
+              </div>
             </div>
-          </div>
-          <div className="rpt-head-meta">
-            <span>Prepared {prepared}</span>
-            <span>kleza.io</span>
-          </div>
-        </header>
-        {sources && <p className="rpt-sourceline">Sources: {sources}</p>}
+            <div className="vr-band-meta">
+              <span>{data.ctx.domain}</span>
+              <span>Prepared {prepared}</span>
+            </div>
+          </header>
 
-        {sections.map((key) => {
-          const node = render[key]();
-          // Marked so the preview's side tabs can show one section on its own.
-          return node ? (
-            <div key={key} data-sec={key}>
-              {node}
+          {glance.length > 0 && (
+            <>
+              <h2 className="vr-h2">The month at a glance</h2>
+              <div className={`vr-tiles n${Math.min(glance.length, 5)}`}>
+                {glance.map((t) => (
+                  <Tile key={t.key} fig={t} prevLabel={was} />
+                ))}
+              </div>
+            </>
+          )}
+
+          <div className="vr-split">
+            <div className="vr-col">
+              <Panel title="In brief" className="vr-brief">
+                {data.brief.text && <p className="vr-brief-text">{data.brief.text}</p>}
+                <div className="vr-brief-lists">
+                  {data.brief.good.length > 0 && (
+                    <div>
+                      <h4 className="good">▲ Going well</h4>
+                      <ul>
+                        {data.brief.good.slice(0, 4).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {data.brief.watch.length > 0 && (
+                    <div>
+                      <h4 className="bad">▼ To watch</h4>
+                      <ul>
+                        {data.brief.watch.slice(0, 4).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              </Panel>
+              <p className="vr-how">
+                <b>How to read it:</b> each page shows this month’s number in large type, the change from {was} (
+                <span className="good">▲ better</span> or <span className="bad">▼ worse</span>), and the last three months as small bars, the darkest bar
+                being {month.short || month.label}.
+              </p>
+              {sources && <p className="rpt-sourceline">Sources: {sources}</p>}
             </div>
-          ) : null;
-        })}
+            <Panel title="In this report">
+              <ol className="vr-toc">
+                {pages.map(({ key }, i) => (
+                  <li key={key}>
+                    <span className="vr-num sm">{String(i + 1).padStart(2, '0')}</span>
+                    <div>
+                      <b>{SECTION_TITLE[key].title}</b>
+                      <span>{SECTION_TITLE[key].short}</span>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+
+            </Panel>
+          </div>
+        </div>
+
+        {pages.map(({ key, page }, i) => (
+          <SectionPage key={key} n={i + 1} keyName={key} page={page} period={period} />
+        ))}
 
         <p className="rpt-imprint">
           {data.ctx.name} · {month.label} · Prepared {prepared} by Kleza · kleza.io

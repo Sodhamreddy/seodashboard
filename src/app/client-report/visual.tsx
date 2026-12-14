@@ -1,0 +1,275 @@
+/**
+ * The building blocks of the visual client report: a big-number tile with
+ * its last three months as small bars, a bar list for "where did it come
+ * from" breakdowns, and plain sentences saying what moved and whether that is
+ * good. Server-rendered SVG and HTML only, so the PDF needs no script to draw.
+ */
+import type { ReactNode } from 'react';
+import { change, formatValue, type Metric } from '@/lib/kleza/metrics';
+
+/** A figure as the report shows it: a Metric, or one built for the report (rankings). */
+export type Fig = Pick<Metric, 'key' | 'label' | 'value' | 'prev' | 'format' | 'better'> & {
+  series?: (number | null)[];
+  seriesLabels?: string[];
+  help?: string;
+  /** A count with nothing to compare against (keywords that climbed). */
+  noCompare?: boolean;
+};
+
+export const shown = (m: Fig | null | undefined): m is Fig => m != null && m.value != null;
+
+const PROPER = /^(Google|Yelp|Business|Facebook|Instagram|LinkedIn|TikTok|YouTube|X|Meta|AI)\b/;
+const inSentence = (label: string) => (PROPER.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1));
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** "Up · better", "Down · worse", "Up" (spend): the change in words, so colour is never the only cue. */
+function verdict(m: Fig) {
+  const c = change(m);
+  if (!c) return null;
+  const amount = c.text.replace(/^[▲▼]\s*/, '');
+  const arrow = c.direction === 'up' ? '▲' : c.direction === 'down' ? '▼' : '■';
+  const word = c.tone === 'good' ? 'better' : c.tone === 'bad' ? 'worse' : null;
+  return { ...c, amount, arrow, word };
+}
+
+/** Three bars, oldest first, the report month dark and labelled. */
+function MiniBars({ fig }: { fig: Fig }) {
+  const values = fig.series ?? [];
+  const labels = fig.seriesLabels ?? [];
+  if (values.filter((v) => v != null).length < 2) return null;
+  const W = 200;
+  const H = 74;
+  const top = 16;
+  const base = H - 16;
+  const max = Math.max(...values.map((v) => v ?? 0), 0) || 1;
+  const slot = W / values.length;
+  const bar = Math.min(34, slot * 0.46);
+  return (
+    <svg className="vr-bars" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${fig.label}, last ${values.length} months`}>
+      <line x1="0" x2={W} y1={base} y2={base} className="vr-base" />
+      {values.map((v, i) => {
+        const x = slot * i + (slot - bar) / 2;
+        const h = v == null ? 0 : Math.max(2, ((base - top) * v) / max);
+        const y = base - h;
+        const last = i === values.length - 1;
+        const r = Math.min(4, h / 2, bar / 2);
+        return (
+          <g key={i}>
+            {v != null && (
+              <path
+                className={last ? 'vr-bar now' : 'vr-bar'}
+                d={`M${x},${base} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${base} Z`}
+              >
+                <title>{`${labels[i] ?? ''}: ${formatValue(v, fig.format)}`}</title>
+              </path>
+            )}
+            <text x={x + bar / 2} y={v == null ? base - 4 : y - 4} className={last ? 'vr-bv now' : 'vr-bv'} textAnchor="middle">
+              {formatValue(v, fig.format)}
+            </text>
+            <text x={x + bar / 2} y={H - 3} className="vr-bl" textAnchor="middle">
+              {labels[i] ?? ''}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/** A headline figure: name, big number, the change in words, what it was, its last months, and what it means. */
+export function Tile({ fig, prevLabel, bars = true, help = true }: { fig: Fig; prevLabel: string; bars?: boolean; help?: boolean }) {
+  const v = verdict(fig);
+  return (
+    <div className={`vr-tile ${v ? `t-${v.tone}` : ''}`}>
+      <div className="vr-tl">{fig.label}</div>
+      <div className="vr-tv">{formatValue(fig.value, fig.format)}</div>
+      <div className="vr-tc">
+        {v ? (
+          <>
+            <span className={`vr-chip ${v.tone}`}>
+              {v.arrow} {v.amount}
+            </span>
+            {v.word && <span className={`vr-word ${v.tone}`}>{v.word}</span>}
+          </>
+        ) : fig.noCompare ? null : (
+          <span className="vr-chip flat">no earlier month</span>
+        )}
+      </div>
+      {fig.prev != null && (
+        <div className="vr-tp">
+          {prevLabel}: {formatValue(fig.prev, fig.format)}
+        </div>
+      )}
+      {bars && <MiniBars fig={fig} />}
+      {help && fig.help && <p className="vr-th">{fig.help}</p>}
+    </div>
+  );
+}
+
+export type BarRow = { label: string; value: number; prev?: number | null; note?: string };
+
+/** Horizontal bars, largest first: the rows past `max` are added up as "Everything else". */
+export function BarList({
+  rows,
+  format,
+  max = 7,
+  prevLabel,
+  ordered = false,
+}: {
+  rows: BarRow[];
+  format: Fig['format'];
+  max?: number;
+  prevLabel?: string;
+  /** Keep the rows in the order given (position bands) instead of largest first. */
+  ordered?: boolean;
+}) {
+  const sorted = ordered ? rows : [...rows].sort((a, b) => b.value - a.value);
+  const head = sorted.slice(0, max);
+  const rest = sorted.slice(max);
+  if (rest.length) {
+    const prevs = rest.map((r) => r.prev).filter((p): p is number => p != null);
+    head.push({
+      label: `Everything else (${rest.length})`,
+      value: rest.reduce((a, r) => a + r.value, 0),
+      prev: prevs.length ? prevs.reduce((a, b) => a + b, 0) : null,
+    });
+  }
+  const top = Math.max(...head.map((r) => r.value), 0) || 1;
+  return (
+    <div className="vr-list">
+      {head.map((r) => (
+        <div key={r.label} className="vr-row">
+          <div className="vr-rl" title={r.label}>
+            {r.label}
+          </div>
+          <div className="vr-track">
+            <div className="vr-fill" style={{ width: r.value > 0 ? `${Math.max(1.5, (100 * r.value) / top)}%` : 0 }} />
+          </div>
+          <div className="vr-rv">{formatValue(r.value, format)}</div>
+          <div className="vr-rn">{r.note ?? (r.prev != null && prevLabel ? `${prevLabel}: ${formatValue(r.prev, format)}` : '')}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** One plain sentence on what a figure did and whether that is good. */
+export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat' } | null {
+  const v = verdict(fig);
+  if (!v || fig.prev == null) return null;
+  const name = capital(inSentence(fig.label));
+  const now = formatValue(fig.value, fig.format);
+  const before = formatValue(fig.prev, fig.format);
+  if (v.direction === 'flat') return { text: `${name} stayed the same at ${now}.`, tone: 'flat' };
+  const moved = v.direction === 'up' ? 'went up' : 'went down';
+  const tail =
+    v.tone === 'good'
+      ? fig.better === 'down'
+        ? ' Good news: lower is better here.'
+        : ' Good news.'
+      : v.tone === 'bad'
+        ? fig.better === 'down'
+          ? ' Worth watching: lower is better here.'
+          : ' Worth watching.'
+        : ' This follows the budget.';
+  const amount = v.amount === 'new' ? '' : ` (${v.amount})`;
+  return { text: `${name} ${moved} from ${before} to ${now}${amount}.${tail}`, tone: v.tone };
+}
+
+/** "What this means": the sentences for a page's figures, good news first. */
+export function Means({ figs, extra = [], max = 5 }: { figs: Fig[]; extra?: string[]; max?: number }) {
+  const order = { good: 0, flat: 1, bad: 2 } as const;
+  const lines = figs
+    .map((f) => sentence(f))
+    .filter((s): s is NonNullable<typeof s> => s != null)
+    .slice(0, max)
+    .sort((a, b) => order[a.tone] - order[b.tone]);
+  if (!lines.length && !extra.length) return null;
+  return (
+    <ul className="vr-means">
+      {lines.map((s) => (
+        <li key={s.text} className={s.tone}>
+          <span className="vr-dot" aria-hidden="true">
+            {s.tone === 'good' ? '▲' : s.tone === 'bad' ? '▼' : '•'}
+          </span>
+          {s.text}
+        </li>
+      ))}
+      {extra.map((text) => (
+        <li key={text} className="flat">
+          <span className="vr-dot" aria-hidden="true">
+            •
+          </span>
+          {text}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Smaller figures in a compact list: name, value, change in words. */
+export function MoreFigures({ figs, prevLabel }: { figs: Fig[]; prevLabel: string }) {
+  if (!figs.length) return null;
+  return (
+    <div className="vr-more">
+      {figs.map((f) => {
+        const v = verdict(f);
+        return (
+          <div key={f.key} className="vr-mrow">
+            <div className="vr-ml">
+              {f.label}
+              {f.help && <span className="vr-mh">{f.help}</span>}
+            </div>
+            <div className="vr-mv">{formatValue(f.value, f.format)}</div>
+            <div className="vr-mc">
+              {v ? (
+                <span className={`vr-chip ${v.tone}`}>
+                  {v.arrow} {v.amount}
+                </span>
+              ) : null}
+              {f.prev != null && (
+                <span className="vr-mp">
+                  {prevLabel}: {formatValue(f.prev, f.format)}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A titled panel on a page. */
+export function Panel({ title, sub, children, className = '' }: { title: string; sub?: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`vr-panel ${className}`}>
+      <h3>{title}</h3>
+      {sub && <p className="vr-psub">{sub}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** A small figure in one line of a strip: name, value, change. */
+export function MiniStat({ fig, prevLabel }: { fig: Fig; prevLabel: string }) {
+  const v = verdict(fig);
+  return (
+    <div className="vr-mini" title={fig.help}>
+      <div className="vr-ml">{fig.label}</div>
+      <div className="vr-mv">
+        {formatValue(fig.value, fig.format)}
+        {v && (
+          <span className={`vr-chip ${v.tone}`}>
+            {v.arrow} {v.amount}
+          </span>
+        )}
+      </div>
+      {fig.prev != null && (
+        <div className="vr-mp">
+          {prevLabel}: {formatValue(fig.prev, fig.format)}
+        </div>
+      )}
+    </div>
+  );
+}

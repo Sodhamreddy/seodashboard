@@ -17,14 +17,13 @@ import { monthOf, periodOf, type Period } from './period';
 /* ── Sections ────────────────────────────────────────────────────────── */
 
 export const REPORT_SECTIONS = [
-  // In the order the report prints them: the monthly workbook's tabs, each
-  // with the report month and the two before it side by side.
-  { key: 'gbp', label: 'Google Business Profile', hint: 'Phone calls and website visits by listing' },
-  { key: 'channels', label: 'Google Analytics', hint: 'Users, sessions, bounce and engagement rate by channel' },
-  { key: 'ads', label: 'Google Ads', hint: 'Every campaign, month by month' },
-  { key: 'yelp', label: 'Yelp Ads', hint: 'Impressions, clicks, spend, leads and calls' },
-  { key: 'social', label: 'Social media', hint: 'Reach, engagements and followers by platform' },
-  { key: 'local', label: 'City rankings', hint: 'Keyword positions city by city' },
+  // In the order the report prints them, one page each.
+  { key: 'gbp', label: 'Google Business Profile', hint: 'Calls, website visits and directions from the Google listing' },
+  { key: 'channels', label: 'Google Analytics', hint: 'Website visitors and where they came from' },
+  { key: 'ads', label: 'Google Ads', hint: 'Clicks, conversions and cost, with spend by campaign' },
+  { key: 'yelp', label: 'Yelp Ads', hint: 'Leads, calls, clicks and spend' },
+  { key: 'social', label: 'Social media', hint: 'Engagement, reach and followers by platform' },
+  { key: 'local', label: 'City rankings', hint: 'Where the business shows up in Google search' },
 ] as const;
 
 export type ReportSectionKey = (typeof REPORT_SECTIONS)[number]['key'];

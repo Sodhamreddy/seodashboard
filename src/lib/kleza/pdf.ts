@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import puppeteer from 'puppeteer-core';
+import puppeteer, { type Browser } from 'puppeteer-core';
 import { SESSION_COOKIE, createSessionToken } from '@/lib/auth';
 
 const CANDIDATES = [
@@ -95,13 +95,9 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
     );
   }
 
-  const browser = await puppeteer.launch({
-    executablePath,
-    headless: true,
-    args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'],
-  });
+  const browser = await sharedBrowser(executablePath);
+  const page = await browser.newPage();
   try {
-    const page = await browser.newPage();
     const url = new URL(path, printOrigin(origin));
     await page.setCookie({
       name: SESSION_COOKIE,
@@ -110,15 +106,19 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
       path: '/',
       httpOnly: true,
     });
-    await page.setViewport({ width: 1600, height: 1100 });
-    // The report loads every provider for the month; a cold cache takes a while.
-    const response = await page.goto(url.toString(), { waitUntil: 'networkidle0', timeout: 180_000 });
+    // The report is drawn on the server (its charts are SVG), so the page's
+    // scripts are not needed to print it: skipping them saves loading and
+    // running the app's JavaScript.
+    await page.setJavaScriptEnabled(false);
+    await page.setViewport({ width: 1400, height: 1000 });
+    // 'load' is when the HTML, styles, logo and fonts are in; the report loads
+    // every provider for the month first, and a cold cache takes a while.
+    const response = await page.goto(url.toString(), { waitUntil: 'load', timeout: 180_000 });
     if (!response || !response.ok()) {
       throw new Error(`The report page answered ${response?.status() ?? 'nothing'}.`);
     }
     await page.emulateMediaType('print');
     const pdf = await page.pdf({
-      // Landscape: the report sets three months of each table side by side.
       format: 'A4',
       landscape: true,
       printBackground: true,
@@ -129,6 +129,46 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
     });
     return Buffer.from(pdf);
   } finally {
-    await browser.close();
+    await page.close().catch(() => undefined);
   }
+}
+
+/*
+ * One browser for every PDF, started on the first and kept running: starting
+ * Chrome took a few seconds of every PDF. It is started again if it exits or
+ * crashes, and closed after a quiet spell so it holds no memory between uses.
+ */
+let browser: Promise<Browser> | null = null;
+let idle: ReturnType<typeof setTimeout> | null = null;
+const IDLE_MS = 10 * 60_000;
+
+async function sharedBrowser(executablePath: string): Promise<Browser> {
+  if (idle) clearTimeout(idle);
+  idle = setTimeout(() => {
+    const closing = browser;
+    browser = null;
+    void closing?.then((b) => b.close()).catch(() => undefined);
+  }, IDLE_MS);
+  idle.unref?.();
+  if (browser) {
+    const open = await browser.catch(() => null);
+    if (open?.connected) return open;
+    browser = null;
+  }
+  const starting = puppeteer.launch({
+    executablePath,
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu', '--font-render-hinting=none'],
+  });
+  browser = starting;
+  starting
+    .then((b) =>
+      b.on('disconnected', () => {
+        if (browser === starting) browser = null;
+      }),
+    )
+    .catch(() => {
+      if (browser === starting) browser = null;
+    });
+  return starting;
 }

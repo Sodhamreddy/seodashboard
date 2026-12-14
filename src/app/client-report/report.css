@@ -1,12 +1,12 @@
 /*
- * The printable client report (/client-report), laid out as the monthly
- * workbook: a slim header, then one table per tab. Layered on kleza.css: the
- * cards, tables and pills are the design's own; these rules add the page
- * frame, the header band and what changes on paper (A4 landscape, so three
- * months sit side by side without squeezing).
+ * The printable client report (/client-report): a cover page with the month
+ * at a glance, then one page per source: big numbers with their last three
+ * months as small bars, a breakdown chart and plain sentences on what moved.
+ * Each page is one A4 landscape sheet on paper; on screen the pages stack as
+ * white sheets. Layered on kleza.css.
  */
 
-.kz.rpt-root {background:#F6F7F9;min-height:100vh}
+.kz.rpt-root {background:#EEF1F5;min-height:100vh}
 
 /* Screen-only toolbar. */
 .kz .rpt-bar {position:sticky;top:0;z-index:10;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid #E2E8F0;padding:10px 20px}
@@ -19,65 +19,151 @@
 .kz .rpt-print button:hover {background:#F8FAFC}
 .kz .rpt-print button:disabled {opacity:.6;cursor:default}
 
-/* Wide: the tables set three months side by side, so the page uses the screen. */
-.kz .rpt-sheet {max-width:1600px;margin:20px auto 48px;padding:0 24px;display:flex;flex-direction:column;gap:14px}
+.kz .rpt-sheet {max-width:1120px;margin:24px auto 48px;padding:0 20px;display:flex;flex-direction:column;gap:22px}
 /* In the preview frame: as tall as the report, no more, so the frame can fit it. */
 .kz.rpt-root.rpt-embed {min-height:0;display:flow-root}
-.kz.rpt-embed .rpt-sheet {margin:0 auto;padding:16px 16px 20px}
+.kz.rpt-embed .rpt-sheet {margin:0 auto;padding:16px 16px 20px;gap:16px}
 
-/* Header band: logo, client and month, prepared date. */
-.kz .rpt-head {background:#0F172A;color:#fff;border-radius:12px;padding:14px 20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
 .kz .rpt-logo {display:block;height:26px;width:auto;flex:none}
-.kz .rpt-head-main {flex:1;min-width:0;border-left:1px solid #1E293B;padding-left:20px}
-.kz .rpt-head h1 {margin:0;font-size:22px;color:#fff;letter-spacing:-.01em}
-.kz .rpt-head h1 span {font-size:15px;font-weight:500;color:#CBD5E1}
-.kz .rpt-head-sub {margin-top:2px;font-size:13px;color:#CBD5E1}
-.kz .rpt-head-meta {display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:12px;color:#94A3B8}
-.kz .rpt-sourceline {margin:-4px 2px 0;font-size:12px;color:#64748B}
+.kz .rpt-nc {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 0;font-size:14px;color:#475569}
+.kz .rpt-sourceline {margin:0 2px;font-size:11px;line-height:1.45;color:#64748B}
+.kz .rpt-imprint {font-size:12px;color:#64748B;text-align:center;margin:0}
 
-/* "Not connected" lines: a reason, never a number. */
-.kz .rpt-nc {display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0;font-size:13.5px;color:#475569}
-.kz .rpt-stack {display:flex;flex-direction:column;gap:12px}
-.kz .rpt-addr {font-size:11.5px;color:#64748B;margin-top:1px}
-.kz .tbl .rpt-name {min-width:200px;white-space:normal}
-.kz .rpt-imprint {font-size:12px;color:#64748B;text-align:center;margin:4px 0 0}
+/* ── A page ─────────────────────────────────────────────────────────── */
+.kz .vr-page {background:#fff;border-radius:14px;box-shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px -12px rgba(15,23,42,.18);padding:26px 30px;display:flex;flex-direction:column;gap:11px;min-height:700px;color:#0B1B33}
+.kz .vr-head {display:flex;align-items:center;gap:14px;padding-bottom:9px;border-bottom:2px solid #E3E9F2}
+.kz .vr-num {display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#061A31;color:#fff;font-weight:800;font-size:17px;flex:none;letter-spacing:.02em}
+.kz .vr-num.sm {width:30px;height:30px;border-radius:8px;font-size:12.5px}
+.kz .vr-head h2 {margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em;color:#061A31}
+.kz .vr-period {font-size:13px;color:#64748B;margin-top:1px}
+.kz .vr-intro {margin:0;font-size:13.5px;line-height:1.45;color:#334155}
+.kz .vr-h2 {margin:4px 0 0;font-size:17px;font-weight:800;color:#061A31}
+
+/* ── Big-number tiles ───────────────────────────────────────────────── */
+.kz .vr-tiles {display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kz .vr-tiles.n1 {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,2fr)}
+.kz .vr-tiles.n2 {grid-template-columns:repeat(2,minmax(0,1fr))}
+.kz .vr-tiles.n3 {grid-template-columns:repeat(3,minmax(0,1fr))}
+.kz .vr-tiles.n5 {grid-template-columns:repeat(5,minmax(0,1fr))}
+.kz .vr-tile {border:1px solid #E3E9F2;border-radius:12px;padding:10px 14px 9px;display:flex;flex-direction:column;gap:3px;background:linear-gradient(#FBFCFE,#fff);border-top:4px solid #CBD5E1}
+.kz .vr-tile.t-good {border-top-color:#16A34A}
+.kz .vr-tile.t-bad {border-top-color:#DC2626}
+.kz .vr-tile.t-flat {border-top-color:#94A3B8}
+.kz .vr-tl {font-size:13px;font-weight:700;color:#475569}
+.kz .vr-tv {font-size:30px;font-weight:800;line-height:1.1;color:#061A31;letter-spacing:-.02em}
+.kz .vr-tc {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.kz .vr-chip {display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.kz .vr-chip.good {background:#DCFCE7;color:#15803D}
+.kz .vr-chip.bad {background:#FEE2E2;color:#B91C1C}
+.kz .vr-chip.flat {background:#F1F5F9;color:#475569}
+.kz .vr-word {font-size:12.5px;font-weight:700}
+.kz .vr-word.good, .kz .good {color:#15803D}
+.kz .vr-word.bad, .kz .bad {color:#B91C1C}
+.kz .vr-tp {font-size:12px;color:#64748B}
+.kz .vr-th {margin:3px 0 0;font-size:11px;line-height:1.35;color:#64748B}
+
+/* The three-month bars: the report month dark, the months before light. */
+.kz .vr-bars {display:block;width:100%;height:68px;margin-top:2px}
+.kz .vr-bar {fill:#C9D8F3}
+.kz .vr-bar.now {fill:#1D63D8}
+.kz .vr-base {stroke:#CBD5E1;stroke-width:1}
+.kz .vr-bv {font-size:10.5px;fill:#64748B;font-weight:600}
+.kz .vr-bv.now {fill:#061A31;font-weight:800}
+.kz .vr-bl {font-size:10px;fill:#94A3B8}
+
+/* A strip of smaller figures under the tiles. */
+.kz .vr-strip {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;background:#F6F8FB;border-radius:10px;padding:7px 12px}
+.kz .vr-mini {display:flex;flex-direction:column;gap:0;min-width:0}
+.kz .vr-mini .vr-ml {font-size:11.5px;font-weight:700;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kz .vr-mini .vr-mv {font-size:16px;font-weight:800;color:#061A31;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.kz .vr-mini .vr-chip {font-size:10.5px;padding:0 6px}
+.kz .vr-mini .vr-mp {font-size:10.5px;color:#94A3B8}
+
+/* ── Lower half: chart or more figures beside the sentences ─────────── */
+.kz .vr-split {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px;align-items:start}
+.kz .vr-split.one {grid-template-columns:minmax(0,1fr)}
+.kz .vr-col {display:flex;flex-direction:column;gap:14px;min-width:0}
+.kz .vr-panel {border:1px solid #E3E9F2;border-radius:12px;padding:10px 14px;min-width:0}
+.kz .vr-panel h3 {margin:0;font-size:15px;font-weight:800;color:#061A31}
+.kz .vr-psub {margin:1px 0 0;font-size:12px;color:#64748B}
+.kz .vr-meaning {background:#F6F8FB;border-color:#F6F8FB}
+
+/* Horizontal bars. */
+.kz .vr-list {display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.kz .vr-row {display:grid;grid-template-columns:minmax(0,190px) minmax(60px,1fr) auto minmax(0,170px);gap:10px;align-items:center;font-size:12.5px}
+.kz .vr-rl {font-weight:600;color:#334155;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kz .vr-track {height:14px;background:#EEF2F7;border-radius:4px;overflow:hidden}
+.kz .vr-fill {height:100%;background:#1D63D8;border-radius:0 4px 4px 0}
+.kz .vr-rv {font-weight:800;color:#061A31;text-align:right;white-space:nowrap}
+.kz .vr-rn {font-size:11.5px;color:#64748B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* "What this means". */
+.kz .vr-means {list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.kz .vr-means li {display:grid;grid-template-columns:16px 1fr;gap:5px;font-size:12.5px;line-height:1.42;color:#1E293B}
+.kz .vr-dot {font-size:11px;line-height:1.7;color:#94A3B8;text-align:center}
+.kz .vr-means li.good .vr-dot {color:#16A34A}
+.kz .vr-means li.bad .vr-dot {color:#DC2626}
+
+/* More figures: name and explanation, value, change. */
+.kz .vr-more {display:flex;flex-direction:column;margin-top:6px}
+.kz .vr-mrow {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,150px);gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid #EEF2F7}
+.kz .vr-mrow:last-child {border-bottom:0}
+.kz .vr-ml {font-size:13px;font-weight:700;color:#1E293B}
+.kz .vr-mh {display:block;font-size:11px;font-weight:500;color:#64748B;line-height:1.35;margin-top:1px}
+.kz .vr-mv {font-size:16px;font-weight:800;color:#061A31;text-align:right}
+.kz .vr-mc {display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+.kz .vr-mp {font-size:11px;color:#94A3B8}
+
+/* ── Cover ──────────────────────────────────────────────────────────── */
+.kz .vr-band {background:linear-gradient(120deg,#061A31,#0E3762);color:#fff;border-radius:12px;padding:18px 26px;display:flex;align-items:center;gap:24px}
+.kz .vr-band-main {flex:1;min-width:0;border-left:1px solid rgba(255,255,255,.18);padding-left:24px}
+.kz .vr-kicker {font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#93C5FD}
+.kz .vr-band h1 {margin:2px 0 0;font-size:32px;font-weight:800;color:#fff;letter-spacing:-.02em;line-height:1.1}
+.kz .vr-band-sub {margin-top:4px;font-size:15px;color:#CBD5E1}
+.kz .vr-band-meta {display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:12px;color:#94A3B8}
+.kz .vr-brief-text {margin:8px 0 0;font-size:14px;line-height:1.5;color:#1E293B}
+.kz .vr-brief-lists {display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+.kz .vr-brief-lists h4 {margin:0 0 4px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.kz .vr-brief-lists ul {margin:0;padding-left:16px;display:flex;flex-direction:column;gap:3px;font-size:12.5px;line-height:1.4;color:#334155}
+.kz .vr-toc {list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
+.kz .vr-toc li {display:flex;gap:10px;align-items:flex-start}
+.kz .vr-toc b {display:block;font-size:13.5px;color:#061A31}
+.kz .vr-toc span:not(.vr-num) {display:block;font-size:11.5px;color:#64748B;line-height:1.35}
+.kz .vr-how {margin:0;padding:10px 14px;border-radius:10px;background:#F6F8FB;font-size:12px;line-height:1.5;color:#475569}
+
+/* Narrow screens (the preview on a phone): stack the halves. */
+@media (max-width:820px) {
+  .kz .vr-page {padding:18px 16px;min-height:0}
+  .kz .vr-tiles, .kz .vr-tiles.n1, .kz .vr-tiles.n3, .kz .vr-tiles.n5 {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kz .vr-split {grid-template-columns:minmax(0,1fr)}
+  .kz .vr-strip {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kz .vr-band {flex-wrap:wrap;padding:16px}
+  .kz .vr-band-main {border-left:0;padding-left:0}
+  .kz .vr-band-meta {align-items:flex-start}
+  .kz .vr-row {grid-template-columns:minmax(0,120px) minmax(40px,1fr) auto}
+  .kz .vr-rn {display:none}
+}
 
 /*
- * On paper: A4 landscape. Sections may run across pages; only table rows and
- * headings are kept together, so no half pages are left blank.
+ * On paper: A4 landscape, one sheet per page. The printable area is
+ * 297 × 210 mm less the margins (the footer sits in the bottom margin).
  */
-@page {size:A4 landscape;margin:9mm 9mm}
-/* .kz.rpt-root: wins over kleza.css whichever stylesheet loads first. */
+@page {size:A4 landscape;margin:9mm 9mm 11mm}
 @media print {
   .kz.rpt-root .rpt-bar {display:none !important}
-  .kz.rpt-root {background:#fff;min-height:0;font-size:12px}
-  .kz.rpt-root .rpt-sheet {max-width:none;margin:0;padding:0;gap:8px}
-  .kz.rpt-root .card {box-shadow:none;padding:9px 12px;border-radius:9px}
-  .kz.rpt-root .card-h {margin-bottom:6px;break-after:avoid}
-  .kz.rpt-root .card h3 {font-size:13px}
-  .kz.rpt-root .card-sub {font-size:10px;margin-top:1px}
-  .kz.rpt-root .tbl {font-size:10.5px;min-width:0 !important}
-  .kz.rpt-root .tbl th, .kz.rpt-root .tbl td {padding:3.5px 7px}
-  .kz.rpt-root .sh-grid, .kz.rpt-root .sh-ads {font-size:10px}
-  .kz.rpt-root .sh-grid th, .kz.rpt-root .sh-grid td, .kz.rpt-root .sh-ads th, .kz.rpt-root .sh-ads td {padding:3px 6px}
-  .kz.rpt-root .sh-legend {font-size:9.5px;margin-top:4px}
-  /* The city grid is the longest table: tighter rows keep it on one page. */
-  .kz.rpt-root .sh-city {font-size:9.5px}
-  .kz.rpt-root .sh-city th, .kz.rpt-root .sh-city td {padding:1.5px 6px;line-height:1.25}
-  .kz.rpt-root .tbl-wrap {overflow:visible}
-  .kz.rpt-root .rpt-head {padding:10px 14px;border-radius:9px;gap:14px}
-  .kz.rpt-root .rpt-logo {height:22px}
-  .kz.rpt-root .rpt-head h1 {font-size:18px}
-  .kz.rpt-root .rpt-head h1 span {font-size:12.5px}
-  .kz.rpt-root .rpt-head-sub {font-size:11px}
-  .kz.rpt-root .rpt-head-meta {font-size:10px}
-  .kz.rpt-root .rpt-sourceline {font-size:10px;margin:-3px 2px 0}
-  .kz.rpt-root .rpt-addr {font-size:9.5px}
-  .kz.rpt-root .tbl .rpt-name {min-width:170px}
+  .kz.rpt-root {background:#fff;min-height:0}
+  .kz.rpt-root .rpt-sheet {max-width:none;margin:0;padding:0;gap:0;display:block}
+  .kz.rpt-root .vr-page {box-shadow:none;border-radius:0;padding:2mm 1mm 0;height:189mm;min-height:0;overflow:hidden;break-after:page;page-break-after:always}
+  .kz.rpt-root .vr-page:last-of-type {break-after:auto;page-break-after:auto}
   /* Every page's footer already names the client, month and preparer. */
   .kz.rpt-root .rpt-imprint {display:none}
-  .kz.rpt-root .tbl tr, .kz.rpt-root .rpt-head, .kz.rpt-root .sh-legend {break-inside:avoid}
-  /* Fills carry meaning here (the header band, green/red cells), so print them. */
+  .kz.rpt-root .vr-tile, .kz.rpt-root .vr-panel {break-inside:avoid}
+  /* Fills carry meaning here (the cover band, bars, green/red chips), so print them. */
   .kz.rpt-root,
   .kz.rpt-root * {-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* The cover holds the glance tiles and the contents: shorter bars leave room for six sections. */
+.kz .vr-cover .vr-bars {height:54px}
+.kz .vr-cover .vr-toc li {gap:8px}
+.kz .vr-cover .vr-num.sm {width:26px;height:26px;font-size:11.5px}
