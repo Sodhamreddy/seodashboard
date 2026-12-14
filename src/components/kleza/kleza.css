@@ -692,3 +692,65 @@
 .kz .fig-in[aria-invalid=true] {border-color:#DC2626;background:#FEF2F2}
 .kz .fig-add {display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-top:12px}
 .kz .btn.is-disabled {opacity:.5}
+
+/* ── Take a tour (KzTour) ─────────────────────────────────────────────── */
+.kz .tour-btn {width:100%;border:0;background:transparent;font:inherit;cursor:pointer;text-align:left;margin-bottom:6px}
+.kz .tour-shade {position:fixed;inset:0;z-index:1000}
+.kz .tour-spot {position:fixed;z-index:1001;border-radius:10px;box-shadow:0 0 0 9999px rgba(6,26,49,.55);outline:2px solid #3FC8D4;pointer-events:none;transition:top .2s,left .2s,width .2s,height .2s}
+.kz .tour-card {position:fixed;z-index:1002;background:#fff;border-radius:12px;padding:14px 16px;box-shadow:0 18px 40px -12px rgba(6,26,49,.45);font-family:Mulish,system-ui,sans-serif;color:#0F172A}
+.kz .tour-card h3 {margin:2px 0 6px;font-size:17px;font-weight:700}
+.kz .tour-card p {margin:0;font-size:14.5px;line-height:1.55;color:#334155}
+.kz .tour-head {display:flex;align-items:center;justify-content:space-between}
+.kz .tour-count {font-size:12.5px;font-weight:600;color:#64748B}
+.kz .tour-x {border:0;background:transparent;font-size:15px;color:#64748B;cursor:pointer;padding:2px 4px}
+.kz .tour-foot {display:flex;align-items:center;gap:8px;margin-top:12px}
+.kz .tour-dots {display:flex;gap:4px;margin-right:auto}
+.kz .tour-dots span {width:6px;height:6px;border-radius:50%;background:#CBD5E1}
+.kz .tour-dots span.on {background:#2563EB}
+@media (max-width:899px) {
+  .kz .app .side .tour-btn {width:auto;margin:0 6px 0 0;padding:7px 10px;border-radius:999px}
+  .kz .app .side .tour-btn span {display:none}
+  .kz .app .side .side-foot {display:flex;align-items:center}
+}
+
+/* ── Plain-language help (glossary.ts) ─────────────────────────────────── */
+.kz .scr-help {margin:4px 0 0;max-width:760px;font-size:14px;line-height:1.5;color:#475569}
+/* The tip is placed on the card, not the name: the name's two-line clamp would cut it off. */
+.kz .k {position:relative}
+.kz .k-q {display:inline-grid;place-items:center;width:16px;height:16px;margin-left:4px;border-radius:50%;border:1.5px solid #94A3B8;color:#64748B;font:700 10.5px/1 Georgia,serif;font-style:italic;cursor:help;vertical-align:1px}
+.kz .k-q:hover, .kz .k-q:focus {border-color:#2563EB;color:#2563EB;outline:none}
+.kz .k-tip {display:none;position:absolute;z-index:50;top:40px;left:8px;right:8px;padding:10px 12px;border-radius:10px;background:#0F172A;color:#F8FAFC;font:500 13.5px/1.5 Mulish,system-ui,sans-serif;font-style:normal;text-transform:none;letter-spacing:0;box-shadow:0 12px 28px -10px rgba(6,26,49,.5);white-space:normal;text-align:left}
+.kz .k-q:hover .k-tip, .kz .k-q:focus .k-tip {display:block}
+.kz .k-none {color:#94A3B8;font-style:italic}
+
+/* ── Phones: bottom tab bar (KzBottomTabs) ────────────────────────────── */
+.kz .btabs, .kz .btab-sheet {display:none}
+@media (max-width:899px) {
+  .kz .btabs {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:1px solid #E3E9F2;box-shadow:0 -6px 20px -12px rgba(6,26,49,.35);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .kz .btab {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:54px;border:0;background:transparent;border-radius:12px;color:#64748B;font:inherit;font-size:11.5px;font-weight:600;text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .kz .btab.on {color:#1D4ED8;background:#EFF4FF}
+  .kz .btab span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  /* Room under the last card for the bar, and the Ask AI button above it. */
+  .kz .app .main {padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .kz .fab, .kz .app .fab {bottom:calc(74px + env(safe-area-inset-bottom));right:14px}
+  /* The top strip keeps the brand, tour and log-out; the screens are in the bottom bar. */
+  .kz .app .side > .nav {display:none}
+  .kz .app .side {justify-content:space-between;overflow:visible}
+  .kz .app .side .brand > div:last-child {display:block}
+  .kz .app .side .brand .brand-s {display:none}
+  /* "More": every screen, sliding up from the bar. */
+  .kz .btab-sheet {display:block;position:fixed;inset:0;z-index:39}
+  .kz .btab-shade {position:absolute;inset:0;background:rgba(6,26,49,.45)}
+  .kz .btab-panel {position:absolute;left:0;right:0;bottom:calc(62px + env(safe-area-inset-bottom));max-height:calc(100vh - 140px);overflow-y:auto;background:#fff;border-radius:18px 18px 0 0;padding:8px 14px 14px;animation:btab-up .18s ease-out}
+  .kz .btab-grip {width:40px;height:4px;border-radius:2px;background:#CBD5E1;margin:2px auto 8px}
+  .kz .btab-gl {font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#94A3B8;margin:8px 4px 6px}
+  .kz .btab-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .kz .btab-cell {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px 6px;border:1px solid #E3E9F2;border-radius:12px;color:#0B1B33;font-size:12.5px;font-weight:600;text-align:center;text-decoration:none;line-height:1.25}
+  .kz .btab-cell svg {color:#1D63D8}
+  .kz .btab-cell.on {border-color:#1D63D8;background:#EFF4FF;color:#1D4ED8}
+}
+@keyframes btab-up {from {transform:translateY(24px);opacity:0} to {transform:none;opacity:1}}
+/* Phones: Ask AI as a round button, so it covers less of the cards. */
+@media (max-width:899px) {
+  .kz .fab, .kz .app .fab {padding:0 7px;min-height:52px;gap:0;font-size:0}
+}

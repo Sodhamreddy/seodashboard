@@ -290,8 +290,3 @@ export function withRanges(view: ImportedView, period: Pick<Period, 'month' | 'c
   }
   return view;
 }
-
-/** "3 of 12 months on record (Aug – Oct 2026)" for a range shown in part, else ''. */
-export function partialNote(ref: ImportRef | undefined) {
-  return ref?.partial ? `${ref.partial.have} of ${ref.partial.of} months on record (${ref.partial.months})` : '';
-}

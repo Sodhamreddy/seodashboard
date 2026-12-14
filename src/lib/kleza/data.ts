@@ -436,11 +436,11 @@ export function trafficMetrics(traffic: TrafficByMonth, period: Period): Record<
     users: m('users', 'Website users', (r) => r.totals.users),
     newUsers: m('newUsers', 'New users', (r) => r.totals.newUsers),
     sessions: m('sessions', 'Sessions', (r) => r.totals.sessions),
-    pageviews: m('pageviews', 'Pageviews', (r) => r.totals.pageviews),
+    pageviews: m('pageviews', 'Page views', (r) => r.totals.pageviews),
     bounce: m('bounce', 'Bounce rate', (r) => r.totals.bounceRate, 'pct', 'down'),
     // GA4 defines engagement rate as exactly 100% minus bounce rate.
     engagement: m('engagement', 'Engagement rate', (r) => (r.totals.sessions > 0 ? Number((100 - r.totals.bounceRate).toFixed(2)) : null), 'pct'),
-    avgSession: m('avgSession', 'Avg. session', (r) => r.totals.avgSessionSeconds, 'dur'),
+    avgSession: m('avgSession', 'Avg. time on site', (r) => r.totals.avgSessionSeconds, 'dur'),
     organic: m('organic', 'Organic sessions', (r) => channelSessions(r, isOrganic)),
     paid: m('paid', 'Paid sessions', (r) => channelSessions(r, isPaid)),
     direct: m('direct', 'Direct sessions', (r) => channelSessions(r, isDirect)),
@@ -453,8 +453,8 @@ export function adsMetrics(ads: AdsByMonth, period: Period): Record<string, Metr
   return {
     impressions: m('impressions', 'Google Ads impressions', (r) => r.summary.impressions),
     clicks: m('clicks', 'Google Ads clicks', (r) => r.summary.clicks),
-    ctr: m('ctr', 'Google Ads CTR', (r) => r.summary.ctr, 'pct'),
-    cpc: m('cpc', 'Avg. CPC', (r) => r.summary.cpc, 'money2', 'down'),
+    ctr: m('ctr', 'Google Ads click rate', (r) => r.summary.ctr, 'pct'),
+    cpc: m('cpc', 'Cost per click', (r) => r.summary.cpc, 'money2', 'down'),
     // Spend is a budget decision, not an outcome: neither a win nor a concern.
     spend: m('spend', 'Google Ads spend', (r) => r.summary.spend, 'money2', 'none'),
     conversions: m('conversions', 'Google Ads conversions', (r) => r.summary.conversions, 'dec'),
@@ -463,7 +463,7 @@ export function adsMetrics(ads: AdsByMonth, period: Period): Record<string, Metr
     // a zero-conversion month's spend as its cost per conversion.
     cpa: m(
       'cpa',
-      'Cost / conversion',
+      'Cost per conversion',
       (r) => (r.summary.conversions > 0 ? r.summary.spend / r.summary.conversions : null),
       'money2',
       'down',
@@ -498,7 +498,7 @@ export function socialMetrics(social: SocialByMonth, period: Period): Record<str
     engagements: m('socialEng', 'Social engagements', (r) => r.facebook.engagements + (r.instagram?.interactions ?? 0)),
     views: m('socialViews', 'Social views', (r) => r.facebook.views + (r.instagram?.views ?? 0)),
     igReach: m('igReach', 'Instagram reach', (r) => (r.instagram ? r.instagram.reach : null)),
-    newFollows: m('fbNewFollows', 'New Facebook follows', (r) => r.facebook.newFollows),
+    newFollows: m('fbNewFollows', 'New Facebook followers', (r) => r.facebook.newFollows),
     visits: m('socialVisits', 'Page & profile visits', (r) => r.facebook.pageVisits + (r.instagram?.profileViews ?? 0)),
   };
 }
@@ -584,14 +584,23 @@ export function buildBrief(metrics: Metric[], period: Period): Brief {
     return `${e.delta!.direction === 'up' ? 'rose' : 'fell'} ${amount}`;
   };
 
+  const said = (e: (typeof scored)[number]) => `${inSentence(e.metric.label)} ${moved(e)}`;
   let text: string;
   if (!scored.length) {
-    text = `No comparable figures for ${period.month.label} yet — connect a data source or pick another month.`;
-  } else {
-    const parts = good.slice(0, 2).map((e) => `${inSentence(e.metric.label)} ${moved(e)}`);
-    const head = parts.length ? `In ${period.month.label}, ${parts.join(' and ')}` : `In ${period.month.label}, no headline figure improved on ${period.compare.label}`;
-    const tail = bad[0] ? `, while ${inSentence(bad[0].metric.label)} ${moved(bad[0])}.` : ', and nothing moved the wrong way.';
+    const shown = metrics.filter(isLive);
+    const steady = shown.some((m) => m.prev != null);
+    text = !shown.length
+      ? `There are no figures for ${period.month.label} yet.`
+      : steady
+        ? `In ${period.month.label}, the figures stayed about the same as in ${period.compare.label}.`
+        : `The figures for ${period.month.label} are here, but there are none on record for ${period.compare.label} to compare them with.`;
+  } else if (good.length) {
+    const head = `In ${period.month.label}, ${good.slice(0, 2).map(said).join(' and ')}`;
+    const tail = bad[0] ? `, while ${said(bad[0])}.` : ', and nothing moved the wrong way.';
     text = head + tail;
+  } else {
+    // Nothing improved: say what fell, plainly, rather than "no headline figure improved".
+    text = `In ${period.month.label}, compared with ${period.compare.label}, ${bad.slice(0, 2).map(said).join(' and ')}.`;
   }
 
   return { text, good: good.slice(0, 3).map(line), watch: bad.slice(0, 3).map(line) };

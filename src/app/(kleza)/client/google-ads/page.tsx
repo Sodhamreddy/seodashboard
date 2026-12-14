@@ -116,11 +116,11 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const a = fromWorkbook ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
   const clicks = { ...a.clicks, label: 'Clicks' };
   const impressions = { ...a.impressions, label: 'Impressions' };
-  const ctr = { ...a.ctr, label: 'CTR' };
-  const cpc = { ...a.cpc, label: fromWorkbook ? 'Avg. cost' : 'Avg. CPC' };
+  const ctr = { ...a.ctr, label: 'Click rate (CTR)' };
+  const cpc = { ...a.cpc, label: 'Cost per click' };
   const spend = { ...a.spend, label: fromWorkbook ? 'Cost' : 'Spend' };
   const conversions = { ...a.conversions, label: 'Conversions' };
-  const cpa = { ...a.cpa, label: 'Cost / conv.' };
+  const cpa = { ...a.cpa, label: 'Cost per conversion' };
   const calls = { ...a.calls, label: 'Phone calls' };
   const headline = [clicks, impressions, ctr, cpc, spend, conversions, cpa, calls];
 
@@ -145,9 +145,9 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   panels.push(line('Clicks', clicks));
   chips.push('Impressions');
   panels.push(line('Impressions', impressions));
-  chips.push('CTR');
-  panels.push(line('CTR', ctr, pctTick));
-  chips.push(fromWorkbook ? 'Avg. cost' : 'CPC');
+  chips.push('Click rate');
+  panels.push(line('Click rate (CTR)', ctr, pctTick));
+  chips.push('Cost per click');
   panels.push(line(`${cpc.label} (lower is better)`, cpc, moneyTick, KZ_COLORS[1]));
   chips.push(spend.label);
   panels.push(<KzBarChart label={`${spend.label} by month`} categories={labels} format={moneyTick} series={[{ name: spend.label, values: spend.series }]} />);

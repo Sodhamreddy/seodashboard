@@ -26,8 +26,12 @@ import { apiGet, businessToken, formatAddress, gmbFailureReason, isFailure, list
 const PERF_ROOT = 'https://businessprofileperformance.googleapis.com/v1';
 const INFO_ROOT = 'https://mybusinessbusinessinformation.googleapis.com/v1';
 
-/** The last complete month and the twelve before it: the screens' month picker plus its comparison month. */
-const MONTHS = 13;
+/**
+ * The last complete month and the seventeen before it: all Google keeps (the
+ * Performance API answers for the last 18 months only), so "Last 6 months"
+ * has its six before it, and a year is compared as far back as Google goes.
+ */
+const MONTHS = 18;
 
 const IMPRESSIONS = [
   'BUSINESS_IMPRESSIONS_DESKTOP_MAPS',
@@ -75,11 +79,15 @@ type ListingInfo = { title?: string; storeCode?: string; storefrontAddress?: { a
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * One listing's daily series added up by month. A month appears once Google
- * has any day of it, so a quiet month reads 0 rather than missing.
+ * One listing's daily series added up by month. A month counts once any of
+ * its days has a value, so a quiet month (calls 0, views 40) reads 0. A month
+ * where no day has any value is left out: that is Google answering past what
+ * it keeps (it lists the days, empty), not a month with no customers, and
+ * adding it as 0 would turn a missing year into a rise.
  */
 export function monthlyTotals(payload: PerformancePayload): Record<string, Record<Field, number>> {
   const out: Record<string, Record<Field, number>> = {};
+  const seen = new Set<string>();
   for (const multi of payload.multiDailyMetricTimeSeries ?? []) {
     for (const series of multi.dailyMetricTimeSeries ?? []) {
       const field = FIELD[series.dailyMetric as keyof typeof FIELD];
@@ -89,11 +97,13 @@ export function monthlyTotals(payload: PerformancePayload): Record<string, Recor
         if (!year || !month) continue;
         const key = `${year}-${pad(month)}`;
         const totals = (out[key] ??= { calls: 0, visits: 0, directions: 0, views: 0 });
+        if (point.value != null) seen.add(key);
         const value = Number(point.value ?? 0);
         if (Number.isFinite(value)) totals[field] += value;
       }
     }
   }
+  for (const key of Object.keys(out)) if (!seen.has(key)) delete out[key];
   return out;
 }
 

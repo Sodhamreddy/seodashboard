@@ -99,7 +99,7 @@ export default async function YelpPage({
               label="Yelp average cost per click"
               labels={labels}
               format={(v) => `$${v.toFixed(2)}`}
-              series={[{ name: 'Avg. CPC', values: at((r) => r.cpc) }]}
+              series={[{ name: 'Cost per click', values: at((r) => r.cpc) }]}
             />,
           ]}
         />

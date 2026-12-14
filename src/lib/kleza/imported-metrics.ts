@@ -184,11 +184,11 @@ export function adsImportMetrics(view: ImportedView, period: Period): Record<str
   return {
     impressions: m('impressions', 'Google Ads impressions', (t) => t.impressions),
     clicks: m('clicks', 'Google Ads clicks', (t) => t.clicks),
-    ctr: m('ctr', 'Google Ads CTR', (t) => t.ctr, 'pct'),
-    cpc: m('cpc', 'Avg. cost', (t) => t.avgCost, 'money2', 'down'),
+    ctr: m('ctr', 'Google Ads click rate', (t) => t.ctr, 'pct'),
+    cpc: m('cpc', 'Cost per click', (t) => t.avgCost, 'money2', 'down'),
     spend: m('spend', 'Google Ads spend', (t) => t.cost, 'money2', 'none'),
     conversions: m('conversions', 'Google Ads conversions', (t) => t.conversions, 'dec'),
-    cpa: m('cpa', 'Cost / conversion', (t) => (t.cost != null && t.conversions ? t.cost / t.conversions : null), 'money2', 'down'),
+    cpa: m('cpa', 'Cost per conversion', (t) => (t.cost != null && t.conversions ? t.cost / t.conversions : null), 'money2', 'down'),
     calls: m('adsCalls', 'Google Ads phone calls', (t) => t.calls),
   };
 }
@@ -207,7 +207,7 @@ export function yelpMetrics(view: ImportedView, period: Period): Record<string, 
     calls: m('yelpCalls', 'Yelp calls', (r) => r.calls),
     clicks: m('yelpClicks', 'Yelp ad clicks', (r) => r.clicks),
     impressions: m('yelpImpr', 'Yelp impressions', (r) => r.impressions),
-    cpc: m('yelpCpc', 'Yelp avg. CPC', (r) => r.cpc, 'money2', 'down'),
+    cpc: m('yelpCpc', 'Yelp cost per click', (r) => r.cpc, 'money2', 'down'),
     spend: m('yelpSpend', 'Yelp spend', (r) => r.spend, 'money2', 'none'),
     avgCall: m('yelpAvgCall', 'Avg. call length', (r) => r.avgCallSeconds, 'dur'),
     cpl: m('yelpCpl', 'Yelp cost per lead', costPerLead, 'money2', 'down'),
@@ -233,7 +233,7 @@ export function gbpGap(view: ImportedView, month: Month) {
   const fix = month.months.length > 1 ? 'Enter the missing months under Data Import, or import workbooks that have them.' : 'Enter them under Data Import, or import a workbook that has them.';
   const live = view.gbpLive;
   if (!live) return `${saved} ${fix}`;
-  if (live.state === 'live') return `${saved} Google’s own figures cover the last 13 complete months. ${fix}`;
+  if (live.state === 'live') return `${saved} Google’s own figures cover the last 18 complete months, all Google keeps. ${fix}`;
   // A wrong or missing listing in Settings is the thing to fix, so it comes first and alone.
   if (live.fix === 'settings') return live.reason;
   return `${saved} ${fix} Google’s own figures: ${live.reason}`;
@@ -244,7 +244,9 @@ export function gbpMetrics(view: ImportedView, period: Period): Record<string, M
   const part = view.from.gbp?.[period.month.key]?.partial;
   const m = (key: string, label: string, pick: (r: GbpMonth) => number | null) => {
     const metric = importedMetric(key, part ? `${label} · ${part.have} of ${part.of} months` : label, 'Business Profile', view.gbp, pick, period);
-    return metric.status === 'live' ? metric : { ...metric, note: gbpGap(view, period.month) };
+    if (metric.status !== 'live') return { ...metric, note: gbpGap(view, period.month) };
+    // Google answers for its last 18 months only: an older comparison is missing, not zero.
+    return metric.prev == null && !view.gbp[period.compare.key] ? { ...metric, prevNote: 'Google keeps only 18 months' } : metric;
   };
   return {
     calls: m('gbpCalls', 'Business Profile calls', (r) => gbpSum(r, 'calls')),

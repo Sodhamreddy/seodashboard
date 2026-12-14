@@ -42,7 +42,7 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: 'clicks', label: 'Clicks' },
   { key: 'impressions', label: 'Impressions' },
   { key: 'ctr', label: 'CTR' },
-  { key: 'cpc', label: 'Avg. CPC' },
+  { key: 'cpc', label: 'Cost per click' },
   { key: 'conversions', label: 'Conversions' },
 ];
 

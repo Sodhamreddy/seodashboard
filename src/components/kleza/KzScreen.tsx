@@ -6,6 +6,7 @@
  * selected view. Views arrive as server-rendered nodes; only the switching
  * happens here.
  */
+import { SCREEN_HELP } from '@/lib/kleza/glossary';
 import { useState, type ReactNode } from 'react';
 
 export type DataNote = { source: string; text: string };
@@ -49,16 +50,23 @@ export function KzScreen({
         <div>
           <h2>{title}</h2>
           <p>{subtitle}</p>
+          {SCREEN_HELP[title] && <p className="scr-help">{SCREEN_HELP[title]}</p>}
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {actions}
           {notes.length > 0 && (
-            <button type="button" className="dq-btn" onClick={() => setShowNotes((v) => !v)} aria-expanded={showNotes}>
+            <button
+              type="button"
+              className="dq-btn"
+              onClick={() => setShowNotes((v) => !v)}
+              aria-expanded={showNotes}
+              title="Where these figures come from and anything to know about them. Only admins see this; it is not in client reports."
+            >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M12 3l10 18H2z" />
                 <path d="M12 10v5" />
               </svg>
-              {notes.length} data {notes.length === 1 ? 'note' : 'notes'} · admin
+              {notes.length} {notes.length === 1 ? 'note' : 'notes'} on these figures · admin only
             </button>
           )}
           {views && views.length > 1 && (

@@ -71,9 +71,6 @@ export function previousPoint(points: AiRunPoint[], at: string) {
 /** Answered results only: a failed call says nothing about visibility. */
 export const answered = (results: AiKeywordResult[]) => results.filter((result) => !result.error);
 
-/** Cited as a source or named in the answer. */
-export const isVisible = (result: AiKeywordResult) => !result.error && (result.cited || result.mentioned);
-
 /** `2026-09-30T…` → `30 Sep 2026`. */
 export function fmtDay(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });

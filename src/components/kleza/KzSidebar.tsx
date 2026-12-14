@@ -9,13 +9,15 @@
  * markup and classes are the canvas's; it must sit inside a `.kz` element for
  * kleza.css to style it.
  *
- * One addition over the canvas: a log-out button beside the user, since this
- * is now the only navigation and a session needs a way out.
+ * Additions over the canvas: a log-out button beside the user, since this is
+ * now the only navigation and a session needs a way out; and "Take a tour"
+ * above the user, which walks through the screen (KzTour).
  */
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Fragment, type CSSProperties } from 'react';
 import { KZ_NAV } from './nav';
+import { KzTourButton } from './KzTour';
 
 export function KzSidebar({
   username,
@@ -81,6 +83,7 @@ export function KzSidebar({
       ))}
 
       <div className="side-foot">
+        <KzTourButton />
         <div className="who">
           <div className="av">{name.charAt(0)}</div>
           <div style={{ flex: 1, minWidth: 0 }}>

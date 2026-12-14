@@ -16,7 +16,7 @@ import {
   type PlatformSheet,
 } from '@/lib/kleza/sheets';
 import type { SerpImport, YelpCall, YelpMonth } from '@/lib/kleza/workbook';
-import { KZ_COLORS, KzBarChart } from './KzCharts';
+import { KZ_COLORS, KzBarChart, KzLineChart } from './KzCharts';
 
 const int = (v: number | null | undefined) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
 const pct = (v: number | null | undefined, digits = 2) => (v == null ? '—' : `${v.toFixed(digits)}%`);
@@ -81,10 +81,26 @@ export function KzChannelGrid({ grid }: { grid: ChannelGrid }) {
 }
 
 /** Users, sessions and engagement rate by channel, the three months side by side. */
+/** One colour per channel, in the channels' order, for the line view of a long range (validated categorical palette). */
+const CHANNEL_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+
 export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: ChannelGrid; top?: number; height?: number }) {
   const Bars = KzBarChart;
   const channels = grid.channels.slice(0, top);
   const oldestFirst = [...grid.months].reverse();
+  // Past three months, a bar per month per channel is unreadable: a line per channel across the months instead.
+  if (oldestFirst.length > 3) {
+    const labels = oldestFirst.map((m) => m.short);
+    const lines = (pick: (f: ChannelGrid['cells'][string][string]) => number | null | undefined) =>
+      channels.map((c, i) => ({ name: c, color: CHANNEL_COLORS[i % CHANNEL_COLORS.length], values: oldestFirst.map((m) => pick(grid.cells[m.key]?.[c]) ?? null) }));
+    return {
+      users: <KzLineChart height={height + 30} label="Users by channel, month by month" labels={labels} series={lines((f) => f?.users)} />,
+      sessions: <KzLineChart height={height + 30} label="Sessions by channel, month by month" labels={labels} series={lines((f) => f?.sessions)} />,
+      engagement: (
+        <KzLineChart height={height + 30} label="Engagement rate by channel, month by month" labels={labels} format={(v) => `${Math.round(v)}%`} series={lines((f) => f?.engagementRate)} />
+      ),
+    };
+  }
   const colors = MONTH_COLORS.slice(-oldestFirst.length);
   return {
     users: (

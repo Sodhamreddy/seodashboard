@@ -4,6 +4,7 @@
  */
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { metricHelp } from '@/lib/kleza/glossary';
 import { change, fmt, fmtPrev, type Metric } from '@/lib/kleza/metrics';
 
 /** "▼ 8.7%" on a red or green ground, as the canvas's `.bd` badge. */
@@ -20,11 +21,27 @@ export function KzChange({ metric }: { metric: Metric }) {
   return <span className={`chg ${delta.tone}`}>{delta.text}</span>;
 }
 
+/**
+ * ⓘ beside a figure's name: what it means in plain words, on hover or tap
+ * (it takes focus, so a tap on a phone opens it too).
+ */
+export function KzHelp({ text, label }: { text: string | undefined; label: string }) {
+  if (!text) return null;
+  return (
+    <span className="k-q" tabIndex={0} role="button" aria-label={`What is ${label}?`}>
+      i<span className="k-tip" role="tooltip">{text}</span>
+    </span>
+  );
+}
+
 export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: string }) {
+  const help = metricHelp(metric.key);
   if (metric.status !== 'live') {
     return (
       <div className="k" title={metric.note}>
-        <div className="k-l">{metric.label}</div>
+        <div className="k-l">
+          {metric.label} <KzHelp text={help} label={metric.label} />
+        </div>
         <div className="k-v">
           <span className="k-n" style={{ color: '#94A3B8' }}>
             —
@@ -42,17 +59,25 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
   const delta = change(metric);
   return (
     <div className="k">
-      <div className="k-l" title={`Source: ${metric.source}`}>
-        {metric.label}
+      <div className="k-l">
+        <span title={`Source: ${metric.source}`}>{metric.label}</span> <KzHelp text={help} label={metric.label} />
       </div>
       <div className="k-v">
         <span className="k-n">{fmt(metric)}</span>
         <KzBadge metric={metric} />
       </div>
       <div className="k-f">
-        <span>
-          {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
-        </span>
+        {metric.prev == null ? (
+          // Nothing on record to compare with: said in words, not a bare dash that reads as a fault.
+          <span className="k-none" title="There are no figures on record for the comparison period, so this card shows no change.">
+            No figures for {metric.prevLabel ?? compareShort}
+            {metric.prevNote ? ` · ${metric.prevNote}` : ''}
+          </span>
+        ) : (
+          <span>
+            {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
+          </span>
+        )}
         {delta && <KzDirection direction={delta.direction} tone={delta.tone} rank={metric.format === 'pos'} />}
       </div>
     </div>
@@ -60,16 +85,19 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
 }
 
 /**
- * "↑ Up" / "↓ Down": which way the number moved against the comparison,
- * coloured by whether that is good for this metric — so a falling bounce
- * rate reads as a green "↓ Down". With `rank`, a Google position reads as
- * the ranking moves: 37.6 → 36.4 is a green "↑ Climbed".
+ * "↑ Up · better" / "↓ Down · worse": which way the number moved against the
+ * comparison, and whether that is good for this metric, in words as well as
+ * colour — so a falling cost per click reads "↓ Down · better" in green. A
+ * figure that is neither (spend) says only which way it moved. With `rank`, a
+ * Google position reads as the ranking moves: 37.6 → 36.4 is "↑ Climbed".
  */
 export function KzDirection({ direction, tone, rank = false }: { direction: 'up' | 'down' | 'flat'; tone: 'good' | 'bad' | 'flat'; rank?: boolean }) {
   // A Google position going from 37.6 to 36.4 is a climb: the arrow and word follow the ranking, not the number.
   const shown = rank && direction !== 'flat' ? (direction === 'down' ? 'up' : 'down') : direction;
   const path = shown === 'up' ? 'M12 19V5M5 12l7-7 7 7' : shown === 'down' ? 'M12 5v14M19 12l-7 7-7-7' : 'M5 12h14M13 6l6 6-6 6';
-  const word = rank ? (shown === 'up' ? 'Climbed' : shown === 'down' ? 'Slipped' : 'No change') : shown === 'up' ? 'Up' : shown === 'down' ? 'Down' : 'No change';
+  const moved = rank ? (shown === 'up' ? 'Climbed' : shown === 'down' ? 'Slipped' : 'No change') : shown === 'up' ? 'Up' : shown === 'down' ? 'Down' : 'No change';
+  // "Climbed" and "Slipped" already say it; elsewhere the colour gets words too.
+  const word = rank || tone === 'flat' ? moved : `${moved} · ${tone === 'good' ? 'better' : 'worse'}`;
   return (
     <span className={`k-dir ${tone}`}>
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

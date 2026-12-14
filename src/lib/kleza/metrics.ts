@@ -34,6 +34,8 @@ export type Metric = {
   better: 'up' | 'down' | 'none';
   /** What the comparison value is, when it is not the comparison month ("Prev run"). */
   prevLabel?: string;
+  /** Why there is no comparison figure, in a few words ("Google keeps 18 months"), when the reason is known. */
+  prevNote?: string;
 };
 
 export type Tone = 'good' | 'bad' | 'flat';

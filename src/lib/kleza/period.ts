@@ -205,15 +205,6 @@ export function listLabel(months: Pick<Month, 'short' | 'months'>[]) {
   return months.map((m) => `${m.short} ${lastMonthOf(m).slice(0, 4)}`).join(' · ');
 }
 
-/** "November 1 – 30, 2026", "August 1 – October 31, 2026" or "November 1, 2025 – January 31, 2026". */
-export function datesLabel(month: Pick<Month, 'from' | 'to'>) {
-  const day = (iso: string, withYear: boolean) =>
-    new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
-  const sameYear = month.from.slice(0, 4) === month.to.slice(0, 4);
-  if (month.from.slice(0, 7) === month.to.slice(0, 7)) return `${day(month.from, false)} – ${Number(month.to.slice(8, 10))}, ${month.to.slice(0, 4)}`;
-  return sameYear ? `${day(month.from, false)} – ${day(month.to, true)}` : `${day(month.from, true)} – ${day(month.to, true)}`;
-}
-
 /** The query string that reproduces a period, for links between screens. */
 export function periodQuery(period: Pick<Period, 'month' | 'compare'>) {
   return `month=${period.month.key}&compare=${period.compare.key}`;
