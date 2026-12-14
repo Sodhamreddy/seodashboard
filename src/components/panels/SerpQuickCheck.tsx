@@ -101,7 +101,7 @@ export function SerpQuickCheck({ domain }: { domain: string }) {
                 {result.position ? (
                   <span className="font-semibold text-status-good">Google #{result.position}</span>
                 ) : (
-                  <span className="text-ink-muted">not in the top 100</span>
+                  <span className="text-ink-muted">not in the top 30</span>
                 )}
               </span>
               {result.features?.includes('local-pack') && (

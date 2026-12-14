@@ -1,0 +1,198 @@
+/**
+ * City keywords on Google search, checked through Serper on demand.
+ *
+ * Each keyword is searched on Google from its city (Serper's `location`), and
+ * the client's website is looked for in the top 30 results: its position and
+ * the page that ranked are saved. Not found means "not in the top 30".
+ *
+ * The keywords are the client's tracked list in Settings (Location | Keyword)
+ * when it has located keywords, else the city keywords of the imported
+ * workbook's SERP tab (AHNS: 4 keywords × 30 cities = 120).
+ *
+ * Saved per client as the workbook's SERP tab is shaped — the keywords, and a
+ * column of positions per check day — so the same comparisons apply. It is a
+ * separate series from the workbook's: those are map-grid averages (1.1,
+ * 2.3), these are Google search positions (1, 7, 23), and mixing the two
+ * would show changes that never happened. A second check on the same day
+ * replaces that day's column.
+ *
+ * Server-only.
+ */
+import { loadClients } from '../clients';
+import { checkGoogleRank, serperConfigured } from '../free-serp';
+import { readJson, writeJson, citySerpPath } from '../store';
+import { loadImported } from './imports';
+
+export type CityKeyword = { location: string; keyword: string };
+
+export type CitySerpRow = CityKeyword & {
+  /** One per check day, oldest first; null = not in the top 30. */
+  positions: (number | null)[];
+  /** The client's page that ranked at the latest check, when it did. */
+  url?: string;
+};
+
+export type CitySerp = {
+  /** Check days (YYYY-MM-DD), oldest first; the columns of `positions`. */
+  scans: string[];
+  rows: CitySerpRow[];
+  /** The latest check: when, how many were looked up, and what failed. */
+  last?: { at: string; checked: number; failed: { location: string; keyword: string; message: string }[] };
+};
+
+/** Days kept: two years of monthly checks. */
+const MAX_SCANS = 24;
+/** Lookups at once: Serper allows far more; a handful keeps a check under a minute without bursts. */
+const AT_ONCE = 6;
+
+const STATES: Record<string, string> = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota',
+  MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+  NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon',
+  PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah',
+  VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+};
+
+/** "Birmingham, MI" → "Birmingham, Michigan, United States", the form Google's locations use. */
+export function serperLocation(location: string): string {
+  const [city, region] = location.split(',').map((part) => part.trim());
+  const state = region && STATES[region.toUpperCase()];
+  return state ? `${city}, ${state}, United States` : location.trim();
+}
+
+const pairKey = (k: CityKeyword) => `${k.location.trim().toLowerCase()}\u0000${k.keyword.trim().toLowerCase()}`;
+
+export async function loadCitySerp(domain: string): Promise<CitySerp> {
+  return readJson<CitySerp>(citySerpPath(domain), { scans: [], rows: [] });
+}
+
+/** The keywords a check looks up, and where the list comes from. */
+export async function cityKeywords(domain: string): Promise<{ keywords: CityKeyword[]; from: 'settings' | 'workbook' | null }> {
+  const client = (await loadClients()).find((c) => c.domain === domain);
+  const tracked = (client?.keywords ?? []).filter((k): k is CityKeyword => Boolean(k.location?.trim() && k.keyword.trim()));
+  if (tracked.length) return { keywords: tracked.map((k) => ({ location: k.location.trim(), keyword: k.keyword.trim() })), from: 'settings' };
+  const serp = (await loadImported(domain)).serp;
+  if (serp?.rows.length) {
+    const seen = new Set<string>();
+    const keywords = serp.rows.map((r) => ({ location: r.location, keyword: r.keyword })).filter((k) => !seen.has(pairKey(k)) && Boolean(seen.add(pairKey(k))));
+    return { keywords, from: 'workbook' };
+  }
+  return { keywords: [], from: null };
+}
+
+/** One keyword in one city. A place Google does not know as a location is searched as "keyword city" instead. */
+async function lookUp(k: CityKeyword, domain: string) {
+  try {
+    return await checkGoogleRank(k.keyword, domain, { country: 'us', location: serperLocation(k.location) });
+  } catch (error) {
+    if (!(error instanceof Error && /HTTP 400/.test(error.message))) throw error;
+    const found = await checkGoogleRank(`${k.keyword} ${k.location}`, domain, { country: 'us' });
+    return { ...found, keyword: k.keyword };
+  }
+}
+
+const running = new Map<string, Promise<CitySerp>>();
+
+/** Checks every city keyword now and saves the day's column. One check per client at a time. */
+export function runCitySerp(domain: string): Promise<CitySerp> {
+  const busy = running.get(domain);
+  if (busy) return busy;
+  const job = (async () => {
+    if (!serperConfigured()) throw new Error('Google rank checks are not set up on the server: SERPER_API_KEY is missing.');
+    const { keywords } = await cityKeywords(domain);
+    if (!keywords.length) throw new Error('There are no city keywords to check: add them in Settings (Location | Keyword) or import the workbook’s SERP tab.');
+
+    const found: ({ position: number | null; url?: string } | null)[] = new Array(keywords.length).fill(null);
+    const failed: NonNullable<CitySerp['last']>['failed'] = [];
+    let next = 0;
+    let quota = false;
+    await Promise.all(
+      Array.from({ length: Math.min(AT_ONCE, keywords.length) }, async () => {
+        while (next < keywords.length && !quota) {
+          const i = next++;
+          try {
+            found[i] = await lookUp(keywords[i], domain);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : 'Lookup failed.';
+            failed.push({ ...keywords[i], message });
+            // A rejected key or an empty quota fails every lookup the same way: stop rather than spend the rest.
+            if (/rejected|quota/i.test(message)) quota = true;
+          }
+        }
+      }),
+    );
+    if (failed.length === keywords.length || (quota && found.every((f) => f == null))) {
+      throw new Error(failed[0]?.message ?? 'Every lookup failed.');
+    }
+
+    const saved = await loadCitySerp(domain);
+    const day = new Date().toISOString().slice(0, 10);
+    const scans = saved.scans.includes(day) ? saved.scans : [...saved.scans, day].sort();
+    const col = scans.indexOf(day);
+    const pad = (positions: (number | null)[], from: string[]) => scans.map((d) => (from.includes(d) ? positions[from.indexOf(d)] ?? null : null));
+    const rows = new Map<string, CitySerpRow>(saved.rows.map((r) => [pairKey(r), { ...r, positions: pad(r.positions, saved.scans) }]));
+    keywords.forEach((k, i) => {
+      const row = rows.get(pairKey(k)) ?? { ...k, positions: scans.map(() => null) };
+      const hit = found[i];
+      // A failed lookup keeps whatever that day had (null), so it reads as unchecked, not as lost.
+      if (hit) {
+        row.positions[col] = hit.position;
+        row.url = hit.position != null ? hit.url : undefined;
+      }
+      rows.set(pairKey(k), row);
+    });
+    const keep = Math.max(0, scans.length - MAX_SCANS);
+    const result: CitySerp = {
+      scans: scans.slice(keep),
+      rows: [...rows.values()].map((r) => ({ ...r, positions: r.positions.slice(keep) })),
+      last: { at: new Date().toISOString(), checked: keywords.length - failed.length, failed },
+    };
+    await writeJson(citySerpPath(domain), result);
+    return result;
+  })().finally(() => running.delete(domain));
+  running.set(domain, job);
+  return job;
+}
+
+/** Positions in bands, for the summary: found at all, first page, top 3, number 1. */
+export function citySerpSummary(serp: CitySerp, upTo?: string) {
+  const latest = serp.scans.reduce((found, day, i) => (!upTo || day <= upTo ? i : found), -1);
+  if (latest < 0) return null;
+  const prev = latest > 0 ? latest - 1 : -1;
+  const at = (i: number) => (i < 0 ? null : serp.rows.map((r) => r.positions[i] ?? null));
+  const count = (list: (number | null)[] | null, test: (p: number) => boolean) => (list ? list.filter((p) => p != null && test(p)).length : null);
+  const avg = (list: (number | null)[] | null) => {
+    const found = (list ?? []).filter((p): p is number => p != null);
+    return found.length ? found.reduce((a, b) => a + b, 0) / found.length : null;
+  };
+  const now = at(latest);
+  const before = at(prev);
+  let improved = 0;
+  let declined = 0;
+  for (const r of serp.rows) {
+    const a = r.positions[latest];
+    const b = prev >= 0 ? r.positions[prev] : undefined;
+    if (b === undefined) continue;
+    // Newly found counts as climbing, newly lost as slipping.
+    if (a != null && (b == null || a < b)) improved++;
+    else if (b != null && (a == null || a > b)) declined++;
+  }
+  return {
+    latest,
+    prev,
+    tracked: serp.rows.length,
+    locations: new Set(serp.rows.map((r) => r.location)).size,
+    found: count(now, () => true)!,
+    prevFound: count(before, () => true),
+    top3: count(now, (p) => p <= 3)!,
+    prevTop3: count(before, (p) => p <= 3),
+    top10: count(now, (p) => p <= 10)!,
+    prevTop10: count(before, (p) => p <= 10),
+    average: avg(now),
+    prevAverage: avg(before),
+    improved,
+    declined,
+  };
+}

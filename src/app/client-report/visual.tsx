@@ -273,3 +273,70 @@ export function MiniStat({ fig, prevLabel }: { fig: Fig; prevLabel: string }) {
     </div>
   );
 }
+
+export type KeywordCell = { location: string; keyword: string; now: number | null; before?: number | null };
+
+/** Green in the first three, amber on the rest of page 1, red past it, grey when not found. */
+const posTone = (p: number | null) => (p == null ? 'p-none' : p <= 3 ? 'p-top' : p <= 10 ? 'p-page1' : 'p-far');
+
+/** Lower is better: "▲ 2" climbed, "▼ 1" slipped; "new" / "lost" coming into or out of the results. */
+function posMove(now: number | null, before: number | null | undefined, format: 'int' | 'dec') {
+  if (before === undefined || (now == null && before == null)) return null;
+  if (before == null) return { text: 'new', tone: 'good' };
+  if (now == null) return { text: 'lost', tone: 'bad' };
+  const d = Math.round((now - before) * 10) / 10;
+  if (d === 0) return null;
+  const amount = format === 'int' ? String(Math.abs(d)) : Math.abs(d).toFixed(1);
+  return d < 0 ? { text: `▲ ${amount}`, tone: 'good' } : { text: `▼ ${amount}`, tone: 'bad' };
+}
+
+/**
+ * Every keyword in every city as small city cards, fifteen to a page: the
+ * position as a coloured badge and its change. Printed after the rankings page.
+ */
+export function KeywordPages({ title, sub, rows, format }: { title: string; sub: string; rows: KeywordCell[]; format: 'int' | 'dec' }) {
+  const cities = [...new Set(rows.map((r) => r.location))];
+  const PER_PAGE = 15;
+  const pages = Array.from({ length: Math.ceil(cities.length / PER_PAGE) }, (_, i) => cities.slice(i * PER_PAGE, (i + 1) * PER_PAGE));
+  const show = (p: number | null) => (p == null ? '—' : format === 'int' ? String(p) : p.toFixed(1));
+  return (
+    <>
+      {pages.map((group, i) => (
+        <div key={i} className="vr-page vr-kw" data-sec="local">
+          <header className="vr-kw-head">
+            <div>
+              <h2>
+                {title}
+                {pages.length > 1 ? <span> · {i + 1} of {pages.length}</span> : null}
+              </h2>
+              <div className="vr-period">{sub}</div>
+            </div>
+            <p className="vr-kw-legend">
+              <span className="vr-pos p-top">1–3</span> top 3 <span className="vr-pos p-page1">4–10</span> first page <span className="vr-pos p-far">11+</span> further down{' '}
+              <span className="vr-pos p-none">—</span> not found
+            </p>
+          </header>
+          <div className="vr-cities">
+            {group.map((city) => (
+              <section key={city} className="vr-city">
+                <h3>{city}</h3>
+                {rows
+                  .filter((r) => r.location === city)
+                  .map((r) => {
+                    const move = posMove(r.now, r.before, format);
+                    return (
+                      <div key={r.keyword} className="vr-kwrow">
+                        <span className="vr-kwname">{r.keyword}</span>
+                        <span className={`vr-pos ${posTone(r.now)}`}>{show(r.now)}</span>
+                        <span className={`vr-kwmove ${move?.tone ?? ''}`}>{move?.text ?? ''}</span>
+                      </div>
+                    );
+                  })}
+              </section>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}

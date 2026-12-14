@@ -10,7 +10,8 @@ import { cityRankingSummary, gbpMetrics, yelpMetrics } from '@/lib/kleza/importe
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
-import { BarList, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
+import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
+import { citySerpSummary, loadCitySerp, type CitySerp } from '@/lib/kleza/city-serp';
 import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
@@ -106,9 +107,19 @@ function fig(metric: Metric | undefined, drop?: RegExp): Fig | null {
   return { ...metric, label: label.charAt(0).toUpperCase() + label.slice(1), help: metricHelp(metric.key) };
 }
 
-type Page = { tiles: Fig[]; more?: Fig[]; chart?: { title: string; sub?: string; body: ReactNode }; note?: ReactNode; extra?: string[] };
+type Page = {
+  tiles: Fig[];
+  more?: Fig[];
+  chart?: { title: string; sub?: string; body: ReactNode };
+  note?: ReactNode;
+  extra?: string[];
+  /** In place of the section's usual one-line explanation. */
+  intro?: string;
+  /** Pages printed straight after this one (every keyword, city by city). */
+  after?: ReactNode;
+};
 
-function pagesFor(data: OverviewData, columns: Month[]): Record<ReportSectionKey, () => Page | null> {
+function pagesFor(data: OverviewData, columns: Month[], citySerp: CitySerp): Record<ReportSectionKey, () => Page | null> {
   const { period } = data;
   const { month } = period;
   const imp = data.imported;
@@ -267,6 +278,54 @@ function pagesFor(data: OverviewData, columns: Month[]): Record<ReportSectionKey
 
     /* Rankings: the average position, keywords at the top, and city by city. */
     local: () => {
+      // Google search positions checked through Serper come first, when a check falls on or before the month's end.
+      const live = citySerpSummary(citySerp, month.to);
+      if (live) {
+        const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        const checked = dayOf(citySerp.scans[live.latest]);
+        const before = live.prev >= 0 ? dayOf(citySerp.scans[live.prev]) : '';
+        const tiles: Fig[] = [
+          { key: 'serpTop3', label: 'In the top 3 results', value: live.top3, prev: live.prevTop3, format: 'int', better: 'up', help: `Searches where the website is one of the first three Google results, out of ${live.tracked}.` },
+          { key: 'serpTop10', label: 'On the first page', value: live.top10, prev: live.prevTop10, format: 'int', better: 'up', help: 'Searches where the website is in the top 10, the first page of Google. Higher is better.' },
+          { key: 'serpFound', label: 'Found in the top 30', value: live.found, prev: live.prevFound, format: 'int', better: 'up', help: 'Searches where the website shows up anywhere in the first 30 results (three pages of Google).' },
+          { key: 'position', label: 'Average position', value: live.average, prev: live.prevAverage, format: 'pos', better: 'down', help: 'Where the website comes up on average, when it is found. 1 is the first result, so lower is better.' },
+        ].filter((t) => t.value != null) as Fig[];
+        const col = (i: number) => citySerp.rows.map((r) => (i < 0 ? null : r.positions[i] ?? null));
+        const BANDS: { label: string; test: (p: number | null) => boolean }[] = [
+          { label: 'Positions 1 – 3', test: (p) => p != null && p <= 3 },
+          { label: 'Positions 4 – 10 (first page)', test: (p) => p != null && p > 3 && p <= 10 },
+          { label: 'Positions 11 – 20 (second page)', test: (p) => p != null && p > 10 && p <= 20 },
+          { label: 'Positions 21 – 30', test: (p) => p != null && p > 20 },
+          { label: 'Not in the top 30', test: (p) => p == null },
+        ];
+        return {
+          intro: `Where ${data.ctx.domain} shows up in Google search results for the words customers type, searched from each city. Position 1 is the first result, so a lower number is better.`,
+          tiles,
+          chart: {
+            title: 'How high the website shows up',
+            sub: `${live.tracked} searches across ${live.locations} cities · Google search on ${checked}${before ? `, with ${before} beside it` : ''}`,
+            body: (
+              <BarList
+                format="int"
+                ordered
+                prevLabel={before || undefined}
+                rows={BANDS.map((b) => ({ label: b.label, value: col(live.latest).filter(b.test).length, prev: live.prev >= 0 ? col(live.prev).filter(b.test).length : null }))}
+              />
+            ),
+          },
+          extra: before
+            ? [`${live.improved} keyword${live.improved === 1 ? '' : 's'} climbed and ${live.declined} slipped since ${before}.`]
+            : [`This is the first Google search check (${checked}); the next one will show what moved.`],
+          after: (
+            <KeywordPages
+              title="Every keyword, city by city"
+              sub={`Where ${data.ctx.domain} comes up in Google search · ${checked}${before ? ` · change since ${before}` : ''}`}
+              format="int"
+              rows={citySerp.rows.map((r) => ({ location: r.location, keyword: r.keyword, now: r.positions[live.latest] ?? null, before: live.prev >= 0 ? r.positions[live.prev] ?? null : undefined }))}
+            />
+          ),
+        };
+      }
       const serp = imp.serp;
       const s = serp ? cityRankingSummary(serp, period) : null;
       if (!serp || !s) return null;
@@ -319,6 +378,14 @@ function pagesFor(data: OverviewData, columns: Month[]): Record<ReportSectionKey
           ),
         },
         extra: [`${s.unchanged} keyword${s.unchanged === 1 ? '' : 's'} kept the same place across ${s.locations} cit${s.locations === 1 ? 'y' : 'ies'}.`],
+        after: (
+          <KeywordPages
+            title="Every keyword, city by city"
+            sub={`Positions as recorded in the monthly workbook · check of ${day(serp.scans[s.latest])}${prevScan ? ` · change since ${prevScan}` : ''}`}
+            format="dec"
+            rows={serp.rows.map((r) => ({ location: r.location, keyword: r.keyword, now: r.positions[s.latest] ?? null, before: s.prev >= 0 ? r.positions[s.prev] ?? null : undefined }))}
+          />
+        ),
       };
     },
   };
@@ -329,6 +396,7 @@ function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportS
   const was = prevName(period);
   const hasSide = Boolean(page.chart || page.more?.length);
   return (
+    <>
     <div className="vr-page" data-sec={keyName}>
       <header className="vr-head">
         <span className="vr-num">{String(n).padStart(2, '0')}</span>
@@ -339,7 +407,7 @@ function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportS
           </div>
         </div>
       </header>
-      <p className="vr-intro">{help}</p>
+      <p className="vr-intro">{page.intro ?? help}</p>
       {page.note}
       {page.tiles.length > 0 && (
         <div className={`vr-tiles n${Math.min(page.tiles.length, 4)}`}>
@@ -377,11 +445,13 @@ function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportS
         </div>
       )}
     </div>
+    {page.after}
+    </>
   );
 }
 
 /** The sources the report's figures came from, in one line. */
-function sourcesLine(data: OverviewData) {
+function sourcesLine(data: OverviewData, searchChecked: boolean) {
   const { month } = data.period;
   const imp = data.imported;
   const savedAs = (ref: ImportRef | undefined) => (ref?.live ? 'live' : ref?.entered ? 'entered' : 'workbook');
@@ -391,7 +461,7 @@ function sourcesLine(data: OverviewData) {
     imp.gbp[month.key] && `Business Profile (${savedAs(imp.from.gbp?.[month.key])})`,
     imp.yelp[month.key] && `Yelp Ads (${savedAs(imp.from.yelp?.[month.key])})`,
     data.social.status === 'live' ? 'Facebook & Instagram (live)' : imp.social[month.key] ? 'Social media (workbook)' : null,
-    imp.serp && 'City rankings (workbook)',
+    searchChecked ? 'Google search rankings (Serper)' : imp.serp && 'City rankings (workbook)',
   ].filter(Boolean);
   return parts.join(' · ');
 }
@@ -425,11 +495,12 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const { month, compare } = period;
   const prepared = longDate(entry?.createdAt ?? new Date().toISOString());
   const columns = columnsOf(period);
-  const build = pagesFor(data, columns);
+  const citySerp = await loadCitySerp(data.ctx.domain);
+  const build = pagesFor(data, columns, citySerp);
   const pages = sections
     .map((key) => ({ key, page: build[key]() }))
     .filter((p): p is { key: ReportSectionKey; page: Page } => p.page != null);
-  const sources = sourcesLine(data);
+  const sources = sourcesLine(data, citySerpSummary(citySerp, month.to) != null);
   const was = prevName(period);
   const glance = data.kpis.map((m) => fig(m)).filter(shown);
 

@@ -143,7 +143,7 @@ export function SerpSavedCheck({
       {rows && rows.length > 0 && (
         <div className="mt-4">
           <p className="mb-2 text-2xs text-ink-muted">
-            {ranked} of {rows.length} ranking in the top 100
+            {ranked} of {rows.length} ranking in the top 30
           </p>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[520px] border-collapse text-left text-xs">

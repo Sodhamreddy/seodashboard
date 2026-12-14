@@ -754,3 +754,18 @@
 @media (max-width:899px) {
   .kz .fab, .kz .app .fab {padding:0 7px;min-height:52px;gap:0;font-size:0}
 }
+
+/* ── Local Rankings · Google search (SearchRankings) ───────────────────── */
+.kz .lr-head {display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.kz .lr-check {display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;font-size:13px}
+.kz .lr-check .btn {gap:7px}
+.kz .lr-pos {display:inline-block;white-space:nowrap;min-width:28px;padding:1px 7px;border-radius:7px;font-weight:700;text-align:center;font-feature-settings:"tnum" 1}
+.kz .lr-pos.p-top {background:#DCFCE7;color:#166534}
+.kz .lr-pos.p-page1 {background:#FEF3C7;color:#92400E}
+.kz .lr-pos.p-far {background:#FEE2E2;color:#991B1B}
+.kz .lr-pos.p-none {background:#F1F5F9;color:#64748B}
+.kz .lr-move {margin-left:6px;font-size:11.5px;font-weight:700}
+.kz .lr-move.good {color:#15803D}
+.kz .lr-move.bad {color:#B91C1C}
+.kz .lr-grid td, .kz .lr-grid th {white-space:nowrap}
+.kz .sh-legend .lr-pos {margin:0 2px 0 8px;font-size:11px}

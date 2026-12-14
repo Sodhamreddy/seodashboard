@@ -16,6 +16,8 @@
  */
 
 const TIMEOUT_MS = 12_000;
+/** Serper's search endpoint. SERPER_ENDPOINT points it at a stand-in for tests; leave it unset. */
+const ENDPOINT = process.env.SERPER_ENDPOINT?.trim() || 'https://google.serper.dev/search';
 
 export type FreeSerpMatch = {
   keyword: string;
@@ -57,61 +59,65 @@ type SerperResponse = {
  * return the ranks a searcher in that city actually sees, rather than a
  * national average.
  */
+/**
+ * How deep a check looks: Google answers ten results a page (it dropped its
+ * 100-a-page option in 2025, and Serper with it), so a check reads up to
+ * this many pages and stops at the page the site is on. Not found means
+ * "not in the top SEARCH_DEPTH".
+ */
+export const SEARCH_PAGES = 3;
+export const SEARCH_DEPTH = SEARCH_PAGES * 10;
+
 export async function checkGoogleRank(
   keyword: string,
   domain: string,
-  options: { country?: string; location?: string } = {},
+  options: { country?: string; location?: string; pages?: number } = {},
 ): Promise<FreeSerpMatch> {
   const apiKey = process.env.SERPER_API_KEY?.trim();
   if (!apiKey) {
     throw new Error('Rank checks need a Google SERP key. Set SERPER_API_KEY in the environment.');
   }
 
-  const payload: Record<string, unknown> = {
-    q: keyword,
-    gl: (options.country ?? 'us').toLowerCase().slice(0, 2),
-    hl: 'en',
-    num: 100,
-  };
-  if (options.location?.trim()) payload.location = options.location.trim();
+  let seen = 0;
+  let inLocalPack = false;
+  for (let page = 1; page <= (options.pages ?? SEARCH_PAGES); page += 1) {
+    const payload: Record<string, unknown> = {
+      q: keyword,
+      gl: (options.country ?? 'us').toLowerCase().slice(0, 2),
+      hl: 'en',
+    };
+    if (page > 1) payload.page = page;
+    if (options.location?.trim()) payload.location = options.location.trim();
 
-  const response = await fetch('https://google.serper.dev/search', {
-    method: 'POST',
-    headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-    body: JSON.stringify(payload),
-  });
+    const response = await fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      body: JSON.stringify(payload),
+    });
 
-  if (response.status === 401 || response.status === 403) {
-    throw new Error('The Google SERP key was rejected. Check SERPER_API_KEY.');
-  }
-  if (response.status === 429) {
-    throw new Error('Google SERP quota reached for now. Try again later.');
-  }
-  if (!response.ok) throw new Error(`Google lookup failed (HTTP ${response.status}).`);
-
-  const data = (await response.json()) as SerperResponse;
-
-  /*
-   * Trust Serper's own `position` when it sends one — it reflects Google's
-   * ordering including features the array index would miss — and fall back to
-   * the array order otherwise.
-   */
-  const organic = data.organic ?? [];
-  let position: number | null = null;
-  let url: string | undefined;
-  for (let index = 0; index < organic.length; index += 1) {
-    const link = organic[index].link ?? '';
-    if (matchesDomain(link, domain)) {
-      position = organic[index].position ?? index + 1;
-      url = link;
-      break;
+    if (response.status === 401 || response.status === 403) {
+      throw new Error('The Google SERP key was rejected. Check SERPER_API_KEY.');
     }
+    if (response.status === 429) {
+      throw new Error('Google SERP quota reached for now. Try again later.');
+    }
+    if (!response.ok) throw new Error(`Google lookup failed (HTTP ${response.status}).`);
+
+    const data = (await response.json()) as SerperResponse;
+    // The local pack (map results) comes with the first page only.
+    if (page === 1) {
+      inLocalPack = (data.places ?? []).some((place) => (place.website ? matchesDomain(place.website, domain) : false));
+    }
+    /*
+     * Serper numbers each page from 1, so the position on Google is the
+     * results on the pages before plus the place on this one.
+     */
+    const organic = data.organic ?? [];
+    const index = organic.findIndex((result) => matchesDomain(result.link ?? '', domain));
+    if (index >= 0) return { keyword, position: seen + index + 1, url: organic[index].link, inLocalPack };
+    if (organic.length === 0) break;
+    seen += organic.length;
   }
-
-  const inLocalPack = (data.places ?? []).some((place) =>
-    place.website ? matchesDomain(place.website, domain) : false,
-  );
-
-  return { keyword, position, url, inLocalPack };
+  return { keyword, position: null, inLocalPack };
 }
