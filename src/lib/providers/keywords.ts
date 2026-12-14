@@ -164,7 +164,7 @@ function buildGscReport(
       landingPath: '',
       engine: options.engine,
       device: options.device,
-      location: 'Search Console (all locations)',
+      location: 'All searchers',
       history,
       updatedAt: new Date().toISOString(),
       clicks: row.clicks,

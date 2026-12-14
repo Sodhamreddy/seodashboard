@@ -6,11 +6,14 @@
  */
 import { KzCard } from '@/components/kleza/KzBlocks';
 import { KzKpi } from '@/components/kleza/KzBlocks';
-import type { CityKeyword, CitySerp } from '@/lib/kleza/city-serp';
-import { citySerpSummary } from '@/lib/kleza/city-serp';
+import type { CityKeyword, CitySerp, CityHistory } from '@/lib/kleza/city-serp';
+import { citySerpSummary, cityQuery } from '@/lib/kleza/city-serp';
 import type { Metric } from '@/lib/kleza/metrics';
 import { CheckNowButton } from './CheckNowButton';
 import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
+
+/** Where a scan came from, for its label: the workbook's scans sit before the checks. */
+const fromWorkbook = (serp: CitySerp | CityHistory, i: number) => 'origin' in serp && serp.origin[i] === 'workbook';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
@@ -51,7 +54,7 @@ export function SearchRankings({
   domain,
   ready,
 }: {
-  serp: CitySerp;
+  serp: CitySerp | CityHistory;
   keywords: CityKeyword[];
   from: 'settings' | 'workbook' | null;
   domain: string;
@@ -65,6 +68,7 @@ export function SearchRankings({
       count={keywords.length}
       disabled={!ready || !keywords.length}
       reason={!ready ? 'Add the Serper API key in Settings first.' : !keywords.length ? 'Add keywords in Settings (Location | Keyword) first.' : undefined}
+      shownAt={serp.last?.at}
     />
   );
   const s = citySerpSummary(serp);
@@ -73,7 +77,7 @@ export function SearchRankings({
     return (
       <KzCard title="Google search positions" sub={`${keywords.length} keywords, from ${listFrom}`}>
         <p className="muted" style={{ margin: '0 0 12px' }}>
-          Not checked yet. “Check now” searches each keyword on Google from its city and records where {domain} comes up (its position, and the page that ranks). About a minute for {keywords.length} keywords; one Serper search each.
+          Not checked yet. “Check now” searches Google for each keyword with its city, as a customer types it (for example “{keywords[0] ? cityQuery(keywords[0]) : 'home care in Birmingham, MI'}”), and records where {domain} comes up: its position and the page that ranks. About a minute for {keywords.length} keywords; it keeps running if you leave the page.
         </p>
         {button}
       </KzCard>
@@ -82,7 +86,8 @@ export function SearchRankings({
 
   const latestDay = serp.scans[s.latest];
   const prevDay = s.prev >= 0 ? serp.scans[s.prev] : null;
-  const was = prevDay ? day(prevDay).replace(/, \d{4}$/, '') : 'Prev. check';
+  const prevWorkbook = s.prev >= 0 && fromWorkbook(serp, s.prev);
+  const was = prevDay ? `${day(prevDay).replace(/, \d{4}$/, '')}${prevWorkbook ? ' (workbook)' : ''}` : 'Prev. check';
   const keywordNames = [...new Set(serp.rows.map((r) => r.keyword))];
   const cities = [...new Set(serp.rows.map((r) => r.location))];
   const cell = (location: string, keyword: string) => serp.rows.find((r) => r.location === location && r.keyword === keyword);
@@ -103,11 +108,16 @@ export function SearchRankings({
       <div className="lr-head">
         <p className="foot-note" style={{ margin: 0 }}>
           Google search, checked {day(latestDay)}
-          {prevDay ? ` against ${day(prevDay)}` : ''} · {s.tracked} keywords in {s.locations} cities, from {listFrom} · position 1 is the first result
+          {prevDay ? ` against ${day(prevDay)}${prevWorkbook ? ' (the monthly workbook’s last scan)' : ''}` : ''} · {s.tracked} keywords in {s.locations} cities, from {listFrom}
           {serp.last?.failed.length ? ` · ${serp.last.failed.length} could not be checked last time` : ''}
         </p>
         {button}
       </div>
+      <p className="lr-explain">
+        <b>How to read it:</b> each keyword is searched on Google with its city, as a customer types it (“{serp.rows[0] ? cityQuery(serp.rows[0]) : ''}”), and the number is
+        where {domain} comes up. 1 is the first result and Google shows 10 a page, so <b>13</b> is page 2, 3rd. Lower is better; ▲ green means it climbed since {was}, ▼ red
+        that it slipped. “—” means it is not in the first 30 results (3 pages).
+      </p>
 
       <div className="kstrip">
         <KzKpi metric={metric('serpTop3', 'In the top 3 results', s.top3, s.prevTop3, 'int', 'up')} compareShort={was} />
@@ -204,7 +214,7 @@ export function SearchRankings({
  * average position against the check before. Cities not checked yet are
  * listed with the check button.
  */
-export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySerp; keywords: CityKeyword[]; domain: string; ready: boolean }) {
+export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySerp | CityHistory; keywords: CityKeyword[]; domain: string; ready: boolean }) {
   const s = citySerpSummary(serp);
   const cities = [...new Set([...keywords.map((k) => k.location), ...serp.rows.map((r) => r.location)])];
   const avg = (list: number[]) => (list.length ? list.reduce((a, b) => a + b, 0) / list.length : null);
@@ -233,6 +243,7 @@ export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySer
       count={keywords.length}
       disabled={!ready || !keywords.length}
       reason={!ready ? 'Add the Serper API key in Settings first.' : !keywords.length ? 'Add keywords in Settings (Location | Keyword) first.' : undefined}
+      shownAt={serp.last?.at}
     />
   );
   const latestDay = s ? serp.scans[s.latest] : null;
@@ -243,7 +254,7 @@ export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySer
       title="Location comparison"
       sub={
         latestDay
-          ? `${cities.length} cities · Google search, checked ${day(latestDay)}${prevDay ? ` against ${day(prevDay)}` : ''} · best average first`
+          ? `${cities.length} cities · Google search, checked ${day(latestDay)}${prevDay ? ` against ${day(prevDay)}${s && fromWorkbook(serp, s.prev) ? ' (workbook)' : ''}` : ''} · best average first`
           : `${cities.length} cities · not checked on Google search yet`
       }
       right={button}
@@ -296,7 +307,7 @@ export function CityLocations({ serp, keywords, domain, ready }: { serp: CitySer
       </div>
       <p className="foot-note" style={{ margin: '10px 0 0' }}>
         {s
-          ? 'Averages cover keywords found in the top 30 only; ▲ means the city climbed (a lower number). “Found in” counts keywords where the website came up. Google shows 10 results a page, so 32 is page 4, 2nd result.'
+          ? '“Found in top 30” counts the city’s keywords where the website is on Google’s first 3 pages. “Avg. position” is the average of those, with its page under it: 10 results a page, so 13 is page 2, 3rd. Lower is better; ▲ means the city climbed since the check before.'
           : `“Check now” searches each keyword on Google from its city and fills in where ${domain} comes up.`}
       </p>
     </KzCard>

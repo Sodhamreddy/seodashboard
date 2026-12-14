@@ -438,7 +438,8 @@ export type CityCellTone = 'good' | 'mid' | 'bad' | null;
 export function cityTone(now: number | null, before: number | null): CityCellTone {
   if (now == null) return null;
   if (before != null && now > before) return 'bad';
-  return now < 2 ? 'good' : 'mid';
+  // Positions are plain (the workbook's 1.3 is loaded as 3): green on page 1, amber past it.
+  return now <= 10 ? 'good' : 'mid';
 }
 
 /** Cities in the workbook's order, each with its keywords. */

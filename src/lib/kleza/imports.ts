@@ -18,6 +18,7 @@
  *
  * Server-only.
  */
+import { fromPagePlace } from './position';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -234,7 +235,8 @@ function merge(records: ImportRecord[], entered: EnteredFigures): ImportedView {
       }
     }
     if (record.data.serp) {
-      view.serp = record.data.serp;
+      // The sheet writes positions as page.place (1.3 = page 1, 3rd); everything past here reads plain positions (3).
+      view.serp = { ...record.data.serp, rows: record.data.serp.rows.map((r) => ({ ...r, positions: r.positions.map(fromPagePlace) })) };
       view.from.serp = { '': ref };
     }
     if (record.data.aiSerp) {

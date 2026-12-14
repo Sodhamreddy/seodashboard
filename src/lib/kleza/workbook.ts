@@ -957,7 +957,7 @@ function parseSerp(sheet: Sheet, data: WorkbookData, warn: (w: Omit<ImportWarnin
   }
   if (!out.length) return { months: [], records: '', columns: [] };
   data.serp = { scans, rows: out };
-  warn({ severity: 'low', issue: 'Position notation (1.3, 2.5…) is unconfirmed.', resolution: 'Shown as recorded; “Top 3/10” not used' });
+  // Positions are written page.place (1.3 = page 1, 3rd); lib/kleza/position reads them as plain positions on loading.
   if (scans.length) warn({ severity: 'low', issue: 'Scan dates are written day/month.', resolution: `Read as ${scans.map(shortScan).join(', ')}` });
   if (fixed) warn({ severity: 'low', issue: `${fixed} position${fixed === 1 ? '' : 's'} written like “1..3”.`, resolution: 'Read as 1.3' });
   const locations = new Set(out.map((row) => row.location)).size;

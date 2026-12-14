@@ -100,13 +100,6 @@ export function RankingsTable({
     return sorted;
   }, [rows, loc, status, query, sort]);
 
-  const avg = (pick: (row: RankRow) => number | null) => {
-    const values = shown.map(pick).filter((v): v is number => v != null);
-    return values.length ? (values.reduce((sum, v) => sum + v, 0) / values.length).toFixed(1) : '—';
-  };
-  const improved = shown.filter((row) => row.status === 'Improved').length;
-  const declined = shown.filter((row) => row.status === 'Declined').length;
-
   return (
     <>
       <div className="filters">
@@ -145,22 +138,6 @@ export function RankingsTable({
           <span>Search</span>
           <input type="search" placeholder="Keyword or location" value={query} onChange={(event) => setQuery(event.target.value)} />
         </label>
-        <div className="stats" style={{ marginLeft: 'auto', alignSelf: 'center', gap: 20 }}>
-          <div className="stat">
-            <b>{avg((row) => row.position)}</b>
-            <span>
-              avg position ({prevLabel.toLowerCase()} {avg((row) => row.previous)})
-            </span>
-          </div>
-          <div className="stat">
-            <b className="good">{improved}</b>
-            <span>improved</span>
-          </div>
-          <div className="stat">
-            <b className="bad">{declined}</b>
-            <span>declined</span>
-          </div>
-        </div>
       </div>
 
       <div className="tbl-wrap" style={{ maxHeight: 560, overflow: 'auto' }}>
@@ -194,7 +171,7 @@ export function RankingsTable({
                     </div>
                   )}
                 </td>
-                <td>{row.location}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{row.location}</td>
                 <td className="num">
                   <Pos value={row.previous} />
                 </td>

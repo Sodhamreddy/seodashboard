@@ -231,22 +231,23 @@ function cityBullets(data: OverviewData): string[] {
   const s = serp ? cityRankingSummary(serp, data.period) : null;
   if (!serp || !s) return [];
   const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const p2 = (v: number) => v.toFixed(2);
+  const p1 = (v: number) => `${v.toFixed(1)} (page ${Math.ceil(Math.round(v) / 10) || 1})`;
+  const page1 = serp.rows.filter((r) => r.positions[s.latest] != null && r.positions[s.latest]! <= 10).length;
   const out: string[] = [];
   const moved = s.prev >= 0 ? `: ${plural(s.improved, 'keyword')} improved, ${int(s.declined)} declined and ${int(s.unchanged)} held` : '';
   out.push(`Local rankings were checked for ${plural(s.tracked, 'keyword')} across ${int(s.locations)} cities on ${day(serp.scans[s.latest])}${moved}.`);
   if (s.average != null) {
     out.push(
       s.prevAverage != null
-        ? `The average recorded position ${s.average < s.prevAverage ? 'improved' : s.average > s.prevAverage ? 'moved' : 'held'} ${
-            s.average === s.prevAverage ? `at ${p2(s.average)}` : `from ${p2(s.prevAverage)} to ${p2(s.average)}`
-          }, with ${plural(s.ones ?? 0, 'keyword')} at 1.x.`
-        : `The average recorded position is ${p2(s.average)}, with ${plural(s.ones ?? 0, 'keyword')} at 1.x.`,
+        ? `The average Google position ${s.average < s.prevAverage ? 'improved' : s.average > s.prevAverage ? 'slipped' : 'held'} ${
+            s.average === s.prevAverage ? `at ${p1(s.average)}` : `from ${p1(s.prevAverage)} to ${p1(s.average)}`
+          } (1 is the first result, 10 results a page), with ${plural(page1, 'keyword')} on page 1.`
+        : `The average Google position is ${p1(s.average)} (1 is the first result, 10 results a page), with ${plural(page1, 'keyword')} on page 1.`,
     );
   }
   const { cities } = cityRankingGroups(serp, s.latest, s.prev);
   const best = cities.filter((c) => c.now != null).slice(0, 3);
-  if (best.length) out.push(`Strongest cities: ${list(best.map((c) => `${c.name.replace(/, MI$/, '')} (${p2(c.now!)})`))}.`);
+  if (best.length) out.push(`Strongest cities: ${list(best.map((c) => `${c.name.replace(/, MI$/, '')} (${p1(c.now!)})`))}.`);
   return out;
 }
 

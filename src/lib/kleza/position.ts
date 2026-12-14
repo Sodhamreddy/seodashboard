@@ -21,3 +21,19 @@ export function pageSpotLong(position: number | null | undefined): string | null
   const p = Math.round(position);
   return `Page ${Math.ceil(p / 10)} of Google, ${ordinal(((p - 1) % 10) + 1)} result`;
 }
+
+/**
+ * The monthly workbook's SERP tab writes a Google position as page.place:
+ * 1.3 is page 1, 3rd result (position 3); 2.1 is page 2, 1st (position 11).
+ * The agency confirmed the notation, and the sheet bears it out: every value
+ * runs .1 to .9, none ends in .0. A whole number is read as a position as it
+ * stands. (A 10th place would be written 1.10, which a spreadsheet stores as
+ * 1.1, so it cannot be told from 1st; none has been seen.)
+ */
+export function fromPagePlace(value: number | null | undefined): number | null {
+  if (value == null || !Number.isFinite(value) || value <= 0) return null;
+  if (Number.isInteger(value)) return value;
+  const page = Math.floor(value);
+  const place = Math.round((value - page) * 10);
+  return page >= 1 && place >= 1 ? (page - 1) * 10 + place : null;
+}

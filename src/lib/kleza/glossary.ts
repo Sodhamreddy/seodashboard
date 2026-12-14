@@ -46,7 +46,14 @@ const METRIC_HELP: Record<string, string> = {
   cpa: 'What one conversion (a form or a call) costs on average: spend divided by conversions. Lower is better.',
   adsCalls: 'Phone calls made straight from the ads. Higher is better.',
   // Rankings
-  position: 'Where the business appears in Google search results, on average. 1 is the top of the page, so a lower number is better: going from 12 to 8 is a climb.',
+  position:
+    'Where the website comes up in Google results, on average, over the searches where it is found. 1 is the first result and Google shows 10 a page, so 8 is page 1, 8th and 13 is page 2, 3rd. Lower is better: going from 12 to 8 is a climb.',
+  avg: 'Where the website comes up in Google results, on average, over the searches it ranks for. 1 is the first result and Google shows 10 a page, so 13 is page 2, 3rd. Lower is better.',
+  top3: 'Searches where the website is one of the first 3 Google results, the ones most people click. Higher is better.',
+  top10: 'Searches where the website is on the first page of Google (positions 1 to 10). Few people look past page 1, so higher is better.',
+  serpTop3: 'Of the city keywords searched, how many have the website as one of the first 3 Google results, the ones most people click. Higher is better.',
+  serpTop10: 'Of the city keywords searched, how many have the website on the first page of Google (positions 1 to 10). Few people look past page 1, so higher is better.',
+  serpFound: 'Of the city keywords searched, how many have the website anywhere in the first 30 results (pages 1 to 3 of Google). The rest are further down or not there. Higher is better.',
   // Social
   socialEng: 'Likes, comments, shares, saves and clicks on the Facebook and Instagram posts. Higher is better.',
   socialViews: 'How many times the posts and pages were seen on Facebook and Instagram. Higher is better.',

@@ -11,7 +11,7 @@ import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
 import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
-import { citySerpSummary, loadCitySerp, type CitySerp } from '@/lib/kleza/city-serp';
+import { cityHistory, citySerpSummary, loadCitySerp, type CityHistory } from '@/lib/kleza/city-serp';
 import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
@@ -119,7 +119,7 @@ type Page = {
   after?: ReactNode;
 };
 
-function pagesFor(data: OverviewData, columns: Month[], citySerp: CitySerp): Record<ReportSectionKey, () => Page | null> {
+function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory): Record<ReportSectionKey, () => Page | null> {
   const { period } = data;
   const { month } = period;
   const imp = data.imported;
@@ -279,11 +279,13 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CitySerp): Rec
     /* Rankings: the average position, keywords at the top, and city by city. */
     local: () => {
       // Google search positions checked through Serper come first, when a check falls on or before the month's end.
-      const live = citySerpSummary(citySerp, month.to);
+      // Used when the month's latest scan is a Google search check; a workbook-only month keeps the workbook's page below.
+      const found = citySerpSummary(citySerp, month.to);
+      const live = found && citySerp.origin[found.latest] === 'google' ? found : null;
       if (live) {
         const dayOf = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
         const checked = dayOf(citySerp.scans[live.latest]);
-        const before = live.prev >= 0 ? dayOf(citySerp.scans[live.prev]) : '';
+        const before = live.prev >= 0 ? `${dayOf(citySerp.scans[live.prev])}${citySerp.origin[live.prev] === 'workbook' ? ' (workbook)' : ''}` : '';
         const tiles: Fig[] = [
           { key: 'serpTop3', label: 'In the top 3 results', value: live.top3, prev: live.prevTop3, format: 'int', better: 'up', help: `Searches where the website is one of the first three Google results, out of ${live.tracked}.` },
           { key: 'serpTop10', label: 'On the first page', value: live.top10, prev: live.prevTop10, format: 'int', better: 'up', help: 'Searches where the website is in the top 10, the first page of Google. Higher is better.' },
@@ -381,8 +383,8 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CitySerp): Rec
         after: (
           <KeywordPages
             title="Every keyword, city by city"
-            sub={`Positions as recorded in the monthly workbook · check of ${day(serp.scans[s.latest])}${prevScan ? ` · change since ${prevScan}` : ''}`}
-            format="dec"
+            sub={`Google positions from the monthly workbook · check of ${day(serp.scans[s.latest])}${prevScan ? ` · change since ${prevScan}` : ''}`}
+            format="int"
             rows={serp.rows.map((r) => ({ location: r.location, keyword: r.keyword, now: r.positions[s.latest] ?? null, before: s.prev >= 0 ? r.positions[s.prev] ?? null : undefined }))}
           />
         ),
@@ -495,12 +497,13 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
   const { month, compare } = period;
   const prepared = longDate(entry?.createdAt ?? new Date().toISOString());
   const columns = columnsOf(period);
-  const citySerp = await loadCitySerp(data.ctx.domain);
+  const citySerp = cityHistory(await loadCitySerp(data.ctx.domain), data.imported.serp);
   const build = pagesFor(data, columns, citySerp);
   const pages = sections
     .map((key) => ({ key, page: build[key]() }))
     .filter((p): p is { key: ReportSectionKey; page: Page } => p.page != null);
-  const sources = sourcesLine(data, citySerpSummary(citySerp, month.to) != null);
+  const checked = citySerpSummary(citySerp, month.to);
+  const sources = sourcesLine(data, checked != null && citySerp.origin[checked.latest] === 'google');
   const was = prevName(period);
   const glance = data.kpis.map((m) => fig(m)).filter(shown);
 

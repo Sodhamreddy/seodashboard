@@ -395,7 +395,7 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
   const getImportedWorkbook = betaTool({
     name: 'get_imported_workbook',
     description:
-      "Figures from this client's imported monthly Excel workbook (the agency's own report), per month, with Yelp Ads and Business Profile months entered by hand on Data Import where there are any, and Google's own Business Profile figures for months with nothing saved: Google Business Profile (GMB) phone calls and website visits per location (plus direction requests and profile views where the figures are Google's); Yelp Ads impressions, clicks, CPC, spend, leads, calls and average call length (from Yelp's call log); social media for every platform in the workbook — Facebook, Instagram, X (Twitter), LinkedIn, TikTok, YouTube — with followers, posts, reach or impressions, engagements, engagement rate, top posts by category, and boosted posts; city-by-city local keyword positions from dated SERP scans (positions as recorded, lower is better); and AI assistant answers (ChatGPT, Perplexity, Gemini) with their check date. Use it for any Yelp, GMB / Business Profile, X, LinkedIn, TikTok, YouTube or city-ranking question. Up to 12 months per call.",
+      "Figures from this client's imported monthly Excel workbook (the agency's own report), per month, with Yelp Ads and Business Profile months entered by hand on Data Import where there are any, and Google's own Business Profile figures for months with nothing saved: Google Business Profile (GMB) phone calls and website visits per location (plus direction requests and profile views where the figures are Google's); Yelp Ads impressions, clicks, CPC, spend, leads, calls and average call length (from Yelp's call log); social media for every platform in the workbook — Facebook, Instagram, X (Twitter), LinkedIn, TikTok, YouTube — with followers, posts, reach or impressions, engagements, engagement rate, top posts by category, and boosted posts; city-by-city local keyword positions from dated SERP scans (plain Google positions, lower is better); and AI assistant answers (ChatGPT, Perplexity, Gemini) with their check date. Use it for any Yelp, GMB / Business Profile, X, LinkedIn, TikTok, YouTube or city-ranking question. Up to 12 months per call.",
     inputSchema: {
       type: 'object',
       additionalProperties: false,
@@ -437,7 +437,7 @@ export function analystTools(ctx: ClientContext, log: AgentResult['queries']) {
               previous_average_position: s.prevAverage,
               by_keyword: groups.keywords,
               by_city_best_first: groups.cities,
-              notation: 'Positions as recorded in the sheet (e.g. 1.1, 2.5); lower is better.',
+              notation: 'Plain Google positions: 1 is the first result, 10 results a page, so 13 is page 2, 3rd. The sheet writes them page.place (1.3 = position 3) and they are converted on loading. Lower is better; averages are over the keywords found.',
             };
           })()
         : null;

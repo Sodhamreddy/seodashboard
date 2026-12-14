@@ -6,6 +6,7 @@
  * Server components: no hooks.
  */
 import { formatValue } from '@/lib/kleza/metrics';
+import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
 import type { Month } from '@/lib/kleza/period';
 import {
   cityGroups,
@@ -395,18 +396,22 @@ export function followerLine(sheet: PlatformSheet, prev: Month) {
 
 const scanDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-/** Every city's keywords at every scan, coloured as the workbook does. */
+/**
+ * Every city's keywords at every scan, newest first, coloured as the workbook
+ * does: each a plain Google position with its page and place under it.
+ */
 export function KzCityGrid({ serp, upTo }: { serp: SerpImport; upTo: string }) {
+  const order = serp.scans.map((_, i) => i).reverse();
   return (
     <div className="tbl-wrap">
       <table className="tbl sh-grid sh-city">
         <thead>
           <tr>
             <th>Keyword</th>
-            {serp.scans.map((d, i) => (
-              <th key={d || i} className="num">
-                {scanDay(d)}
-                {d > upTo ? '*' : ''}
+            {order.map((i) => (
+              <th key={serp.scans[i] || i} className="num">
+                {scanDay(serp.scans[i])}
+                {serp.scans[i] > upTo ? '*' : ''}
               </th>
             ))}
           </tr>
@@ -419,11 +424,15 @@ export function KzCityGrid({ serp, upTo }: { serp: SerpImport; upTo: string }) {
             ...group.rows.map((row, i) => (
               <tr key={`${group.location}-${i}`}>
                 <td>{row.keyword}</td>
-                {row.positions.map((v, j) => (
-                  <td key={j} className={`num sh-pos ${cityTone(v, j > 0 ? row.positions[j - 1] : null) ?? ''}`}>
-                    {v == null ? '—' : v.toFixed(1)}
-                  </td>
-                ))}
+                {order.map((j) => {
+                  const v = row.positions[j] ?? null;
+                  return (
+                    <td key={j} className={`num sh-pos ${cityTone(v, j > 0 ? row.positions[j - 1] ?? null : null) ?? ''}`} title={pageSpotLong(v) ?? undefined}>
+                      {v == null ? '—' : v}
+                      {v != null && <span className="pos-spot">{pageSpot(v)}</span>}
+                    </td>
+                  );
+                })}
               </tr>
             )),
           ])}
@@ -460,7 +469,7 @@ export function KzCityPivot({ serp, latest, prev }: { serp: SerpImport; latest: 
                 const arrow = now != null && before != null && now !== before ? (now < before ? ' ▲' : ' ▼') : '';
                 return (
                   <td key={k} className={`num sh-pos ${cityTone(now, before) ?? ''}`}>
-                    {now == null ? '—' : `${now.toFixed(1)}${arrow}`}
+                    {now == null ? '—' : `${now}${arrow}`}
                   </td>
                 );
               })}
@@ -475,9 +484,9 @@ export function KzCityPivot({ serp, latest, prev }: { serp: SerpImport; latest: 
 export function KzCityLegend() {
   return (
     <p className="sh-legend">
-      <span className="sh-pos good">&nbsp;</span> 1.x, held or improved
-      <span className="sh-pos mid">&nbsp;</span> 2.0 or higher, held or improved
-      <span className="sh-pos bad">&nbsp;</span> Worse than the scan before
+      <span className="sh-pos good">&nbsp;</span> On page 1 (positions 1–10), same or better than the scan before
+      <span className="sh-pos mid">&nbsp;</span> Page 2 or lower, same or better
+      <span className="sh-pos bad">&nbsp;</span> Lower than the scan before
     </p>
   );
 }

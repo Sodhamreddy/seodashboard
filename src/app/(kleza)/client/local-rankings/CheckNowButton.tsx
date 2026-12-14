@@ -16,7 +16,20 @@ const POLL_MS = 2000;
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
-export function CheckNowButton({ domain, count, disabled, reason }: { domain: string; count: number; disabled?: boolean; reason?: string }) {
+export function CheckNowButton({
+  domain,
+  count,
+  disabled,
+  reason,
+  shownAt,
+}: {
+  domain: string;
+  count: number;
+  disabled?: boolean;
+  reason?: string;
+  /** The saved check this screen shows (its `last.at`): a check that ended since is loaded in. */
+  shownAt?: string;
+}) {
   const router = useRouter();
   const [progress, setProgress] = useState<CitySerpProgress | null>(null);
   const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
@@ -26,6 +39,8 @@ export function CheckNowButton({ domain, count, disabled, reason }: { domain: st
   const [now, setNow] = useState(() => Date.now());
   const [, startTransition] = useTransition();
   const following = useRef(false);
+  const shown = useRef(shownAt);
+  shown.current = shownAt;
 
   const hear = useCallback(
     (next: CitySerpProgress | null, fresh: boolean) => {
@@ -36,14 +51,28 @@ export function CheckNowButton({ domain, count, disabled, reason }: { domain: st
         return;
       }
       setProgress(null);
-      // Only a check this button watched end is reported; one that ended before the screen opened is already on it.
-      if (!fresh || !following.current) return;
+      const done = (p: CitySerpProgress) =>
+        `Done: checked ${p.checked ?? 0} keywords; the website came up in the first 30 results for ${p.found}${p.failed ? `; ${p.failed} could not be checked` : ''}.`;
+      if (!fresh || !following.current) {
+        // Arriving after a check ended: the tab was left mid-check, or the reload that shows it put this button somewhere new.
+        if (!next || next.running) return;
+        if (next.error) setMessage({ text: `The last check failed: ${next.error}`, bad: true });
+        else if (next.savedAt && next.savedAt !== shown.current) {
+          // The screen does not show it yet: load it in.
+          setMessage({ text: done(next) });
+          startTransition(() => router.refresh());
+        } else if (next.finishedAt && Date.now() - Date.parse(next.finishedAt) < 120_000) {
+          // It does, and it is just in: still say how it went.
+          setMessage({ text: done(next) });
+        }
+        return;
+      }
       following.current = false;
       if (next?.error) {
         setMessage({ text: next.error, bad: true });
         return;
       }
-      setMessage({ text: `Checked ${next?.checked ?? 0} keywords${next?.failed ? `; ${next.failed} could not be checked` : ''}.` });
+      if (next) setMessage({ text: done(next) });
       startTransition(() => router.refresh());
     },
     [router],
@@ -125,6 +154,7 @@ export function CheckNowButton({ domain, count, disabled, reason }: { domain: st
           </span>
           <span className="muted">
             {left == null ? 'Working out the time left…' : left > 0 ? `About ${clock(left)} left` : 'Finishing…'}
+            {progress?.found ? ` · found in ${progress.found} so far` : ''}
             {progress?.failed ? ` · ${progress.failed} could not be checked` : ''} · keeps running if you leave this page
           </span>
         </span>

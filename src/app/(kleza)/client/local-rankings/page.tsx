@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzChange, KzKpi, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzChange, KzKpi, KzNotConnected, KzHelp } from '@/components/kleza/KzBlocks';
 import { KZ_COLORS, KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
@@ -14,7 +14,7 @@ import { periodQuery } from '@/lib/kleza/period';
 import { ImportedRankings } from './ImportedRankings';
 import { RankingsTable } from './RankingsTable';
 import { CityLocations, SearchRankings } from './SearchRankings';
-import { cityKeywords, loadCitySerp } from '@/lib/kleza/city-serp';
+import { cityKeywords, loadCitySerp, cityHistory } from '@/lib/kleza/city-serp';
 import { serperConfigured } from '@/lib/free-serp';
 import { byKeyword, byLocation, formatPos, loadRankings, shortDay, summarize, type RankRow, type Rankings } from './rankings';
 
@@ -29,6 +29,11 @@ function posMetric(key: string, label: string, source: string, value: number | n
 }
 
 /** "Detroit, MI “home care” 4 → 2", without the location when there is only one. */
+/** "37.0 (page 4)": an average position with the Google page it is on. */
+function pageWords(value: number | null | undefined) {
+  return value == null ? '—' : `${formatPos(value)} (page ${Math.max(1, Math.ceil(Math.round(value) / 10))})`;
+}
+
 function moveLine(row: RankRow, withLocation: boolean) {
   const where = withLocation ? `${row.location} ` : '';
   if (row.status === 'Lost') return `${where}“${row.keyword}” dropped out (was ${formatPos(row.previous)})`;
@@ -78,9 +83,10 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
     loadCitySerp(ctx.domain),
     cityKeywords(ctx.domain),
   ]);
-  // Google search positions of the city keywords, checked on demand through Serper.
+  // Google search positions of the city keywords, checked on demand through Serper, after the workbook's own scans.
+  const history = cityHistory(citySerp, imported.serp);
   const searchView = cityList.keywords.length || citySerp.scans.length ? (
-    <SearchRankings serp={citySerp} keywords={cityList.keywords} from={cityList.from} domain={ctx.domain} ready={serperConfigured()} />
+    <SearchRankings serp={history} keywords={cityList.keywords} from={cityList.from} domain={ctx.domain} ready={serperConfigured()} />
   ) : null;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
   const cityView = imported.serp ? <ImportedRankings view={imported} period={period} domain={ctx.domain} /> : null;
@@ -157,7 +163,13 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   const kpis = (
     <div className="kstrip">
       <div className="k">
-        <div className="k-l">Tracked keywords</div>
+        <div className="k-l">
+          Tracked keywords{' '}
+          <KzHelp
+            label="Tracked keywords"
+            text={isSerp ? 'The keyword and city pairs checked on Google.' : 'Searches the website showed up for on Google in the last 28 days, as Google Search Console reports them (the busiest 100). “Ranking” means it had a position.'}
+          />
+        </div>
         <div className="k-v">
           <span className="k-n">{s.tracked.toLocaleString('en-US')}</span>
         </div>
@@ -172,7 +184,9 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
       <KzKpi metric={count('top10', 'In the top 10', s.top10, s.prevTop10)} compareShort={prevShort} />
       <KzKpi metric={average} compareShort={prevShort} />
       <div className="k">
-        <div className="k-l">Improved</div>
+        <div className="k-l">
+          Improved <KzHelp label="Improved" text="Keywords whose position got better (a smaller number, closer to 1) than the period before. “New” means it had no position before." />
+        </div>
         <div className="k-v">
           <span className="k-n good">{s.improved}</span>
         </div>
@@ -183,7 +197,9 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         </div>
       </div>
       <div className="k">
-        <div className="k-l">Declined</div>
+        <div className="k-l">
+          Declined <KzHelp label="Declined" text="Keywords whose position got worse (a bigger number) than the period before. “Dropped out” means it had a position before and has none now." />
+        </div>
         <div className="k-v">
           <span className="k-n bad">{s.declined}</span>
         </div>
@@ -210,9 +226,9 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
           series={[{ name: isSerp ? 'Average position by run day' : 'Average position by week', values: data.trend.map((p) => p.average) }]}
         />
         <p className="foot-note" style={{ margin: '8px 0 0' }}>
-          Axis inverted: up is better.
+          Higher on the chart is better: it means closer to position 1.
           {plotted.length < 2 ? ' One run so far — the trend fills in with each run.' : ''}
-          {!isSerp ? ' Weekly mean of each query’s average position.' : ''}
+          {!isSerp ? ' Each point is the average position of the week’s searches.' : ''}
         </p>
       </>
     ) : (
@@ -297,14 +313,14 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   const page2 = data.rows.filter((r) => r.position != null && r.position > 10 && r.position <= 20).length;
   const absent = data.rows.filter((r) => r.position == null).length;
   const actions: string[] = [];
-  if (near) actions.push(`${near} ${near === 1 ? 'keyword sits' : 'keywords sit'} at positions 4–10 — the closest to the top 3`);
-  if (page2) actions.push(`${page2} ${page2 === 1 ? 'keyword is' : 'keywords are'} on page 2 (11–20) — candidates for on-page work`);
+  if (near) actions.push(`${near} ${near === 1 ? 'keyword is' : 'keywords are'} on page 1 at positions 4–10, the closest to the top 3`);
+  if (page2) actions.push(`${page2} ${page2 === 1 ? 'keyword is' : 'keywords are'} on page 2 (positions 11–20): improving those pages can bring them to page 1`);
   if (absent) actions.push(`${absent} ${absent === 1 ? 'keyword is' : 'keywords are'} not ranking in the latest run — check the target pages`);
-  if (!isSerp) actions.push('Track keywords by city in Settings and run them from Rank Checks for exact local ranks');
+  if (!isSerp && searchView) actions.push('For each city’s exact position, open the Google search tab');
 
   const headline =
     s.prevAverage != null && s.average != null
-      ? `${s.improved} ${s.improved === 1 ? 'keyword' : 'keywords'} moved up and ${s.declined} slipped ${isSerp ? 'since the previous run' : 'against the previous 28 days'}; the average position went from ${formatPos(s.prevAverage)} to ${formatPos(s.average)}.`
+      ? `${s.improved} ${s.improved === 1 ? 'keyword' : 'keywords'} moved up and ${s.declined} slipped ${isSerp ? 'since the previous run' : 'against the previous 28 days'}; the average position went from ${pageWords(s.prevAverage)} to ${pageWords(s.average)} (1 is the first result; lower is better).`
       : `${s.ranking} of ${s.tracked} keywords rank, ${s.top3} in the top 3 and ${s.top10} in the top 10. Movement shows once a second run is in.`;
 
   const insight = (
@@ -362,7 +378,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
       <div className="split">
         <KzChipCard
           title="Rankings"
-          sub={isSerp ? `${data.runs} SERP ${data.runs === 1 ? 'run' : 'runs'} · latest ${shortDay(data.at ?? '')} · lower position is better` : 'Search Console · last 28 days · lower position is better'}
+          sub={isSerp ? `${data.runs} SERP ${data.runs === 1 ? 'run' : 'runs'} · latest ${shortDay(data.at ?? '')} · lower position is better` : 'From Google Search Console: every search the website showed up for, last 28 days · 1 is the first result, lower is better'}
           chips={chips}
           panels={panels}
         />
@@ -377,11 +393,21 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
       title="Keyword rankings"
       sub={isSerp ? `Latest run per location against the run before it` : 'Search Console · last 28 days against the 28 days before'}
       right={
-        <Link className="btn sm" href="/serp">
-          Run a rank check
-        </Link>
+        isSerp ? (
+          <Link className="btn sm" href="/serp">
+            Run a rank check
+          </Link>
+        ) : undefined
       }
     >
+      {!isSerp && (
+        <p className="lr-explain">
+          <b>How to read it:</b> “Prev.” is the keyword’s average Google position in the 28 days before, and “Last 28 days” is its average now. Under each number is
+          where that is on Google: 10 results a page, so <b>29.8</b> is about page 3, 10th. Lower is better, so ▲ green means it climbed. Clicks are visits from that
+          search; impressions are how many times the website was shown for it. These are averages over every searcher, so they have decimals; the Google search tab
+          has each city’s exact position.
+        </p>
+      )}
       <RankingsTable rows={data.rows} locations={data.locations} prevLabel={data.prevLabel} curLabel={data.curLabel} searchConsole={!isSerp} />
     </KzCard>
   );
@@ -433,7 +459,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
     </KzCard>
   ) : cityList.keywords.length || citySerp.scans.length ? (
     // Search Console has one average across every searcher; the Google search check has each city.
-    <CityLocations serp={citySerp} keywords={cityList.keywords} domain={ctx.domain} ready={serperConfigured()} />
+    <CityLocations serp={history} keywords={cityList.keywords} domain={ctx.domain} ready={serperConfigured()} />
   ) : null;
 
   return (

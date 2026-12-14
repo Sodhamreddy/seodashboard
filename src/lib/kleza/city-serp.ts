@@ -9,12 +9,18 @@
  * when it has located keywords, else the city keywords of the imported
  * workbook's SERP tab (AHNS: 4 keywords × 30 cities = 120).
  *
+ * Each keyword is searched with its city in the words, as the workbook
+ * tracks it ("Senior In home care in Birmingham, MI"): without the city,
+ * Google answers for wherever it places the searcher and the site barely
+ * shows. Checked on 2026-12-14: with the city it was the 1st result, as the
+ * workbook's 1.1 (page 1, 1st) says; without it, not on page 1.
+ *
  * Saved per client as the workbook's SERP tab is shaped — the keywords, and a
- * column of positions per check day — so the same comparisons apply. It is a
- * separate series from the workbook's: those are map-grid averages (1.1,
- * 2.3), these are Google search positions (1, 7, 23), and mixing the two
- * would show changes that never happened. A second check on the same day
- * replaces that day's column.
+ * column of positions per check day. The workbook's positions are the same
+ * measure (Google positions, written page.place and loaded as plain numbers),
+ * so cityHistory() puts its scans before the checks and a check compares
+ * with the workbook's last scan. A second check on the same day replaces
+ * that day's column.
  *
  * Server-only.
  */
@@ -82,13 +88,20 @@ export async function cityKeywords(domain: string): Promise<{ keywords: CityKeyw
   return { keywords: [], from: null };
 }
 
-/** One keyword in one city. A place Google does not know as a location is searched as "keyword city" instead. */
+/** The words searched: the keyword with its city, as a customer types it ("Senior In home care in Birmingham, MI"). */
+export function cityQuery(k: CityKeyword) {
+  const city = k.location.split(',')[0].trim();
+  return city && k.keyword.toLowerCase().includes(city.toLowerCase()) ? k.keyword : `${k.keyword} in ${k.location}`;
+}
+
+/** One keyword in one city. A place Google does not know as a location is searched by its words alone. */
 async function lookUp(k: CityKeyword, domain: string) {
   try {
-    return await checkGoogleRank(k.keyword, domain, { country: 'us', location: serperLocation(k.location) });
+    const found = await checkGoogleRank(cityQuery(k), domain, { country: 'us', location: serperLocation(k.location) });
+    return { ...found, keyword: k.keyword };
   } catch (error) {
     if (!(error instanceof Error && /HTTP 400/.test(error.message))) throw error;
-    const found = await checkGoogleRank(`${k.keyword} ${k.location}`, domain, { country: 'us' });
+    const found = await checkGoogleRank(cityQuery(k), domain, { country: 'us' });
     return { ...found, keyword: k.keyword };
   }
 }
@@ -104,12 +117,16 @@ export type CitySerpProgress = {
   /** Seconds the rest should take, from the pace so far. */
   secondsLeft: number | null;
   finishedAt?: string;
+  /** Keywords where the website came up in the top 30, so far. */
+  found: number;
   /** When it finished: keywords checked, or why the check failed. */
   checked?: number;
+  /** The saved check it produced (its `last.at`), so a screen can tell whether it already shows it. */
+  savedAt?: string;
   error?: string;
 };
 
-type Job = { promise?: Promise<CitySerp>; started: number; total: number; done: number; failed: number; finished?: number; checked?: number; error?: string };
+type Job = { promise?: Promise<CitySerp>; started: number; total: number; done: number; failed: number; found: number; finished?: number; checked?: number; savedAt?: string; error?: string };
 
 /** Kept on globalThis so every route module, and a reloaded one in dev, sees the same jobs. */
 const jobs: Map<string, Job> = ((globalThis as { __kzCitySerpJobs?: Map<string, Job> }).__kzCitySerpJobs ??= new Map());
@@ -131,9 +148,10 @@ export function citySerpProgress(domain: string): CitySerpProgress | null {
     total: job.total,
     done: job.done,
     failed: job.failed,
+    found: job.found,
     startedAt: new Date(job.started).toISOString(),
     secondsLeft: job.finished ? 0 : job.total ? Math.max(0, Math.round(job.done >= AT_ONCE ? pace * left : SECONDS_PER_KEYWORD * job.total - elapsed)) : null,
-    ...(job.finished ? { finishedAt: new Date(job.finished).toISOString(), checked: job.checked, error: job.error } : {}),
+    ...(job.finished ? { finishedAt: new Date(job.finished).toISOString(), checked: job.checked, savedAt: job.savedAt, error: job.error } : {}),
   };
 }
 
@@ -152,7 +170,7 @@ export async function citySerpBlocked(domain: string): Promise<string | null> {
 export function runCitySerp(domain: string): Promise<CitySerp> {
   const busy = jobs.get(domain);
   if (busy?.promise && !busy.finished) return busy.promise;
-  const state: Job = { started: Date.now(), total: 0, done: 0, failed: 0 };
+  const state: Job = { started: Date.now(), total: 0, done: 0, failed: 0, found: 0 };
   jobs.set(domain, state);
   const job = (async () => {
     const blocked = await citySerpBlocked(domain);
@@ -170,6 +188,7 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
           const i = next++;
           try {
             found[i] = await lookUp(keywords[i], domain);
+            if (found[i]?.position != null) state.found++;
           } catch (error) {
             const message = error instanceof Error ? error.message : 'Lookup failed.';
             failed.push({ ...keywords[i], message });
@@ -211,7 +230,7 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
     return result;
   })().then(
     (result) => {
-      Object.assign(state, { finished: Date.now(), checked: result.last?.checked ?? 0 });
+      Object.assign(state, { finished: Date.now(), checked: result.last?.checked ?? 0, savedAt: result.last?.at });
       return result;
     },
     (error) => {
@@ -221,6 +240,31 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
   );
   state.promise = job;
   return job;
+}
+
+/** Where each scan of a history came from: the imported workbook, or a Google search check. */
+export type CityHistory = CitySerp & { origin: ('workbook' | 'google')[] };
+
+/**
+ * The workbook's scans followed by the Google search checks, as one series,
+ * so a check compares with the workbook's last scan. Both are plain Google
+ * positions (the workbook's page.place is converted on loading). A workbook
+ * scan on or after the first check is left out; the check wins. With no
+ * check yet, the checks alone (none) are returned, so "not checked yet"
+ * still reads as such.
+ */
+export function cityHistory(serp: CitySerp, workbook: { scans: string[]; rows: { location: string; keyword: string; positions: (number | null)[] }[] } | null): CityHistory {
+  if (!serp.scans.length || !workbook?.scans.length) return { ...serp, origin: serp.scans.map(() => 'google' as const) };
+  const before = workbook.scans.map((d, i) => ({ d, i })).filter((x) => x.d && x.d < serp.scans[0]);
+  const scans = [...before.map((x) => x.d), ...serp.scans];
+  const origin = [...before.map(() => 'workbook' as const), ...serp.scans.map(() => 'google' as const)];
+  // Only the keywords the checks look up: a workbook keyword never checked would read as "not found".
+  const past = new Map(workbook.rows.map((r) => [pairKey(r), r]));
+  const rows = serp.rows.map((r) => {
+    const old = past.get(pairKey(r));
+    return { ...r, positions: [...before.map((x) => old?.positions[x.i] ?? null), ...serp.scans.map((_, i) => r.positions[i] ?? null)] };
+  });
+  return { scans, rows, last: serp.last, origin };
 }
 
 /** Positions in bands, for the summary: found at all, first page, top 3, number 1. */
