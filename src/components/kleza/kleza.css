@@ -767,6 +767,10 @@
 .kz .lr-pos.p-page1 {background:#FEF3C7;color:#92400E}
 .kz .lr-pos.p-far {background:#FEE2E2;color:#991B1B}
 .kz .lr-pos.p-none {background:#F1F5F9;color:#64748B}
+.kz .cr-bar {display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 18px}
+.kz .cr-bar .fld select {min-width:300px}
+.kz .cr-vs {margin:0 0 9px;font-size:13px}
+.kz .cr-check {margin-left:auto;align-self:center}
 .kz .lr-explain {margin:0 0 12px;padding:10px 12px;border-radius:9px;background:#F1F5FB;color:#334155;font-size:13px;line-height:1.5}
 .kz .lr-explain b {color:#0B1B33}
 .kz .sh-pos .pos-spot {font-weight:500}
