@@ -90,22 +90,9 @@ export function CityRankingsView({
       if (!months.some((j) => series.scans[j].slice(0, 7) === m)) months.unshift(i);
     }
     const trend = BANDS.map((b) => ({ ...b, counts: months.map((i) => series.rows.filter((r) => b.test(r.positions[i] ?? null)).length) }));
-    const moves = months.map((i, n) => {
-      if (n === 0) return null;
-      const j = months[n - 1];
-      let up = 0;
-      let down = 0;
-      series.rows.forEach((r) => {
-        const a = r.positions[i] ?? null;
-        const b = r.positions[j] ?? null;
-        if (a != null && (b == null || a < b)) up++;
-        else if (b != null && (a == null || a > b)) down++;
-      });
-      return { up, down };
-    });
     const half = Math.ceil(cities.length / 2);
     const halves = cities.length > 12 && keywords.length <= 5 ? [cities.slice(0, half), cities.slice(half)] : [cities];
-    return { cities, keywords, cell, bands, climbed, slipped, perKeyword, halves, months, trend, moves, total: series.rows.length };
+    return { cities, keywords, cell, bands, climbed, slipped, perKeyword, halves, months, trend, total: series.rows.length };
   }, [series, at, prev]);
 
   if (!series || !view) {
@@ -257,32 +244,10 @@ export function CityRankingsView({
                     </tr>
                   );
                 })}
-                <tr>
-                  <td>
-                    <b>Searches that moved</b>
-                    <span className="pos-spot" style={{ textAlign: 'left' }}>
-                      Of the {view.total}, compared with the month before
-                    </span>
-                  </td>
-                  {view.moves.map((m, n) => (
-                    <td key={n} className="num">
-                      {m ? (
-                        <span className="cr-moved">
-                          <span className="good">▲ {m.up} up</span>
-                          <span className="bad">▼ {m.down} down</span>
-                          <span className="muted">{view.total - m.up - m.down} same</span>
-                        </span>
-                      ) : (
-                        <span className="muted">first month</span>
-                      )}
-                    </td>
-                  ))}
-                  <td />
-                </tr>
               </tbody>
             </table>
           </div>
-          <p className="sh-legend">Each month uses its latest scan. Read left to right: bigger numbers mean more searches find the website. A search can move up without reaching the top 3 (for example 9 → 5), so “up” and the top-3 count do not always change together.</p>
+          <p className="sh-legend">Each month uses its latest scan. Read left to right: bigger numbers mean more searches find the website.</p>
         </KzCard>
       )}
 
