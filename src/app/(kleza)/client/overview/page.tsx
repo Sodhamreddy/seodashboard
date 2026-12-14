@@ -107,7 +107,9 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
           unit="keywords"
         />
         <p className="foot-note" style={{ margin: '14px 0 0' }}>
-          Average position {fmt(byKey.position)} · {data.positions.source}
+          {byKey.serpTop10
+            ? `City searches on page 1 of Google: ${fmt(byKey.serpTop10)}${byKey.serpTop10.prev != null ? ` (${byKey.serpTop10.prevLabel ?? 'before'}: ${byKey.serpTop10.prev})` : ''}`
+            : `Average position ${byKey.position ? fmt(byKey.position) : '—'} · ${data.positions.source}`}
         </p>
       </>
     ),

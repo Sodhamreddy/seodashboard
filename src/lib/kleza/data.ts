@@ -36,6 +36,7 @@ import {
   socialImportMetrics,
   yelpMetrics,
 } from './imported-metrics';
+import { cityPageOneMetric, citySeries, loadCitySerp } from './city-serp';
 import { loadImported, type ImportedView } from './imports';
 import { change, fmt, fmtPrev, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import { daysOf, isRange, monthOf, resolvePeriod, type Month, type Period } from './period';
@@ -644,17 +645,19 @@ export function warmOtherClients(ctx: ClientContext, period: Period) {
 export async function loadOverview(period: Period, domain?: string | null, options: { partial?: boolean } = {}): Promise<OverviewData> {
   const ctx = await loadClientContext(domain);
   const months = periodMonths(period);
-  const [traffic, ads, positions, ai, social, imported] = await Promise.all([
+  const [traffic, ads, positions, ai, social, imported, citySerp] = await Promise.all([
     loadTraffic(ctx.domain, months),
     loadAds(ctx.domain, months),
     loadPositions(ctx.domain),
     loadAi(ctx.domain),
     loadSocial(ctx.domain, months),
     loadImported(ctx.domain, { liveGbp: true }).then((view) => withRanges(view, period, options.partial ? { partial: ['gbp', 'yelp', 'yelpCalls'] } : {})),
+    loadCitySerp(ctx.domain),
   ]);
 
   const t = trafficMetrics(traffic, period);
-  const position = positionMetric(positions);
+  // City searches on page 1 of Google (the month's latest scan) in place of an average position, when the client has city keywords.
+  const position = cityPageOneMetric(citySeries(citySerp, imported.serp), period.month.to) ?? positionMetric(positions);
   // Google Ads, likewise: the workbook's campaign tab for a month it covers.
   const adsFrom = adsSource(ads, imported, period.month);
   const a = adsFrom === 'workbook' ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
@@ -737,7 +740,12 @@ export async function loadOverview(period: Period, domain?: string | null, optio
       text: `Google Ads has no figures for ${period.month.label}, so they are the imported workbook's campaign tab (${provenance(imported.from.ads?.[period.month.key])}).`,
     });
   } else if (ads.status !== 'live') notes.push({ source: 'Google Ads', text: ads.note });
-  if (positions.status !== 'live') notes.push({ source: 'Rankings', text: positions.note });
+  if (position.key === 'serpTop10')
+    notes.push({
+      source: 'Rankings',
+      text: `City searches on page 1 of Google come from ${position.source === 'Monthly workbook' ? 'the monthly workbook’s SERP tab' : 'the Google search check'}: the latest scan in ${period.month.label}${position.prevLabel ? `, against ${position.prevLabel}` : ''}.`,
+    });
+  else if (positions.status !== 'live') notes.push({ source: 'Rankings', text: positions.note });
   else
     notes.push({
       source: 'Rankings',

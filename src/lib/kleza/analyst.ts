@@ -225,12 +225,16 @@ export function buildAnalyst(data: OverviewData): AnalystPack {
   }
 
   // Rankings
-  const pos = byKey.position;
-  if (isLive(pos)) {
+  // City searches on page 1 of Google when the client has city keywords, else the average position.
+  const pos = byKey.serpTop10 ?? byKey.position;
+  if (pos && isLive(pos)) {
     const s = data.positions.summary;
     answers.rankings = {
-      ...blank('How are our Google rankings?', data.positions.source),
-      summary: `Average Google position is ${fmt(pos)}${pos.prev != null ? ` (${pos.prevLabel?.toLowerCase() ?? 'before'}: ${fmtPrev(pos)})` : ''}, from the ${data.positions.source}.`,
+      ...blank('How are our Google rankings?', pos.key === 'serpTop10' ? pos.source : data.positions.source),
+      summary:
+        pos.key === 'serpTop10'
+          ? `The website is on page 1 of Google for ${fmt(pos)} of the city searches${pos.prev != null ? ` (${pos.prevLabel ?? 'before'}: ${fmtPrev(pos)})` : ''}.`
+          : `Average Google position is ${fmt(pos)}${pos.prev != null ? ` (${pos.prevLabel?.toLowerCase() ?? 'before'}: ${fmtPrev(pos)})` : ''}, from the ${data.positions.source}.`,
       rows: [row(pos)],
       barsTitle: s ? 'Keywords in the latest run' : '',
       bars: s

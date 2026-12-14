@@ -24,6 +24,7 @@
  *
  * Server-only.
  */
+import type { Metric } from './metrics';
 import { loadClients } from '../clients';
 import { checkGoogleRank, serperConfigured } from '../free-serp';
 import { readJson, writeJson, citySerpPath } from '../store';
@@ -265,6 +266,44 @@ export function cityHistory(serp: CitySerp, workbook: { scans: string[]; rows: {
     return { ...r, positions: [...before.map((x) => old?.positions[x.i] ?? null), ...serp.scans.map((_, i) => r.positions[i] ?? null)] };
   });
   return { scans, rows, last: serp.last, origin };
+}
+
+/**
+ * The city keyword series for a screen: the Google search checks after the
+ * workbook's scans, or the workbook's scans alone until the first check,
+ * or null when there is neither.
+ */
+export function citySeries(serp: CitySerp, workbook: Parameters<typeof cityHistory>[1]): CityHistory | null {
+  if (serp.scans.length) return cityHistory(serp, workbook);
+  if (!workbook?.scans.length || !workbook.rows.length) return null;
+  return { scans: workbook.scans, rows: workbook.rows.map((r) => ({ location: r.location, keyword: r.keyword, positions: r.positions })), origin: workbook.scans.map(() => 'workbook' as const) };
+}
+
+/**
+ * "City searches on page 1": of the city keywords, how many have the website
+ * in Google's first 10 results at the latest scan (on or before `upTo`),
+ * against the scan before. Replaces an average position, which reads badly
+ * (37.0 says little); a count of searches on page 1 says what matters.
+ */
+export function cityPageOneMetric(series: CityHistory | null, upTo?: string): Metric | null {
+  const s = series ? citySerpSummary(series, upTo) : null;
+  if (!series || !s) return null;
+  const label = (i: number) =>
+    `${new Date(`${series.scans[i]}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${series.origin[i] === 'workbook' ? ' (workbook)' : ''}`;
+  const counts = series.scans.slice(0, s.latest + 1).map((_, i) => series.rows.filter((r) => r.positions[i] != null && r.positions[i]! <= 10).length);
+  return {
+    key: 'serpTop10',
+    label: 'City searches on page 1',
+    source: series.origin[s.latest] === 'google' ? 'Google search (Serper)' : 'Monthly workbook',
+    status: 'live',
+    value: s.top10,
+    prev: s.prevTop10,
+    series: counts,
+    seriesLabels: series.scans.slice(0, s.latest + 1).map((_, i) => label(i)),
+    format: 'int',
+    better: 'up',
+    ...(s.prev >= 0 ? { prevLabel: label(s.prev) } : {}),
+  };
 }
 
 /** Positions in bands, for the summary: found at all, first page, top 3, number 1. */

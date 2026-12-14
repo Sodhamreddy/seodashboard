@@ -14,7 +14,7 @@ import { periodQuery } from '@/lib/kleza/period';
 import { ImportedRankings } from './ImportedRankings';
 import { RankingsTable } from './RankingsTable';
 import { CityLocations, SearchRankings } from './SearchRankings';
-import { cityKeywords, loadCitySerp, cityHistory } from '@/lib/kleza/city-serp';
+import { cityKeywords, loadCitySerp, cityHistory, cityPageOneMetric, citySeries } from '@/lib/kleza/city-serp';
 import { serperConfigured } from '@/lib/free-serp';
 import { byKeyword, byLocation, formatPos, loadRankings, shortDay, summarize, type RankRow, type Rankings } from './rankings';
 
@@ -29,11 +29,6 @@ function posMetric(key: string, label: string, source: string, value: number | n
 }
 
 /** "Detroit, MI “home care” 4 → 2", without the location when there is only one. */
-/** "37.0 (page 4)": an average position with the Google page it is on. */
-function pageWords(value: number | null | undefined) {
-  return value == null ? '—' : `${formatPos(value)} (page ${Math.max(1, Math.ceil(Math.round(value) / 10))})`;
-}
-
 function moveLine(row: RankRow, withLocation: boolean) {
   const where = withLocation ? `${row.location} ` : '';
   if (row.status === 'Lost') return `${where}“${row.keyword}” dropped out (was ${formatPos(row.previous)})`;
@@ -141,6 +136,8 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
   const prevShort = isSerp ? 'Prev. run' : 'Prev.';
 
   /* ── KPIs ────────────────────────────────────────────────────────── */
+  const cities = citySeries(citySerp, imported.serp);
+  const pageOne = cityPageOneMetric(cities);
   const trendPoints = data.trend.slice(-6);
   const average = posMetric('avg', 'Average position', data.source, s.average, s.prevAverage, {
     prevLabel: prevShort,
@@ -182,7 +179,10 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
       </div>
       <KzKpi metric={count('top3', 'In the top 3', s.top3, s.prevTop3)} compareShort={prevShort} />
       <KzKpi metric={count('top10', 'In the top 10', s.top10, s.prevTop10)} compareShort={prevShort} />
-      <KzKpi metric={average} compareShort={prevShort} />
+      {/* The city searches on page 1 of Google, from the latest check; an average Search Console position (37.0) says little. */}
+      {pageOne ? (
+        <KzKpi metric={{ ...pageOne, prevLabel: pageOne.prevLabel?.replace(' (workbook)', '') }} compareShort={pageOne.prevLabel?.replace(' (workbook)', '') ?? 'Prev.'} />
+      ) : isSerp ? <KzKpi metric={average} compareShort={prevShort} /> : null}
       <div className="k">
         <div className="k-l">
           Improved <KzHelp label="Improved" text="Keywords whose position got better (a smaller number, closer to 1) than the period before. “New” means it had no position before." />
@@ -320,7 +320,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
 
   const headline =
     s.prevAverage != null && s.average != null
-      ? `${s.improved} ${s.improved === 1 ? 'keyword' : 'keywords'} moved up and ${s.declined} slipped ${isSerp ? 'since the previous run' : 'against the previous 28 days'}; the average position went from ${pageWords(s.prevAverage)} to ${pageWords(s.average)} (1 is the first result; lower is better).`
+      ? `${s.improved} ${s.improved === 1 ? 'keyword' : 'keywords'} moved up and ${s.declined} slipped ${isSerp ? 'since the previous run' : 'against the previous 28 days'}; ${s.top10} ${s.top10 === 1 ? 'is' : 'are'} on page 1 of Google${s.prevTop10 != null ? ` (${s.prevTop10} before)` : ''}.${pageOne ? ` In the ${cities?.rows.length ?? 0} city searches, the website is on page 1 for ${pageOne.value}.` : ''}`
       : `${s.ranking} of ${s.tracked} keywords rank, ${s.top3} in the top 3 and ${s.top10} in the top 10. Movement shows once a second run is in.`;
 
   const insight = (
