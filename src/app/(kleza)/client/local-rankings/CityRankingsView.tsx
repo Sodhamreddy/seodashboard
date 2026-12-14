@@ -183,12 +183,20 @@ export function CityRankingsView({
           <div className="k-l">Moved since {prevName ?? 'the scan before'}</div>
           <div className="k-v">
             <span className="k-n good">▲ {view.climbed}</span>
-            <span className="k-n bad" style={{ marginLeft: 14 }}>
+            <span className="muted" style={{ marginLeft: 4 }}>
+              up
+            </span>
+            <span className="k-n bad" style={{ marginLeft: 12 }}>
               ▼ {view.slipped}
+            </span>
+            <span className="muted" style={{ marginLeft: 4 }}>
+              down
             </span>
           </div>
           <div className="k-f" style={{ display: 'block' }}>
-            <div className="muted">Searches that climbed (▲) or slipped (▼); the rest held their place.</div>
+            <div className="muted">
+              Of the {view.total} searches, {view.climbed} moved up Google and {view.slipped} moved down; the other {view.total - view.climbed - view.slipped} stayed in the same place.
+            </div>
           </div>
         </div>
       </div>
@@ -251,24 +259,21 @@ export function CityRankingsView({
                 })}
                 <tr>
                   <td>
-                    <b>Moved since the month before</b>
+                    <b>Searches that moved</b>
                     <span className="pos-spot" style={{ textAlign: 'left' }}>
-                      Searches that climbed (▲) or slipped (▼)
+                      Of the {view.total}, compared with the month before
                     </span>
                   </td>
                   {view.moves.map((m, n) => (
                     <td key={n} className="num">
                       {m ? (
-                        <>
-                          <span className="good" style={{ fontWeight: 700 }}>
-                            ▲ {m.up}
-                          </span>
-                          <span className="bad" style={{ fontWeight: 700, marginLeft: 10 }}>
-                            ▼ {m.down}
-                          </span>
-                        </>
+                        <span className="cr-moved">
+                          <span className="good">▲ {m.up} up</span>
+                          <span className="bad">▼ {m.down} down</span>
+                          <span className="muted">{view.total - m.up - m.down} same</span>
+                        </span>
                       ) : (
-                        <span className="muted">—</span>
+                        <span className="muted">first month</span>
                       )}
                     </td>
                   ))}
@@ -277,7 +282,7 @@ export function CityRankingsView({
               </tbody>
             </table>
           </div>
-          <p className="sh-legend">Each month uses its latest scan. Read left to right: bigger numbers mean more searches find the website.</p>
+          <p className="sh-legend">Each month uses its latest scan. Read left to right: bigger numbers mean more searches find the website. A search can move up without reaching the top 3 (for example 9 → 5), so “up” and the top-3 count do not always change together.</p>
         </KzCard>
       )}
 
