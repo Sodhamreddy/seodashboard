@@ -781,6 +781,7 @@
 .kz .lr-move {margin-left:6px;font-size:11.5px;font-weight:700}
 .kz .lr-move.good {color:#15803D}
 .kz .lr-move.bad {color:#B91C1C}
+.kz .lr-move.none {color:#94A3B8}
 .kz .lr-grid td, .kz .lr-grid th {white-space:nowrap}
 .kz .lr-split .lr-grid {min-width:0;font-size:13px}
 .kz .lr-split .lr-grid th {white-space:normal;line-height:1.25;vertical-align:bottom;padding:8px 6px;text-align:center}

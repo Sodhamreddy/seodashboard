@@ -29,11 +29,11 @@ const shortDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 /** Green in the top 3, amber on the rest of page 1, red past it, grey when not in the first 30. */
 const tone = (p: number | null) => (p == null ? 'p-none' : p <= 3 ? 'p-top' : p <= 10 ? 'p-page1' : 'p-far');
 
-/** "▲ 4" climbed, "▼ 2" slipped, "new" / "gone" into or out of the first 30; nothing when it held. */
+/** "▲ 4" climbed, "▼ 2" slipped, "new" into the first 30, "—" out of it; nothing when it held. */
 function move(now: number | null, before: number | null | undefined) {
   if (before === undefined || (now == null && before == null) || now === before) return null;
   if (before == null) return { text: 'new', tone: 'good' };
-  if (now == null) return { text: 'gone', tone: 'bad' };
+  if (now == null) return { text: '—', tone: 'none' };
   return now < before ? { text: `▲ ${before - now}`, tone: 'good' } : { text: `▼ ${now - before}`, tone: 'bad' };
 }
 
@@ -54,7 +54,7 @@ export function CityRankingsView({
 }) {
   const latest = series ? series.scans.length - 1 : -1;
   const [picked, setPicked] = useState(latest);
-  const [mode, setMode] = useState<'scan' | 'months'>('scan');
+  const [mode, setMode] = useState<'scan' | 'months'>('months');
   const [kw, setKw] = useState<string | null>(null);
   const at = Math.min(picked, latest);
   const prev = at - 1;

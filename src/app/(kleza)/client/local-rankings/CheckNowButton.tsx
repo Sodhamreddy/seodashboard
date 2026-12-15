@@ -32,7 +32,7 @@ export function CheckNowButton({
 }) {
   const router = useRouter();
   const [progress, setProgress] = useState<CitySerpProgress | null>(null);
-  const [message, setMessage] = useState<{ text: string; bad?: boolean } | null>(null);
+  const [message, setMessage] = useState<{ text: string; bad?: boolean; signIn?: boolean } | null>(null);
   const [starting, setStarting] = useState(false);
   /** When the last answer came, so the countdown runs down between polls. */
   const [heardAt, setHeardAt] = useState(0);
@@ -119,6 +119,11 @@ export function CheckNowButton({
         body: JSON.stringify({ client: domain }),
       });
       const body = (await response.json().catch(() => null)) as { error?: string; progress?: CitySerpProgress | null } | null;
+      // The session ran out while the page stayed open (sign-ins last 12 hours): nothing was checked.
+      if (response.status === 401) {
+        setMessage({ text: 'Your sign-in has expired, so the check did not start.', bad: true, signIn: true });
+        return;
+      }
       if (!response.ok) throw new Error(body?.error ?? `The check could not start (${response.status}).`);
       following.current = true;
       setNow(Date.now());
@@ -160,7 +165,20 @@ export function CheckNowButton({
         </span>
       ) : null}
       {disabled && reason ? <span className="muted">{reason}</span> : null}
-      {message ? <span className={message.bad ? 'bad' : 'muted'}>{message.text}</span> : null}
+      {message ? (
+        <span className={message.bad ? 'bad' : 'muted'}>
+          {message.text}
+          {message.signIn ? (
+            <>
+              {' '}
+              <a href={`/login?next=${encodeURIComponent(`${window.location.pathname}${window.location.search}`)}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                Sign in again
+              </a>
+              , then click Check now.
+            </>
+          ) : null}
+        </span>
+      ) : null}
     </div>
   );
 }

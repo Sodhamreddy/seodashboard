@@ -45,6 +45,12 @@ export type CitySerp = {
   rows: CitySerpRow[];
   /** The latest check: when, how many were looked up, and what failed. */
   last?: { at: string; checked: number; failed: { location: string; keyword: string; message: string }[] };
+  /**
+   * Check days searched as "keyword in City" (see cityQuery). Checks before
+   * that searched the keyword alone, which measures something else (results
+   * for anywhere, not the city), so they are left out when loading.
+   */
+  cityScans?: string[];
 };
 
 /** Days kept: two years of monthly checks. */
@@ -72,7 +78,23 @@ export function serperLocation(location: string): string {
 const pairKey = (k: CityKeyword) => `${k.location.trim().toLowerCase()}\u0000${k.keyword.trim().toLowerCase()}`;
 
 export async function loadCitySerp(domain: string): Promise<CitySerp> {
-  return readJson<CitySerp>(citySerpPath(domain), { scans: [], rows: [] });
+  const saved = await readJson<CitySerp>(citySerpPath(domain), { scans: [], rows: [] });
+  return cityOnly(saved);
+}
+
+/** Only the checks searched with the city; a check of the keyword alone is dropped, and its "last" with it. */
+export function cityOnly(saved: CitySerp): CitySerp {
+  const marked = new Set(saved.cityScans ?? []);
+  const keep = saved.scans.map((d, i) => ({ d, i })).filter((x) => marked.has(x.d));
+  if (keep.length === saved.scans.length) return saved;
+  const scans = keep.map((x) => x.d);
+  const lastDay = saved.last?.at.slice(0, 10);
+  return {
+    scans,
+    rows: saved.rows.map((r) => ({ ...r, positions: keep.map((x) => r.positions[x.i] ?? null), url: scans.length ? r.url : undefined })),
+    last: lastDay && marked.has(lastDay) ? saved.last : undefined,
+    cityScans: scans,
+  };
 }
 
 /** The keywords a check looks up, and where the list comes from. */
@@ -226,6 +248,7 @@ export function runCitySerp(domain: string): Promise<CitySerp> {
       scans: scans.slice(keep),
       rows: [...rows.values()].map((r) => ({ ...r, positions: r.positions.slice(keep) })),
       last: { at: new Date().toISOString(), checked: keywords.length - failed.length, failed },
+      cityScans: scans.slice(keep).filter((d) => d === day || (saved.cityScans ?? []).includes(d)),
     };
     await writeJson(citySerpPath(domain), result);
     return result;
