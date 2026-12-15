@@ -7,6 +7,7 @@
  * happens here.
  */
 import { SCREEN_HELP } from '@/lib/kleza/glossary';
+import { KzHelp } from './KzBlocks';
 import { useState, type ReactNode } from 'react';
 
 export type DataNote = { source: string; text: string };
@@ -48,9 +49,11 @@ export function KzScreen({
     <>
       <div className="title-row">
         <div>
-          <h2>{title}</h2>
+          {/* What the screen shows sits behind the ⓘ, not in a paragraph over the figures. */}
+          <h2>
+            {title} <KzHelp text={SCREEN_HELP[title]} label={title} />
+          </h2>
           <p>{subtitle}</p>
-          {SCREEN_HELP[title] && <p className="scr-help">{SCREEN_HELP[title]}</p>}
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           {actions}
@@ -60,13 +63,13 @@ export function KzScreen({
               className="dq-btn"
               onClick={() => setShowNotes((v) => !v)}
               aria-expanded={showNotes}
-              title="Where these figures come from and anything to know about them. Only admins see this; it is not in client reports."
+              title="Notes on these figures for admins: where they come from and anything to know about them. Not in client reports."
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path d="M12 3l10 18H2z" />
                 <path d="M12 10v5" />
               </svg>
-              {notes.length} {notes.length === 1 ? 'note' : 'notes'} on these figures · admin only
+              {notes.length} {notes.length === 1 ? 'note' : 'notes'}
             </button>
           )}
           {views && views.length > 1 && (

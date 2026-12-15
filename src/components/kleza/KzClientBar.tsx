@@ -174,8 +174,6 @@ export function KzClientBar({
           </div>
           <div className="c-meta">
             <span>{domain}</span>
-            <span className="dot" />
-            <span>{showPeriod ? `${month.label} vs ${compare.label}` : 'Latest checks'}</span>
             {pending && (
               <>
                 <span className="dot" />

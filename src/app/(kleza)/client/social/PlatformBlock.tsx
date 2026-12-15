@@ -6,7 +6,7 @@
  * the workbook lists it — folded underneath. Same figures as the sheet and
  * the report; only the layout differs. Server component.
  */
-import { KzCard, KzDirection } from '@/components/kleza/KzBlocks';
+import { KzCard } from '@/components/kleza/KzBlocks';
 import { KZ_COLORS } from '@/components/kleza/KzCharts';
 import { KzPlatformPosts, followerLine } from '@/components/kleza/KzSheets';
 import type { Month } from '@/lib/kleza/period';
@@ -38,7 +38,6 @@ function Tile({ label, now, before, prevShort, rate = false }: { label: string; 
         <span>
           {prevShort}: {show(before)}
         </span>
-        {delta != null && <KzDirection direction={direction} tone={tone} />}
       </div>
     </div>
   );

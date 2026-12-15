@@ -10,7 +10,7 @@
  * and in the first 30 results; every position shows with its page and place.
  */
 import { useMemo, useState } from 'react';
-import { KzCard } from '@/components/kleza/KzBlocks';
+import { KzCard, KzHelp } from '@/components/kleza/KzBlocks';
 import type { CityHistory } from '@/lib/kleza/city-serp';
 import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
 import { CheckNowButton } from './CheckNowButton';
@@ -69,15 +69,6 @@ export function CityRankingsView({
     const now = series.rows.map((r) => r.positions[at] ?? null);
     const before = prev >= 0 ? series.rows.map((r) => r.positions[prev] ?? null) : null;
     const bands = BANDS.map((b) => ({ ...b, now: now.filter(b.test).length, before: before ? before.filter(b.test).length : null }));
-    let climbed = 0;
-    let slipped = 0;
-    if (before)
-      series.rows.forEach((_, i) => {
-        const a = now[i];
-        const b = before[i];
-        if (a != null && (b == null || a < b)) climbed++;
-        else if (b != null && (a == null || a > b)) slipped++;
-      });
     const perKeyword = keywords.map((keyword) => {
       const rows = series.rows.filter((r) => r.keyword === keyword);
       const ps = rows.map((r) => r.positions[at] ?? null);
@@ -92,7 +83,7 @@ export function CityRankingsView({
     const trend = BANDS.map((b) => ({ ...b, counts: months.map((i) => series.rows.filter((r) => b.test(r.positions[i] ?? null)).length) }));
     const half = Math.ceil(cities.length / 2);
     const halves = cities.length > 12 && keywords.length <= 5 ? [cities.slice(0, half), cities.slice(half)] : [cities];
-    return { cities, keywords, cell, bands, climbed, slipped, perKeyword, halves, months, trend, total: series.rows.length };
+    return { cities, keywords, cell, bands, perKeyword, halves, months, trend, total: series.rows.length };
   }, [series, at, prev]);
 
   if (!series || !view) {
@@ -132,13 +123,11 @@ export function CityRankingsView({
               ))}
           </select>
         </label>
-        <p className="muted cr-vs">{prevName ? `Compared with ${prevName} (${source(prev)})` : 'The first scan: nothing to compare with yet'}</p>
         <div className="cr-check">{button}</div>
       </div>
 
-      <p className="lr-explain" style={{ margin: 0 }}>
-        <b>How to read it:</b> each number is where {domain} comes up on Google for that search, searched from its city. 1 is the first result and Google shows 10 a
-        page, so <b>3</b> is page 1, 3rd and <b>13</b> is page 2, 3rd. Lower is better. ▲ means it climbed since {prevName ?? 'the scan before'}, ▼ that it slipped.
+      <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
+        Each number is {domain}’s place on Google for that search in its city: <b>1</b> is the top, <b>3</b> is page 1, 3rd, <b>13</b> is page 2, 3rd. Lower is better.
       </p>
 
       <div className="kstrip">
@@ -146,46 +135,18 @@ export function CityRankingsView({
           const diff = b.before == null ? null : b.now - b.before;
           return (
             <div key={b.key} className="k">
-              <div className="k-l">{b.label}</div>
+              <div className="k-l">
+                {b.label} <KzHelp text={`${b.explain} Out of the ${view.total} city searches.`} label={b.label} />
+              </div>
               <div className="k-v">
                 <span className="k-n">{b.now}</span>
-                <span className="muted" style={{ marginLeft: 6 }}>
-                  of {view.total} searches
-                </span>
+                <span className="muted">of {view.total}</span>
+                {diff ? <span className={`bd ${diff > 0 ? 'good' : 'bad'}`}>{diff > 0 ? `▲ ${diff}` : `▼ ${-diff}`}</span> : null}
               </div>
-              <div className="k-f" style={{ display: 'block' }}>
-                {diff != null && prevName ? (
-                  <span className={diff > 0 ? 'good' : diff < 0 ? 'bad' : 'muted'} style={{ fontWeight: 600 }}>
-                    {diff > 0 ? `▲ ${diff} more than` : diff < 0 ? `▼ ${-diff} fewer than` : 'Same as'} {prevName} ({b.before})
-                  </span>
-                ) : null}
-                <div className="muted" style={{ marginTop: 4 }}>
-                  {b.explain}
-                </div>
-              </div>
+              <div className="k-f">{prevName && b.before != null ? <span>{prevName}: {b.before}</span> : null}</div>
             </div>
           );
         })}
-        <div className="k">
-          <div className="k-l">Moved since {prevName ?? 'the scan before'}</div>
-          <div className="k-v">
-            <span className="k-n good">▲ {view.climbed}</span>
-            <span className="muted" style={{ marginLeft: 4 }}>
-              up
-            </span>
-            <span className="k-n bad" style={{ marginLeft: 12 }}>
-              ▼ {view.slipped}
-            </span>
-            <span className="muted" style={{ marginLeft: 4 }}>
-              down
-            </span>
-          </div>
-          <div className="k-f" style={{ display: 'block' }}>
-            <div className="muted">
-              Of the {view.total} searches, {view.climbed} moved up Google and {view.slipped} moved down; the other {view.total - view.climbed - view.slipped} stayed in the same place.
-            </div>
-          </div>
-        </div>
       </div>
 
       {view.months.length > 1 && (

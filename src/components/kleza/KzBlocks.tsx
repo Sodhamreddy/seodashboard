@@ -56,7 +56,6 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
     );
   }
 
-  const delta = change(metric);
   return (
     <div className="k">
       <div className="k-l">
@@ -78,33 +77,8 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
             {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
           </span>
         )}
-        {delta && <KzDirection direction={delta.direction} tone={delta.tone} rank={metric.format === 'pos'} />}
       </div>
     </div>
-  );
-}
-
-/**
- * "↑ Up · better" / "↓ Down · worse": which way the number moved against the
- * comparison, and whether that is good for this metric, in words as well as
- * colour — so a falling cost per click reads "↓ Down · better" in green. A
- * figure that is neither (spend) says only which way it moved. With `rank`, a
- * Google position reads as the ranking moves: 37.6 → 36.4 is "↑ Climbed".
- */
-export function KzDirection({ direction, tone, rank = false }: { direction: 'up' | 'down' | 'flat'; tone: 'good' | 'bad' | 'flat'; rank?: boolean }) {
-  // A Google position going from 37.6 to 36.4 is a climb: the arrow and word follow the ranking, not the number.
-  const shown = rank && direction !== 'flat' ? (direction === 'down' ? 'up' : 'down') : direction;
-  const path = shown === 'up' ? 'M12 19V5M5 12l7-7 7 7' : shown === 'down' ? 'M12 5v14M19 12l-7 7-7-7' : 'M5 12h14M13 6l6 6-6 6';
-  const moved = rank ? (shown === 'up' ? 'Climbed' : shown === 'down' ? 'Slipped' : 'No change') : shown === 'up' ? 'Up' : shown === 'down' ? 'Down' : 'No change';
-  // "Climbed" and "Slipped" already say it; elsewhere the colour gets words too.
-  const word = rank || tone === 'flat' ? moved : `${moved} · ${tone === 'good' ? 'better' : 'worse'}`;
-  return (
-    <span className={`k-dir ${tone}`}>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d={path} />
-      </svg>
-      {word}
-    </span>
   );
 }
 
