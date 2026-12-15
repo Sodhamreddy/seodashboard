@@ -12,12 +12,13 @@ import {
   cityGroups,
   cityTone,
   pctChange,
+  type CampaignLine,
   type CampaignMonthTable,
   type ChannelGrid,
   type PlatformSheet,
 } from '@/lib/kleza/sheets';
 import type { SerpImport, YelpCall, YelpMonth } from '@/lib/kleza/workbook';
-import { KZ_COLORS, KzBarChart, KzLineChart } from './KzCharts';
+import { KZ_COLORS, KzBarChart, KzLineChart, KzMonthBars } from './KzCharts';
 
 const int = (v: number | null | undefined) => (v == null ? '—' : Math.round(v).toLocaleString('en-US'));
 const pct = (v: number | null | undefined, digits = 2) => (v == null ? '—' : `${v.toFixed(digits)}%`);
@@ -225,17 +226,73 @@ export function KzCampaignMonths({ tables }: { tables: CampaignMonthTable[] }) {
 export function KzAdsMonthChart({ tables, height = 200 }: { tables: CampaignMonthTable[]; height?: number }) {
   const months = [...tables].reverse();
   return (
-    <KzBarChart
-      keep="column"
+    <KzMonthBars
       height={height}
       label="Google Ads clicks and conversions by month"
-      categories={months.map((t) => t.month.label)}
+      labels={months.map((t) => t.month.label)}
       series={[
         { name: 'Clicks', values: months.map((t) => t.total.clicks ?? 0) },
         { name: 'Conversions', values: months.map((t) => t.total.conversions ?? 0), color: KZ_COLORS[1] },
         { name: 'Phone calls', values: months.map((t) => t.total.calls ?? 0), color: KZ_COLORS[2] },
       ]}
     />
+  );
+}
+
+const costTick = (v: number) => (v >= 100 ? `$${Math.round(v).toLocaleString('en-US')}` : `$${v.toFixed(2)}`);
+
+/** "Search_Website(8/8/2026)" → "Search_Website": the date a campaign was set up, dropped for the axis. */
+const shortCampaign = (name: string) => name.replace(/\s*[-–(]?\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s*\)?\s*$/, '').trim() || name;
+
+/**
+ * The "By campaign" view, graphs only: one chart per figure of the workbook's
+ * Google Ads table (Impr., Clicks, Views, CTR, Avg. cost, Cost), each campaign's
+ * months side by side, grey before blue, as the other charts.
+ */
+export function KzCampaignCompare({ tables, top = 6 }: { tables: CampaignMonthTable[]; top?: number }) {
+  const months = [...tables].reverse();
+  // Campaigns in order of the latest month's cost, then those that ran only before.
+  const names: string[] = [];
+  for (const t of tables) {
+    for (const c of [...t.campaigns].sort((x, y) => (y.cost ?? 0) - (x.cost ?? 0))) if (!names.includes(c.name)) names.push(c.name);
+  }
+  const shown = names.slice(0, top);
+  const short = shown.map(shortCampaign);
+  // Two campaigns that differ only by their date keep their full names.
+  const labels = new Set(short).size === short.length ? short : shown;
+  const find = (t: CampaignMonthTable, name: string) => t.campaigns.find((c) => c.name === name) ?? null;
+  const charts: { title: string; pick: (c: CampaignLine) => number | null; format?: (v: number) => string }[] = [
+    { title: 'Impressions', pick: (c) => c.impressions },
+    { title: 'Clicks', pick: (c) => c.clicks },
+    { title: 'Views', pick: (c) => c.views },
+    { title: 'Click rate (CTR)', pick: (c) => c.ctr, format: (v) => `${Number(v.toFixed(2))}%` },
+    { title: 'Avg. cost per click', pick: (c) => c.avgCost, format: costTick },
+    { title: 'Cost', pick: (c) => c.cost, format: costTick },
+  ];
+  return (
+    <>
+      <div className="chart-grid">
+        {charts.map(({ title, pick, format }) => (
+          <div key={title}>
+            <div className="chart-title">{title}</div>
+            <KzMonthBars
+              height={210}
+              label={`${title} by campaign`}
+              format={format}
+              labels={months.map((t) => t.month.short)}
+              series={shown.map((name, i) => ({
+                name: labels[i],
+                values: months.map((t) => {
+                  const c = find(t, name);
+                  return c ? pick(c) : null;
+                }),
+              }))}
+            />
+          </div>
+        ))}
+      </div>
+      {names.length > top && <p className="foot-note" style={{ margin: '10px 0 0' }}>The {top} campaigns that spent the most of {names.length}.</p>}
+    </>
   );
 }
 

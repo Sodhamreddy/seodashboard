@@ -555,8 +555,8 @@ export type OverviewData = {
   kpis: Metric[];
   /** Every metric, for the All metrics table and the report. */
   metrics: Metric[];
-  /** Users per channel row (the workbook's rows), largest first. */
-  channels: { channel: string; cur: number; prev: number | null }[];
+  /** Users per channel row (the workbook's rows), largest first; `series` is each trail month's, oldest first (a single month only). */
+  channels: { channel: string; cur: number; prev: number | null; series: (number | null)[] | null }[];
   /** Website users in all, from organic search and from paid traffic, per trail month. */
   trend: { labels: string[]; users: (number | null)[]; organic: (number | null)[]; paid: (number | null)[] } | null;
   /** City searches in the top 3, on page 1 and in the first 30: the month's latest scan and the comparison's. */
@@ -726,6 +726,7 @@ export async function loadOverview(period: Period, domain?: string | null, optio
           channel,
           cur: monthGrid.cells[period.month.key][channel].users ?? 0,
           prev: before ? (before.rows.find((row) => row.channel === channel)?.users ?? 0) : null,
+          series: isRange(period.month) || !grid ? null : period.trail.map((month) => grid.cells[month.key]?.[channel]?.users ?? null),
         }))
         .sort((x, y) => y.cur - x.cur)
     : [];

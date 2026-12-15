@@ -2,10 +2,10 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
 import { KzCard, KzFor, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
-import { KZ_COLORS, KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
+import { KZ_COLORS, KzLineChart, KzMonthBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
-import { KzAdsMonthChart, KzCampaignMonths } from '@/components/kleza/KzSheets';
+import { KzAdsMonthChart, KzCampaignCompare, KzCampaignMonths } from '@/components/kleza/KzSheets';
 import { adsMetrics, buildBrief, clientPeriod, loadAds, loadClientContext, periodMonths, warmOtherClients } from '@/lib/kleza/data';
 import { adsImportMetrics, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
@@ -30,30 +30,6 @@ const money = (value: number | null) => formatValue(value, 'money2');
 const moneyTick = (value: number) =>
   value >= 100 ? `$${Math.round(value).toLocaleString('en-US')}` : `$${value.toFixed(2)}`;
 const pctTick = (value: number) => `${Number(value.toFixed(2))}%`;
-
-/** Horizontal bars with a muted second figure, as the canvas's campaign chart. */
-function SpendBars({ rows }: { rows: { label: string; value: number; note: string }[] }) {
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  return (
-    <div className="hbars">
-      {rows.map((row) => (
-        <div key={row.label} className="hb">
-          <div className="hb-l" title={row.label}>
-            {row.label}
-          </div>
-          <div className="hb-t">
-            <div className="hb-f" style={{ width: `${((row.value / max) * 100).toFixed(1)}%`, background: KZ_COLORS[0] }} />
-          </div>
-          <div className="hb-v">
-            {money(row.value)} <span className="muted">{row.note}</span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-const conv = (value: number | null) => `${formatValue(value ?? 0, 'dec')} conv.`;
 
 export default async function GoogleAdsPage({ searchParams }: { searchParams?: Search }) {
   const period = await clientPeriod(searchParams);
@@ -150,22 +126,16 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   chips.push('Cost per click');
   panels.push(line(`${cpc.label} (lower is better)`, cpc, moneyTick, KZ_COLORS[1]));
   chips.push(spend.label);
-  panels.push(<KzBarChart label={`${spend.label} by month`} categories={labels} format={moneyTick} series={[{ name: spend.label, values: spend.series }]} />);
+  panels.push(<KzMonthBars label={`${spend.label} by month`} labels={labels} format={moneyTick} series={[{ name: spend.label, values: spend.series }]} />);
   chips.push('Conversions');
   panels.push(line('Conversions', conversions, undefined, KZ_COLORS[2]));
   chips.push('By campaign');
-  const spent = campaigns.filter((c) => (c.cost ?? 0) > 0);
+  // Each campaign in the filter's months: cost side by side, then its figures month by month.
   panels.push(
-    spent.length ? (
-      <>
-        <SpendBars rows={spent.slice(0, 8).map((c) => ({ label: c.name, value: c.cost ?? 0, note: conv(c.conversions) }))} />
-        <p className="foot-note" style={{ margin: '14px 0 0' }}>
-          {spend.label} by campaign in {month.label}
-          {spent.length > 8 ? ` · top 8 of ${spent.length}` : ''}
-        </p>
-      </>
+    tables.length ? (
+      <KzCampaignCompare tables={tables} />
     ) : (
-      <KzNotConnected title={`No spend in ${month.label}`}>No campaign recorded any cost in {month.label}.</KzNotConnected>
+      <KzNotConnected title={`No campaigns in ${month.label}`}>No campaign recorded any activity in {month.label}.</KzNotConnected>
     ),
   );
 
@@ -222,8 +192,9 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         </aside>
       </div>
 
-      <KzCard title="Campaigns" sub={<KzFor admin={sourceLine} client={month.label} />}>
-        {table ? <KzCampaignMonths tables={[table]} /> : noMonth}
+      {/* This month's campaigns, then the comparison month's, so the two read one above the other. */}
+      <KzCard title="Campaigns" sub={<KzFor admin={`${chartLabel(period)} · ${sourceLine}`} client={chartLabel(period)} />}>
+        {table ? <KzCampaignMonths tables={month.months.length > 1 ? [table] : tables} /> : noMonth}
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
           {totalLine}
         </p>

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
 import { KzCard, KzFor, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
-import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
+import { KzLineChart, KzMonthBars } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext } from '@/lib/kleza/data';
@@ -35,6 +35,8 @@ export default async function YelpPage({
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
   const upTo = lastMonthOf(month);
   const enterHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&view=yelp&month=${upTo}`;
+  // Data Import's Workbook view: the month's Excel workbook fills its Yelp Ads tab.
+  const importHref = `/admin/import?client=${encodeURIComponent(ctx.domain)}&month=${upTo}`;
   const cur = imported.yelp[month.key];
 
   const bar = (
@@ -63,6 +65,7 @@ export default async function YelpPage({
               key="nc"
               title={any ? `No Yelp figures for ${month.label}` : 'No Yelp figures yet'}
               action={{ href: enterHref, label: 'Enter figures' }}
+              more={[{ href: importHref, label: 'Import workbook' }]}
             >
               {any
                 ? importGap('Yelp Ads', imported.yelp, month)
@@ -92,8 +95,8 @@ export default async function YelpPage({
           chips={['Leads & calls', 'Clicks', 'Impressions', 'CPC']}
           panels={[
             <KzLineChart key="l" label="Yelp leads and calls" labels={labels} series={[{ name: 'Leads', values: at((r) => r.leads) }, { name: 'Calls', values: at((r) => r.calls) }]} />,
-            <KzBarChart key="c" label="Yelp ad clicks" categories={labels} series={[{ name: 'Clicks', values: at((r) => r.clicks) }]} />,
-            <KzBarChart key="i" label="Yelp impressions" categories={labels} series={[{ name: 'Impressions', values: at((r) => r.impressions) }]} />,
+            <KzMonthBars key="c" label="Yelp ad clicks" labels={labels} series={[{ name: 'Clicks', values: at((r) => r.clicks) }]} />,
+            <KzMonthBars key="i" label="Yelp impressions" labels={labels} series={[{ name: 'Impressions', values: at((r) => r.impressions) }]} />,
             <KzLineChart
               key="p"
               label="Yelp average cost per click"
@@ -191,9 +194,14 @@ export default async function YelpPage({
         views={['Summary', 'Calls received']}
         panels={[summary, calls]}
         actions={
-          <Link className="btn sm" href={enterHref}>
-            Edit figures
-          </Link>
+          <span className="admin-only" style={{ display: 'inline-flex', gap: 8 }}>
+            <Link className="btn sm" href={enterHref}>
+              Edit figures
+            </Link>
+            <Link className="btn sm" href={importHref}>
+              Import workbook
+            </Link>
+          </span>
         }
       />
       <KzAnalystDrawer tab="Yelp Ads" query={query} />

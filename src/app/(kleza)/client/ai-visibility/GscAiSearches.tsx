@@ -7,7 +7,7 @@
  */
 import type { ReactNode } from 'react';
 import { KzCard, KzKpi, KzNotConnected } from '@/components/kleza/KzBlocks';
-import { KzBarChart } from '@/components/kleza/KzCharts';
+import { KzMonthBars } from '@/components/kleza/KzCharts';
 import { KzChipCard } from '@/components/kleza/KzScreen';
 import { AI_SEARCH_KINDS, type AiSearchKind, type AiSearchMonth, type AiSearchView } from '@/lib/kleza/ai-search';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
@@ -74,10 +74,9 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
 
   /* ── Charts: the three kinds, month by month ─────────────────────── */
   const chart = (pick: (m: AiSearchMonth, kind: AiSearchKind) => number, what: string) => (
-    <KzBarChart
-      keep="column"
+    <KzMonthBars
       label={`AI-style search ${what} by month`}
-      categories={trail.map((t) => t.month.label)}
+      labels={trail.map((t) => t.month.label)}
       series={AI_SEARCH_KINDS.map((k) => ({ name: k.label, values: trail.map((t) => pick(t, k.key)) }))}
     />
   );

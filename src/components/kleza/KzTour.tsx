@@ -25,7 +25,7 @@ const PAGES: Record<string, { title: string; intro: string; steps: Step[] }> = {
     intro: 'The month at a glance: the main figure from every channel, compared with the month you picked to compare with.',
     steps: [
       { target: '.kstrip', title: 'Headline figures', text: 'Website users, Google Ads clicks, social engagements and Business Profile calls. The badge is the change from the comparison month: ▲ went up, ▼ went down, green when that is good news and red when it is worth watching.' },
-      { target: '.split .card .chip-row', title: 'Performance trend', text: 'Switch between Traffic, Channels, Google Ads, Rankings and Social media. Grey is the comparison month and blue the month you picked, so each pair of bars reads left to right: before, now.' },
+      { target: '.split .card .chip-row', title: 'Performance trend', text: 'Switch between Channels, Google Ads, Rankings and Social media. Grey is the comparison month and blue the month you picked, so each pair of bars reads left to right: before, now.' },
       { target: '.ins', title: 'This month in brief', text: 'What went well and what to watch, written from the figures above.' },
       { target: '.glance', title: 'At a glance', text: 'Where website visitors came from, and the next steps we recommend.' },
     ],

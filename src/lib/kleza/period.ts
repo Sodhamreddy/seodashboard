@@ -158,6 +158,19 @@ export function periodOf(month: Month, compare: Month, options: Month[] = monthO
 }
 
 /**
+ * The report's period: a single month set beside the two months before it
+ * (Sep, Oct, Nov), where the screens show only the filter's two months. The
+ * comparison month stays the picked one; an older comparison takes the
+ * first column. A range keeps its own months.
+ */
+export function reportPeriod(period: Period): Period {
+  if (isRange(period.month)) return period;
+  const keys = [shiftMonth(period.month.key, 2), shiftMonth(period.month.key, 1), period.month.key];
+  if (period.compare.key < keys[0]) keys[0] = period.compare.key;
+  return { ...period, trail: keys.map(single) };
+}
+
+/**
  * `fallback` is the month shown when the URL names none: the client's latest
  * shared report month (lib/kleza/data.ts `clientPeriod`), else the latest
  * complete month.

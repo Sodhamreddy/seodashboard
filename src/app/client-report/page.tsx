@@ -12,7 +12,7 @@ import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
 import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
 import { citySeries, loadCitySerp, type CityHistory } from '@/lib/kleza/city-serp';
-import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
+import { isRange, periodQuery, reportPeriod, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { clientSessionEnded, lockedClient } from '@/lib/viewer';
 import { keywordLabel } from '@/lib/kleza/position';
 import { redirect } from 'next/navigation';
@@ -131,6 +131,10 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
   const byKey = new Map(data.metrics.map((m) => [m.key, m]));
   const pick = (keys: string[], drop?: RegExp) => keys.map((k) => fig(byKey.get(k), drop)).filter(shown);
   const was = prevName(period);
+  // The breakdowns' months, oldest first (Sep, Oct, Nov); a range shows its total beside the range before.
+  const trail = isRange(month) ? null : period.trail;
+  const months = trail?.map((m) => m.short);
+  const overMonths = months ? `${months.slice(0, -1).join(', ')} and ${months[months.length - 1]}` : null;
 
   return {
     /* Business Profile: calls, website visits, directions and views, then the listings side by side. */
@@ -146,15 +150,17 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
         listings.length > 1
           ? {
               title: 'Calls by listing',
-              sub: 'Each Google listing on its own',
+              sub: overMonths ? `Each Google listing on its own · ${overMonths}` : 'Each Google listing on its own',
               body: (
                 <BarList
                   format="int"
                   prevLabel={was}
+                  months={months}
                   rows={listings.map((l) => ({
                     label: l.address ? `${l.name || l.store} · ${l.address}` : l.name || l.store,
                     value: l.calls ?? 0,
                     prev: before.find((b) => key(b) === key(l))?.calls ?? null,
+                    series: trail?.map((m) => imp.gbp[m.key]?.locations.find((b) => key(b) === key(l))?.calls ?? null),
                   }))}
                 />
               ),
@@ -190,9 +196,16 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
         more,
         chart: rows.length
           ? {
-              title: 'Where the visits came from',
-              sub: `Visits in ${month.label}, by how people arrived`,
-              body: <BarList format="int" prevLabel={was} rows={rows.map((c) => ({ label: c.channel, value: c.cur, prev: c.prev }))} />,
+              title: 'Where the visitors came from',
+              sub: overMonths ? `Website visitors by how they arrived · ${overMonths}` : `Website visitors in ${month.label}, by how they arrived`,
+              body: (
+                <BarList
+                  format="int"
+                  prevLabel={was}
+                  months={months}
+                  rows={rows.map((c) => ({ label: c.channel, value: c.cur, prev: c.prev, series: c.series ?? undefined }))}
+                />
+              ),
             }
           : undefined,
       };
@@ -217,19 +230,42 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
       const more = pick(['impressions', 'ctr', 'cpc', 'adsCalls'], drop);
       const table = campaignMonth(data.ads, imp, month, source);
       const ran = (table?.campaigns ?? []).filter((c) => (c.cost ?? 0) > 0 || (c.clicks ?? 0) > 0);
+      // Each month's campaign table, for the campaigns' cost in Sep, Oct and Nov.
+      const tables = trail?.map((m) => campaignMonth(data.ads, imp, m, source)) ?? null;
+      const costIn = (name: string) => tables?.map((t) => t?.campaigns.find((c) => c.name === name)?.cost ?? null);
+      const earlier = (name: string) =>
+        tables && months
+          ? tables
+              .slice(0, -1)
+              .map((t, i) => `${months[i]} ${formatValue(t?.campaigns.find((c) => c.name === name)?.cost ?? null, 'money2')}`)
+              .join(' · ')
+          : null;
       const plural = (n: number | null, one: string) => `${formatValue(n ?? 0, 'dec')} ${one}${n === 1 ? '' : 's'}`;
+      // Every campaign that ran in any of the months, so one that stopped still shows what it cost before.
+      const spent = (t: typeof table) => (t?.campaigns ?? []).filter((c) => (c.cost ?? 0) > 0 || (c.clicks ?? 0) > 0).map((c) => c.name);
+      const names = tables ? [...new Set(tables.flatMap(spent))] : ran.map((c) => c.name);
+      const nowOf = (name: string) => table?.campaigns.find((c) => c.name === name);
       return {
         tiles,
         more,
-        chart: ran.length
+        chart: names.length
           ? {
               title: 'Spend by campaign',
-              sub: `What each campaign cost in ${month.label}, and what it brought`,
+              sub: overMonths ? `What each campaign cost · ${overMonths}` : `What each campaign cost in ${month.label}, and what it brought`,
               body: (
                 <BarList
                   format="money2"
-                  max={6}
-                  rows={ran.map((c) => ({ label: c.name, value: c.cost ?? 0, note: `${plural(c.clicks, 'click')} · ${plural(c.conversions, 'conversion')}` }))}
+                  max={months ? 5 : 6}
+                  months={months}
+                  rows={names.map((name) => {
+                    const c = nowOf(name);
+                    return {
+                      label: name,
+                      value: c?.cost ?? 0,
+                      series: costIn(name),
+                      note: earlier(name) ?? `${plural(c?.clicks ?? 0, 'click')} · ${plural(c?.conversions ?? 0, 'conversion')}`,
+                    };
+                  })}
                 />
               ),
             }
@@ -261,17 +297,21 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
         chart: platforms.length
           ? {
               title: 'People reached, by platform',
-              sub: 'How many people saw the posts on each platform (on Facebook, how many times)',
+              sub: `How many people saw the posts on each platform (on Facebook, how many times)${overMonths ? ` · ${overMonths}` : ''}`,
               body: (
                 <BarList
                   format="int"
+                  months={months}
                   rows={platforms.map((p) => {
                     const now = p.byKey[month.key];
                     const before = p.byKey[prevKey];
                     return {
                       label: p.platform,
                       value: now.reach ?? 0,
-                      note: `${formatValue(now.engagements ?? 0, 'int')} engagements${before?.reach != null ? ` · ${was}: ${formatValue(before.reach, 'int')}` : ''}`,
+                      series: trail?.map((m) => p.byKey[m.key]?.reach ?? null),
+                      note: trail
+                        ? undefined
+                        : `${formatValue(now.engagements ?? 0, 'int')} engagements${before?.reach != null ? ` · ${was}: ${formatValue(before.reach, 'int')}` : ''}`,
                     };
                   })}
                 />
@@ -341,8 +381,10 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
         after: (
           <KeywordPages
             title="Every keyword, city by city"
-            sub={`Google position in each city · ${dayOf(at)}, ${source(at)}${before >= 0 ? ` · ▲ ▼ change since ${dayOf(before)}` : ''}`}
+            sub={`Google position in each city · ${before >= 0 ? `${dayOf(before)} beside ${dayOf(at)}` : dayOf(at)}, ${source(at)}`}
             format="int"
+            nowLabel={dayOf(at)}
+            beforeLabel={before >= 0 ? dayOf(before) : undefined}
             rows={series.rows.map((r) => ({ location: r.location, keyword: keywordLabel(r.keyword), now: r.positions[at] ?? null, before: before >= 0 ? r.positions[before] ?? null : undefined }))}
           />
         ),
@@ -475,7 +517,8 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
     );
   }
 
-  const period = entry ? safePeriod(entry) : resolvePeriod(searchParams);
+  // The report sets the month beside the two before it (the screens show the filter's two months).
+  const period = reportPeriod(entry ? safePeriod(entry) : resolvePeriod(searchParams));
   const sections = parseSections(entry ? entry.sections : searchParams?.sections);
   const data = await loadOverview(period, entry?.domain ?? first(searchParams?.client) ?? null);
   const { month, compare } = period;

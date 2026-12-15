@@ -191,10 +191,13 @@ export function KzNotConnected({
   title,
   children,
   action,
+  more,
 }: {
   title: string;
   children: ReactNode;
   action?: { href: string; label: string };
+  /** Other ways in, as plain buttons beside the main one. */
+  more?: { href: string; label: string }[];
 }) {
   return (
     <>
@@ -205,10 +208,19 @@ export function KzNotConnected({
         </svg>
         <h3>{title}</h3>
         <p>{children}</p>
-        {action && (
-          <Link className="btn sm primary" href={action.href} style={{ marginTop: 6 }}>
-            {action.label}
-          </Link>
+        {(action || more?.length) && (
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+            {action && (
+              <Link className="btn sm primary" href={action.href}>
+                {action.label}
+              </Link>
+            )}
+            {more?.map((m) => (
+              <Link key={m.href} className="btn sm" href={m.href}>
+                {m.label}
+              </Link>
+            ))}
+          </div>
         )}
       </div>
       {/* A client login: no setup steps, just that the figures are not in yet. */}

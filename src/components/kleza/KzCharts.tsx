@@ -120,17 +120,7 @@ export function KzLineChart({
 }) {
   // One month against another (what the period filter picks): side-by-side bars read
   // more plainly than a two-point line, the comparison in grey and the month in blue.
-  if (labels.length <= 2 && !invert) {
-    return (
-      <KzBarChart
-        label={label}
-        format={format}
-        height={height}
-        categories={series.map((s) => s.name)}
-        series={labels.map((name, i) => ({ name, values: series.map((s) => s.values[i] ?? null) }))}
-      />
-    );
-  }
+  if (labels.length <= 2 && !invert) return <KzMonthBars label={label} format={format} height={height} labels={labels} series={series} />;
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
   const range = invert ? rankRange(all) : { lo: 0, hi: niceMax(Math.max(0, ...all)) };
   const { lo, hi: max } = range;
@@ -271,6 +261,39 @@ export function KzBarChart({
       />
     </div>
   );
+}
+
+/**
+ * Bars for figures by month. One month against another (what the period filter
+ * picks) groups each figure's two bars together, grey before blue, as on the
+ * Overview, instead of two lone bars at the card's far ends. Longer spans keep
+ * the months along the axis.
+ */
+export function KzMonthBars({
+  labels,
+  series,
+  label,
+  format,
+  height,
+}: {
+  labels: string[];
+  series: Series[];
+  label: string;
+  format?: (value: number) => string;
+  height?: number;
+}) {
+  if (labels.length <= 2) {
+    return (
+      <KzBarChart
+        label={label}
+        format={format}
+        height={height}
+        categories={series.map((s) => s.name)}
+        series={labels.map((name, i) => ({ name, values: series.map((s) => s.values[i] ?? null) }))}
+      />
+    );
+  }
+  return <KzBarChart keep="column" label={label} format={format} height={height} categories={labels} series={series} />;
 }
 
 /* ── Horizontal bars ───────────────────────────────────────────────── */

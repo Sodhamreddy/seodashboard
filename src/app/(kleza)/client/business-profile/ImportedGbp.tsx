@@ -9,7 +9,7 @@
  */
 import Link from 'next/link';
 import { KzCard, KzFor, KzKpiStrip, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
-import { KzBarChart } from '@/components/kleza/KzCharts';
+import { KzMonthBars } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
 import { fromNote, gbpGap, gbpMetrics, gbpSum, monthKeys } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
@@ -77,10 +77,9 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
       <div className="split">
         {/* Every month of the period, so a range shows its empty months rather than looking shorter. */}
         <KzCard title="Monthly trend" sub={ref?.partial ? `${chartLabel(period)} · figures for ${ref.partial.months} only` : chartLabel(period)}>
-          <KzBarChart
-            keep="column"
+          <KzMonthBars
             label="Phone calls and website visits by month"
-            categories={period.trail.map((t) => t.short)}
+            labels={period.trail.map((t) => t.short)}
             series={[
               { name: 'Phone calls', values: period.trail.map((t) => (view.gbp[t.key] ? gbpSum(view.gbp[t.key], 'calls') : null)) },
               { name: 'Website visits', values: period.trail.map((t) => (view.gbp[t.key] ? gbpSum(view.gbp[t.key], 'visits') : null)) },

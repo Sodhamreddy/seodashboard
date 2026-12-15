@@ -29,14 +29,6 @@ const shortDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateStrin
 /** Green in the top 3, amber on the rest of page 1, red past it, grey when not in the first 30. */
 const tone = (p: number | null) => (p == null ? 'p-none' : p <= 3 ? 'p-top' : p <= 10 ? 'p-page1' : 'p-far');
 
-/** "▲ 4" climbed, "▼ 2" slipped, "new" into the first 30, "—" out of it; nothing when it held. */
-function move(now: number | null, before: number | null | undefined) {
-  if (before === undefined || (now == null && before == null) || now === before) return null;
-  if (before == null) return { text: 'new', tone: 'good' };
-  if (now == null) return { text: '—', tone: 'none' };
-  return now < before ? { text: `▲ ${before - now}`, tone: 'good' } : { text: `▼ ${now - before}`, tone: 'bad' };
-}
-
 export function CityRankingsView({
   series,
   domain,
@@ -93,8 +85,8 @@ export function CityRankingsView({
       if (!months.some((j) => series.scans[j].slice(0, 7) === m)) months.unshift(i);
     }
     const trend = BANDS.map((b) => ({ ...b, counts: months.map((i) => series.rows.filter((r) => b.test(r.positions[i] ?? null)).length) }));
-    const half = Math.ceil(cities.length / 2);
-    const halves = cities.length > 12 && keywords.length <= 5 ? [cities.slice(0, half), cities.slice(half)] : [cities];
+    // One table, city after city: a long scroll reads more easily than two tables side by side.
+    const halves = [cities];
     return { cities, keywords, cell, bands, perKeyword, halves, months, trend, total: series.rows.length };
   }, [series, at, prev]);
 
@@ -272,19 +264,12 @@ export function CityRankingsView({
                             <span className="pos-spot">{shortDay(series.scans[i])}</span>
                           </th>
                         ))}
-                        <th className="num">
-                          Change
-                          <span className="pos-spot">
-                            {firstMonth.slice(0, 3)} → {lastMonth.slice(0, 3)}
-                          </span>
-                        </th>
                       </tr>
                     </thead>
                     <tbody>
                       {group.map((location) => {
                         const r = view.cell(location, keyword);
                         const ps = view.months.map((i) => r?.positions[i] ?? null);
-                        const m = move(ps[ps.length - 1], ps[0]);
                         return (
                           <tr key={location}>
                             <td>{location.replace(/, MI$/, '')}</td>
@@ -294,15 +279,6 @@ export function CityRankingsView({
                                 <span className="pos-spot">{x == null ? 'not in first 30' : pageSpot(x)}</span>
                               </td>
                             ))}
-                            <td className="num">
-                              {m ? (
-                                <span className={`lr-move ${m.tone}`} style={{ marginLeft: 0, fontSize: 13 }}>
-                                  {m.text}
-                                </span>
-                              ) : (
-                                <span className="muted">same</span>
-                              )}
-                            </td>
                           </tr>
                         );
                       })}
@@ -319,13 +295,26 @@ export function CityRankingsView({
               <table className="tbl lr-grid">
                 <thead>
                   <tr>
-                    <th>City</th>
+                    <th rowSpan={prev >= 0 ? 2 : 1}>City</th>
                     {view.keywords.map((k) => (
-                      <th key={k} className="num">
+                      <th key={k} className="num lr-kwk" colSpan={prev >= 0 ? 2 : 1}>
                         {kwLabel(k)}
                       </th>
                     ))}
                   </tr>
+                  {/* Each keyword: the earlier check (muted) beside this one. */}
+                  {prev >= 0 && (
+                    <tr className="lr-dates">
+                      {view.keywords.map((k) => [
+                        <th key={`${k}-b`} className="num lr-was">
+                          {shortDay(series.scans[prev])}
+                        </th>,
+                        <th key={`${k}-n`} className="num">
+                          {shortDay(series.scans[at])}
+                        </th>,
+                      ])}
+                    </tr>
+                  )}
                 </thead>
                 <tbody>
                   {group.map((location) => (
@@ -334,15 +323,22 @@ export function CityRankingsView({
                       {view.keywords.map((keyword) => {
                         const r = view.cell(location, keyword);
                         const p = r?.positions[at] ?? null;
-                        const m = move(p, prev >= 0 ? r?.positions[prev] ?? null : undefined);
                         const tip = p == null ? 'Not in the first 30 results' : [pageSpotLong(p), at === latest ? r?.url : null].filter(Boolean).join(' · ');
-                        return (
+                        const now = (
                           <td key={keyword} className="num" title={tip}>
                             <span className={`lr-pos ${tone(p)}`}>{p ?? '—'}</span>
-                            {m && <span className={`lr-move ${m.tone}`}>{m.text}</span>}
                             <span className="pos-spot">{p == null ? 'not in first 30' : pageSpot(p)}</span>
                           </td>
                         );
+                        if (prev < 0) return now;
+                        const w = r?.positions[prev] ?? null;
+                        return [
+                          <td key={`${keyword}-b`} className="num lr-was" title={pageSpotLong(w) ?? 'Not in the first 30 results'}>
+                            <span className="lr-pos p-was">{w ?? '—'}</span>
+                            <span className="pos-spot">{w == null ? 'not in first 30' : pageSpot(w)}</span>
+                          </td>,
+                          now,
+                        ];
                       })}
                     </tr>
                   ))}
@@ -360,8 +356,8 @@ export function CityRankingsView({
         </p>
         <p className="sh-legend" style={{ marginTop: 4 }}>
           {showMonths
-            ? `Each column is that month’s Google position for “${kwLabel(keyword)}”. ▲ climbed, ▼ slipped from ${firstMonth} to ${lastMonth}.`
-            : 'Hover a number for the page that ranks.'}
+            ? `Each column is that month’s Google position for “${kwLabel(keyword)}”, ${firstMonth} to ${lastMonth}. Lower is better.`
+            : `${prev >= 0 ? `Each keyword shows ${shortDay(series.scans[prev])} (grey) beside ${shortDay(series.scans[at])}. Lower is better. ` : ''}Hover a number for the page that ranks.`}
         </p>
       </KzCard>
 

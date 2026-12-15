@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzKpiStrip, KzMetricTable, KzNotConnected, KzChange } from '@/components/kleza/KzBlocks';
+import { KzCard, KzFor, KzKpiStrip, KzMetricTable, KzNotConnected, KzChange } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
@@ -26,26 +26,6 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   /* ── Performance trend chips ─────────────────────────────────────── */
   const chips: string[] = [];
   const panels: React.ReactNode[] = [];
-
-  chips.push('Traffic');
-  panels.push(
-    data.trend ? (
-      <>
-        <div className="chart-cap">Website visitors: all of them, those from Google search and those from paid ads</div>
-      <KzLineChart
-        label="Website visitors: all, from Google search and from paid ads"
-        labels={data.trend.labels}
-        series={[
-          { name: 'All website visitors', values: data.trend.users },
-          { name: 'From Google search', values: data.trend.organic },
-          { name: 'From paid ads', values: data.trend.paid },
-        ]}
-      />
-      </>
-    ) : (
-      <KzNotConnected title="Google Analytics is not connected">{data.traffic.note}</KzNotConnected>
-    ),
-  );
 
   chips.push('Channels');
   panels.push(
@@ -144,19 +124,21 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
 
   // Social media last: each platform's month against the comparison, live from Meta first.
   chips.push('Social media');
-  const platforms = platformMonths(data.social, data.imported, [month, compare]).filter((p) => p.byKey[month.key] || p.byKey[compare.key]);
-  const socialBars = (title: string, pick: (f: PlatformFigures) => number | null) => (
+  // Facebook and Instagram only: the two platforms the dashboard reads live.
+  const platforms = platformMonths(data.social, data.imported, [month, compare]).filter(
+    (p) => (p.platform === 'Facebook' || p.platform === 'Instagram') && (p.byKey[month.key] || p.byKey[compare.key]),
+  );
+  const socialBars = (title: string, pick: (f: PlatformFigures) => number | null, format?: (v: number) => string) => (
     <div>
-      <div className="foot-note" style={{ margin: '0 0 6px', fontWeight: 600 }}>
-        {title}
-      </div>
+      <div className="chart-title">{title}</div>
       <KzBarChart
         height={200}
+        format={format}
         label={`${title} by platform`}
         categories={platforms.map((p) => p.platform)}
         series={[
-          { name: compare.label, values: platforms.map((p) => (p.byKey[compare.key] ? pick(p.byKey[compare.key]) : null)) },
-          { name: month.label, values: platforms.map((p) => (p.byKey[month.key] ? pick(p.byKey[month.key]) : null)) },
+          { name: compare.short, values: platforms.map((p) => (p.byKey[compare.key] ? pick(p.byKey[compare.key]) : null)) },
+          { name: month.short, values: platforms.map((p) => (p.byKey[month.key] ? pick(p.byKey[month.key]) : null)) },
         ]}
       />
     </div>
@@ -164,23 +146,16 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   panels.push(
     platforms.length ? (
       <>
-        {/* One above the other, so every platform's name fits under its bars. */}
-        <div style={{ display: 'grid', gap: 16 }}>
-          {socialBars('Engagements', (f) => f.engagements)}
-          {socialBars('Reach', (f) => f.reach)}
+        <div className="social-trio">
+          {socialBars('Impressions', (f) => f.reach)}
+          {socialBars('Engagement', (f) => f.engagements)}
+          {socialBars('Engagement rate', (f) => f.rate, (v) => `${Number(v.toFixed(2))}%`)}
         </div>
         <p className="foot-note" style={{ margin: '10px 0 0' }}>
-          {[
-            data.social.status === 'live' ? 'Facebook and Instagram live from Meta' : null,
-            platforms.some((p) => p.platform === 'Facebook' && p.measure === 'Views') ? 'reach is views on Facebook' : null,
-            // Meta covers Facebook and Instagram only; any other platform is the imported workbook's.
-            (() => {
-              const others = platforms.map((p) => p.platform).filter((name) => name !== 'Facebook' && name !== 'Instagram');
-              return others.length ? `${others.join(', ')} from the monthly report` : null;
-            })(),
-          ]
-            .filter(Boolean)
-            .join(' · ')}
+          <KzFor
+            admin={`Facebook and Instagram live from Meta${platforms.some((p) => p.platform === 'Facebook' && p.measure === 'Views') ? ' · impressions are views on Facebook' : ''}`}
+            client="Facebook and Instagram. Engagement rate = engagement ÷ impressions."
+          />
         </p>
       </>
     ) : (

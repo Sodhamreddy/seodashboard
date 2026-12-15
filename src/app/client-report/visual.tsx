@@ -114,15 +114,29 @@ export function Tile({ fig, prevLabel, bars = true, help = true }: { fig: Fig; p
   );
 }
 
-export type BarRow = { label: string; value: number; prev?: number | null; note?: string };
+export type BarRow = {
+  label: string;
+  value: number;
+  prev?: number | null;
+  note?: string;
+  /** With BarList's `months`: the row's figure in each of them, oldest first (the last is `value`). */
+  series?: (number | null)[];
+};
 
-/** Horizontal bars, largest first: the rows past `max` are added up as "Everything else". */
+/** The months' colours, oldest lightest, the report month in the report's blue. */
+const monthTones = (n: number) => (n >= 3 ? ['#CBD5E1', '#93C5FD', '#1D63D8'] : n === 2 ? ['#CBD5E1', '#1D63D8'] : ['#1D63D8']).slice(-n);
+
+/**
+ * Horizontal bars, largest first: the rows past `max` are added up as "Everything else".
+ * Given `months`, each row draws a thin bar per month, oldest on top, under a key.
+ */
 export function BarList({
   rows,
   format,
   max = 7,
   prevLabel,
   ordered = false,
+  months,
 }: {
   rows: BarRow[];
   format: Fig['format'];
@@ -130,31 +144,68 @@ export function BarList({
   prevLabel?: string;
   /** Keep the rows in the order given (position bands) instead of largest first. */
   ordered?: boolean;
+  /** Short month names, oldest first, for rows that carry a `series`. */
+  months?: string[];
 }) {
   const sorted = ordered ? rows : [...rows].sort((a, b) => b.value - a.value);
   const head = sorted.slice(0, max);
   const rest = sorted.slice(max);
   if (rest.length) {
     const prevs = rest.map((r) => r.prev).filter((p): p is number => p != null);
+    const n = months?.length ?? 0;
     head.push({
       label: `Everything else (${rest.length})`,
       value: rest.reduce((a, r) => a + r.value, 0),
       prev: prevs.length ? prevs.reduce((a, b) => a + b, 0) : null,
+      series: n ? Array.from({ length: n }, (_, i) => rest.reduce((a, r) => a + (r.series?.[i] ?? 0), 0)) : undefined,
     });
   }
-  const top = Math.max(...head.map((r) => r.value), 0) || 1;
+  const byMonth = months != null && months.length > 1 && head.some((r) => r.series?.length);
+  const tones = monthTones(months?.length ?? 1);
+  const top = Math.max(...head.flatMap((r) => (byMonth ? (r.series ?? []).map((v) => v ?? 0) : [r.value])), 0) || 1;
+  const width = (v: number) => (v > 0 ? `${Math.max(1.5, (100 * v) / top)}%` : 0);
   return (
-    <div className="vr-list">
+    <div className={byMonth ? 'vr-list vr-list3' : 'vr-list'}>
+      {byMonth && (
+        <div className="vr-mkey">
+          {months!.map((m, i) => (
+            <span key={m}>
+              <i style={{ background: tones[i] }} />
+              {m}
+            </span>
+          ))}
+        </div>
+      )}
       {head.map((r) => (
         <div key={r.label} className="vr-row">
           <div className="vr-rl" title={r.label}>
             {r.label}
           </div>
-          <div className="vr-track">
-            <div className="vr-fill" style={{ width: r.value > 0 ? `${Math.max(1.5, (100 * r.value) / top)}%` : 0 }} />
-          </div>
+          {byMonth ? (
+            <div className="vr-tracks">
+              {months!.map((m, i) => (
+                <div key={m} className="vr-track3" title={`${m}: ${formatValue(r.series?.[i] ?? null, format)}`}>
+                  <div className="vr-fill" style={{ width: width(r.series?.[i] ?? 0), background: tones[i] }} />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="vr-track">
+              <div className="vr-fill" style={{ width: width(r.value) }} />
+            </div>
+          )}
           <div className="vr-rv">{formatValue(r.value, format)}</div>
-          <div className="vr-rn">{r.note ?? (r.prev != null && prevLabel ? `${prevLabel}: ${formatValue(r.prev, format)}` : '')}</div>
+          <div className="vr-rn">
+            {r.note ??
+              (byMonth
+                ? months!
+                    .slice(0, -1)
+                    .map((m, i) => `${m} ${formatValue(r.series?.[i] ?? null, format)}`)
+                    .join(' · ')
+                : r.prev != null && prevLabel
+                  ? `${prevLabel}: ${formatValue(r.prev, format)}`
+                  : '')}
+          </div>
         </div>
       ))}
     </div>
@@ -293,31 +344,35 @@ export type KeywordCell = { location: string; keyword: string; now: number | nul
 /** Green in the first three, amber on the rest of page 1, red past it, grey when not found. */
 const posTone = (p: number | null) => (p == null ? 'p-none' : p <= 3 ? 'p-top' : p <= 10 ? 'p-page1' : 'p-far');
 
-/** Lower is better: "▲ 2" climbed, "▼ 1" slipped; "new" / "lost" coming into or out of the results. */
-function posMove(now: number | null, before: number | null | undefined, format: 'int' | 'dec') {
-  if (before === undefined || (now == null && before == null)) return null;
-  if (before == null) return { text: 'new', tone: 'good' };
-  if (now == null) return { text: '—', tone: 'bad' };
-  const d = Math.round((now - before) * 10) / 10;
-  if (d === 0) return null;
-  const amount = format === 'int' ? String(Math.abs(d)) : Math.abs(d).toFixed(1);
-  return d < 0 ? { text: `▲ ${amount}`, tone: 'good' } : { text: `▼ ${amount}`, tone: 'bad' };
-}
-
 /**
- * Every keyword in every city on as few pages as it takes: a table with a row
- * per city and a column per keyword, two tables side by side, so 30 cities ×
- * 4 keywords fit on one page. Each cell shows the position as a coloured
- * badge, its change, and in words where that is on Google ("page 4 · 2nd").
+ * Every keyword in every city: one table a page, a row per city, the cities
+ * running on over as many pages as they need. Each keyword has two columns,
+ * the earlier check's position (muted) beside this one's (a coloured badge),
+ * each with where that is on Google ("page 4 · 2nd").
  * Printed after the rankings page.
  */
-export function KeywordPages({ title, sub, rows, format }: { title: string; sub: string; rows: KeywordCell[]; format: 'int' | 'dec' }) {
+export function KeywordPages({
+  title,
+  sub,
+  rows,
+  format,
+  nowLabel,
+  beforeLabel,
+}: {
+  title: string;
+  sub: string;
+  rows: KeywordCell[];
+  format: 'int' | 'dec';
+  /** The column headings: "Nov 11" and, when there is an earlier check, "Oct 7". */
+  nowLabel: string;
+  beforeLabel?: string;
+}) {
   const cities = [...new Set(rows.map((r) => r.location))];
   const keywords = [...new Set(rows.map((r) => r.keyword))];
-  /** Cities in one table, tables side by side on a page, keyword columns in one table. */
+  // One table a page, city after city: more pages, but each reads straight down.
   const PER_TABLE = 15;
-  const SIDE_BY_SIDE = keywords.length <= 4 ? 2 : 1;
-  const COLUMNS = 6;
+  const SIDE_BY_SIDE = 1;
+  const COLUMNS = beforeLabel ? 4 : 6;
   const chunk = <T,>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, (i + 1) * size));
   const pages = chunk(keywords, COLUMNS).flatMap((kwGroup) => chunk(cities, PER_TABLE * SIDE_BY_SIDE).map((cityGroup) => ({ kwGroup, tables: chunk(cityGroup, PER_TABLE) })));
   const show = (p: number | null) => (p == null ? '—' : format === 'int' ? String(p) : p.toFixed(1));
@@ -344,11 +399,23 @@ export function KeywordPages({ title, sub, rows, format }: { title: string; sub:
               <table key={t} className="vr-kwtable">
                 <thead>
                   <tr>
-                    <th>City</th>
+                    <th rowSpan={beforeLabel ? 2 : 1}>City</th>
                     {page.kwGroup.map((k) => (
-                      <th key={k}>{k}</th>
+                      <th key={k} colSpan={beforeLabel ? 2 : 1} className="vr-kwk">
+                        {k}
+                      </th>
                     ))}
                   </tr>
+                  {beforeLabel && (
+                    <tr className="vr-kwdates">
+                      {page.kwGroup.map((k) => [
+                        <th key={`${k}-b`} className="vr-was-h">
+                          {beforeLabel}
+                        </th>,
+                        <th key={`${k}-n`}>{nowLabel}</th>,
+                      ])}
+                    </tr>
+                  )}
                 </thead>
                 <tbody>
                   {group.map((city) => (
@@ -356,16 +423,23 @@ export function KeywordPages({ title, sub, rows, format }: { title: string; sub:
                       <td className="vr-kwcity">{city}</td>
                       {page.kwGroup.map((k) => {
                         const r = cell(city, k);
-                        if (!r) return <td key={k} />;
-                        const move = posMove(r.now, r.before, format);
+                        if (!r) return beforeLabel ? [<td key={`${k}-b`} className="vr-was" />, <td key={k} />] : <td key={k} />;
                         const spot = pageSpot(r.now);
-                        return (
+                        const now = (
                           <td key={k}>
                             <span className={`vr-pos ${posTone(r.now)}`}>{show(r.now)}</span>
-                            {move ? <span className={`vr-kwmove ${move.tone}`}>{move.text}</span> : null}
                             {spot ? <span className="vr-spot">{spot}</span> : null}
                           </td>
                         );
+                        if (!beforeLabel) return now;
+                        const was = r.before ?? null;
+                        return [
+                          <td key={`${k}-b`} className="vr-was">
+                            <span className="vr-pos p-was">{show(was)}</span>
+                            {pageSpot(was) ? <span className="vr-spot">{pageSpot(was)}</span> : null}
+                          </td>,
+                          now,
+                        ];
                       })}
                     </tr>
                   ))}

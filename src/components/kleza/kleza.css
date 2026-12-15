@@ -892,3 +892,29 @@
 .kz .app .lr-explain, .kz .app .muted {line-height:1.55}
 .kz .chart-cap {font-size:13px;font-weight:600;color:#334155;margin:0 0 8px}
 .kz .lr-key {display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+
+
+/* Overview · Social media: three charts side by side, each with a bold heading. */
+.kz .chart-title {font-size:15px;font-weight:700;color:var(--kz-ink, #0F172A);margin:0 0 6px}
+.kz .social-trio {display:grid;gap:18px;grid-template-columns:repeat(auto-fit, minmax(190px, 1fr))}
+/* Google Ads · By campaign: one chart per figure, two across. */
+.kz .chart-grid {display:grid;gap:22px 24px;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr))}
+
+/* Local Rankings: one full-width table, city after city, striped rows. */
+.kz .lr-split .lr-grid {table-layout:fixed;width:100%;font-size:13.5px}
+.kz .lr-split .lr-grid th {padding:10px 8px;font-size:12.5px}
+.kz .lr-split .lr-grid th:first-child {width:24%;padding-left:14px}
+.kz .lr-split .lr-grid td {padding:7px 8px}
+.kz .lr-split .lr-grid td:first-child {padding-left:14px}
+.kz .lr-split .lr-grid tbody tr:nth-child(even) td {background:#F8FAFC}
+.kz .lr-split .lr-grid tbody tr:hover td {background:#EFF6FF}
+.kz .lr-split .lr-grid .lr-pos {min-width:32px}
+.kz .lr-split .lr-move {font-size:12px;margin-left:5px}
+
+/* Local Rankings: each keyword's earlier check (muted) beside this one. */
+.kz .lr-split .lr-grid th.lr-kwk {border-bottom:0;padding-bottom:2px;color:#0F172A}
+.kz .lr-split .lr-grid tr.lr-dates th {font-size:11.5px;font-weight:600;padding-top:0;color:#64748B}
+.kz .lr-split .lr-grid th.lr-was {color:#94A3B8}
+.kz .lr-split .lr-grid th.lr-was, .kz .lr-split .lr-grid td.lr-was {border-left:1px solid #E2E8F0}
+.kz .lr-pos.p-was {background:#F1F5F9;color:#64748B}
+.kz .lr-split .lr-grid td.lr-was .pos-spot {color:#94A3B8}
