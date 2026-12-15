@@ -89,10 +89,12 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
     ...(cur.byKind.assistant.queries ? [`Read the ${plural(cur.byKind.assistant.queries, 'assistant prompt', 'assistant prompts')} for what people ask an AI about this service`] : []),
     'Run an AI check from AI Checks to see whether AI answers cite the site',
   ];
+  /** Steps in the admin's own tools, which a client login does not see. */
+  const adminStep = (line: string) => line.includes('AI Checks');
   const list = (lines: string[], empty: string, dot: string) => (
     <ul className="ins-l">
       {(lines.length ? lines : [empty]).map((line) => (
-        <li key={line}>
+        <li key={line} className={adminStep(line) ? 'admin-only' : undefined}>
           <span className={lines.length ? dot : 'dotb'} />
           <span>{line}</span>
         </li>
@@ -119,7 +121,7 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             AI-style searches in brief
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>

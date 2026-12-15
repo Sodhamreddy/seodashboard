@@ -93,7 +93,7 @@ export function ImportedSocial({ view, period, domain }: { view: ImportedView; p
         <PlatformBlock key={sheet.platform} sheet={sheet} month={month} prev={compare} />
       ))}
 
-      <p className="foot-note" style={{ margin: 0 }}>
+      <p className="foot-note admin-only" style={{ margin: 0 }}>
         From {provenance(view.from.social?.[month.key])} · <Link href={`/admin/import?client=${encodeURIComponent(domain)}`}>Data Import</Link>
       </p>
     </div>

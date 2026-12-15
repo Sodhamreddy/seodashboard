@@ -14,6 +14,7 @@ import { loadClients, type Client } from '@/lib/clients';
 import { cookies } from 'next/headers';
 import { providerIdsFor } from '@/lib/client-config';
 import { DOMAIN_COOKIE, getActiveDomain } from '@/lib/domain';
+import { lockedClient } from '@/lib/viewer';
 import { normalizeDomain } from '@/lib/env';
 import { getAdsReport, type AdsReport } from '@/lib/providers/ads';
 import { loadAiVisibility, type AiVisibilityStore } from '@/lib/providers/aiVisibility';
@@ -69,6 +70,12 @@ export type ClientContext = {
  */
 export async function loadClientContext(domain?: string | null): Promise<ClientContext> {
   const clients = await loadClients();
+  // A client login sees its own client whatever the URL or cookie asks for, and no other in the list.
+  const locked = await lockedClient();
+  if (locked) {
+    const own = clients.find((entry) => entry.domain === locked) ?? null;
+    return { clients: own ? [own] : [], domain: locked, client: own, name: own?.name ?? locked };
+  }
   // The cookie is read only when no client is named: a scheduled email is sent
   // outside any browser request, where there are no cookies to read.
   const chosen = domain ? null : cookies().get(DOMAIN_COOKIE)?.value;

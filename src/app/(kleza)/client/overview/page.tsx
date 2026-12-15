@@ -149,7 +149,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
             // Meta covers Facebook and Instagram only; any other platform is the imported workbook's.
             (() => {
               const others = platforms.map((p) => p.platform).filter((name) => name !== 'Facebook' && name !== 'Instagram');
-              return others.length ? `${others.join(', ')} from the imported workbook` : null;
+              return others.length ? `${others.join(', ')} from the monthly report` : null;
             })(),
           ]
             .filter(Boolean)
@@ -177,7 +177,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             {month.months.length > 1 ? 'The period in brief' : 'This month in brief'}
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>
@@ -279,7 +279,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
           <a className="btn sm" href={`/client-report?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}`} target="_blank" rel="noopener">
             Open printable report
           </a>
-          <Link className="btn sm primary" href={`/workspace/reports?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}`}>
+          <Link className="btn sm primary admin-only" href={`/workspace/reports?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}`}>
             Generate report
           </Link>
         </div>

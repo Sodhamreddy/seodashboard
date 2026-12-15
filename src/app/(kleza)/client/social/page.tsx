@@ -15,6 +15,7 @@ import { withRanges } from '@/lib/kleza/ranges';
 import { BoostedPosts } from './BoostedPosts';
 import { ImportedSocial } from './ImportedSocial';
 import { PagePicker } from './PagePicker';
+import { lockedClient } from '@/lib/viewer';
 import { PostsTable, type PostsMonth } from './PostsTable';
 
 export const metadata: Metadata = { title: 'Social Media · Kleza Reports' };
@@ -35,6 +36,8 @@ export default async function SocialPage({
 }) {
   const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
+  // A client login: the figures only, with no page picking or AI category runs.
+  const locked = await lockedClient();
   warmOtherClients(ctx, period);
   const [social, imported] = await Promise.all([loadSocial(ctx.domain, periodMonths(period)), loadImported(ctx.domain).then((view) => withRanges(view, period))]);
   const { month, compare } = period;
@@ -72,12 +75,12 @@ export default async function SocialPage({
                 ]
               : []),
           ]}
-          views={hasImport ? ['All platforms', 'Connect Facebook'] : undefined}
+          views={hasImport && !locked ? ['All platforms', 'Connect Facebook'] : undefined}
           panels={[
             ...(hasImport ? [allPlatforms] : []),
             <div key="nc" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <KzNotConnected title="Social media is not connected for this client">{social.note}</KzNotConnected>
-              {social.pages.length > 0 && <PagePicker clientId={ctx.client?.id ?? null} clientName={ctx.name} pages={social.pages} />}
+              {social.pages.length > 0 && !locked && <PagePicker clientId={ctx.client?.id ?? null} clientName={ctx.name} pages={social.pages} />}
             </div>,
           ]}
         />
@@ -135,7 +138,7 @@ export default async function SocialPage({
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             {month.months.length > 1 ? 'The period on social' : 'This month on social'}
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>
@@ -222,7 +225,7 @@ export default async function SocialPage({
           hasInstagram={Boolean(page.instagram)}
           domain={ctx.domain}
           known={knownCategories(imported, saved)}
-          aiReady={aiCategoriesReady()}
+          aiReady={aiCategoriesReady() && !locked}
         />
       </KzCard>
       <KzCard title={`Boosted posts · ${month.label}`} sub="Meta Ads · Facebook and Instagram">

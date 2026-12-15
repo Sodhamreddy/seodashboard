@@ -9,7 +9,16 @@ export type SessionPayload = {
   iat: number;
   /** expires at (epoch seconds) */
   exp: number;
+  /** "client": a client's own login, which sees its one dashboard and nothing else. Absent for the admin. */
+  r?: 'client';
+  /** A client login's client (its domain). */
+  d?: string;
 };
+
+/** A client login, read from a verified session: the domain it may see. */
+export function clientOf(session: SessionPayload | null | undefined): string | null {
+  return session?.r === 'client' && session.d ? session.d : null;
+}
 
 /*
  * Stateless HMAC-SHA256 signed session cookie. Built on Web Crypto only, so
@@ -56,12 +65,13 @@ function safeEqual(a: string, b: string) {
   return diff === 0;
 }
 
-export async function createSessionToken(username: string) {
+export async function createSessionToken(username: string, client?: { domain: string }) {
   const now = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     u: username,
     iat: now,
     exp: now + Math.round(sessionHours() * 3600),
+    ...(client ? { r: 'client' as const, d: client.domain } : {}),
   };
   const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
   return `${body}.${await sign(body)}`;

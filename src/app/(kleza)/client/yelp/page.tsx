@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
+import { KzCard, KzFor, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
 import { KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
@@ -109,7 +109,7 @@ export default async function YelpPage({
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             {month.months.length > 1 ? 'The period on Yelp' : 'This month on Yelp'}
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>
@@ -146,7 +146,7 @@ export default async function YelpPage({
         </aside>
       </div>
 
-      <KzCard title="Monthly report table" sub="Every month on record up to this one, laid out as in the workbook’s Yelp Ad Report tab · green/red against the month before">
+      <KzCard title="Monthly report table" sub={<>Every month on record up to this one<KzFor admin=", laid out as in the workbook’s Yelp Ad Report tab" /> · green/red against the month before</>}>
         <KzYelpTable
           rows={monthKeys(imported.yelp)
             .filter((key) => key <= upTo)

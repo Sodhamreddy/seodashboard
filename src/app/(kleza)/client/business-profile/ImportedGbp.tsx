@@ -8,7 +8,7 @@
  * Server component.
  */
 import Link from 'next/link';
-import { KzCard, KzKpiStrip, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
+import { KzCard, KzFor, KzKpiStrip, KzNotConnected, KzPartial } from '@/components/kleza/KzBlocks';
 import { KzBarChart } from '@/components/kleza/KzCharts';
 import { monthSpan } from '@/components/kleza/KzSheets';
 import { fromNote, gbpGap, gbpMetrics, gbpSum, monthKeys } from '@/lib/kleza/imported-metrics';
@@ -108,7 +108,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
         </KzCard>
       </div>
 
-      <KzCard title="Monthly report table" sub={`Laid out as in the workbook’s GMB Report tab · ${listLabel([...trail].reverse())}`}>
+      <KzCard title="Monthly report table" sub={<><KzFor admin="Laid out as in the workbook’s GMB Report tab · " />{listLabel([...trail].reverse())}</>}>
         <div className="tbl-wrap">
           <table className="tbl sh-grid">
             <thead>

@@ -60,7 +60,7 @@ export function KzScreen({
           {notes.length > 0 && (
             <button
               type="button"
-              className="dq-btn"
+              className="dq-btn admin-only"
               onClick={() => setShowNotes((v) => !v)}
               aria-expanded={showNotes}
               title="Notes on these figures for admins: where they come from and anything to know about them. Not in client reports."
@@ -92,7 +92,7 @@ export function KzScreen({
       </div>
 
       {showNotes && (
-        <section className="dq" aria-label="Data notes for admins">
+        <section className="dq admin-only" aria-label="Data notes for admins">
           <div className="dq-h">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M12 3l10 18H2z" />
@@ -169,7 +169,7 @@ export function KzAskButton({ answer, children = 'Ask AI about this' }: { answer
   return (
     <button
       type="button"
-      className="btn sm primary"
+      className="btn sm primary admin-only"
       onClick={() => window.dispatchEvent(new CustomEvent('kz:ask', { detail: answer }))}
     >
       {children}

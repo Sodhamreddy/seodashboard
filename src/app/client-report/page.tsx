@@ -13,6 +13,8 @@ import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
 import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
 import { citySeries, loadCitySerp, type CityHistory } from '@/lib/kleza/city-serp';
 import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
+import { clientSessionEnded, lockedClient } from '@/lib/viewer';
+import { redirect } from 'next/navigation';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
 import '@/components/kleza/kleza.css';
@@ -20,7 +22,9 @@ import './report.css';
 
 export async function generateMetadata({ searchParams }: { searchParams?: Search }): Promise<Metadata> {
   const id = first(searchParams?.id);
-  const entry = id ? await getReport(id) : null;
+  const locked = await lockedClient();
+  const saved = id ? await getReport(id) : null;
+  const entry = saved && (!locked || saved.domain === locked) ? saved : null;
   if (entry) return { title: { absolute: `${entry.clientName} · ${safePeriod(entry).month.label} report · Kleza Reports` } };
   const ctx = await loadClientContext(first(searchParams?.client) ?? null);
   return { title: { absolute: `${ctx.name} · ${resolvePeriod(searchParams).month.label} report · Kleza Reports` } };
@@ -436,7 +440,11 @@ function sourcesLine(data: OverviewData, searchChecked: boolean) {
 
 export default async function ClientReportPage({ searchParams }: { searchParams?: Search }) {
   const id = first(searchParams?.id);
-  const entry = id ? await getReport(id) : null;
+  // A client login opens only its own client's saved reports, while the login stands.
+  if (await clientSessionEnded()) redirect('/api/auth/logout');
+  const locked = await lockedClient();
+  const saved = id ? await getReport(id) : null;
+  const entry = saved && (!locked || saved.domain === locked) ? saved : null;
   const embed = first(searchParams?.embed) === '1';
 
   if (id && !entry) {
@@ -445,10 +453,21 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
         <div className="rpt-sheet">
           <div className="empty">
             <h3>Report not found</h3>
-            <p>No saved report has the id “{id}”. Generate it again from Reports &amp; History.</p>
-            <Link className="btn sm primary" href="/workspace/reports" target={embed ? '_top' : undefined}>
-              Open Reports &amp; History
-            </Link>
+            {locked ? (
+              <>
+                <p>This report is not available. Your dashboard has your latest figures.</p>
+                <Link className="btn sm primary" href="/client/overview" target={embed ? '_top' : undefined}>
+                  Open your dashboard
+                </Link>
+              </>
+            ) : (
+              <>
+                <p>No saved report has the id “{id}”. Generate it again from Reports &amp; History.</p>
+                <Link className="btn sm primary" href="/workspace/reports" target={embed ? '_top' : undefined}>
+                  Open Reports &amp; History
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -476,8 +495,15 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
       {!embed && (
         <div className="rpt-bar no-print">
           <div className="rpt-bar-l">
-            <Link className="btn sm" href={`/workspace/reports?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}`}>
-              ← Back
+            <Link
+              className="btn sm"
+              href={
+                locked
+                  ? `/client/overview?${periodQuery(period)}`
+                  : `/workspace/reports?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}`
+              }
+            >
+              ← {locked ? 'Dashboard' : 'Back'}
             </Link>
             <span className="foot-note">
               {data.ctx.name} · {month.label}
@@ -491,10 +517,14 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
             <KzPdfButton
               className="btn sm primary"
               href={
-                entry
+                entry && !locked
                   ? `/api/kleza/reports/${encodeURIComponent(entry.id)}/pdf`
                   : `/api/kleza/report-pdf?client=${encodeURIComponent(data.ctx.domain)}&${periodQuery(period)}${
-                      first(searchParams?.sections) ? `&sections=${encodeURIComponent(first(searchParams?.sections) ?? '')}` : ''
+                      entry
+                        ? `&sections=${encodeURIComponent(sections.join(','))}`
+                        : first(searchParams?.sections)
+                          ? `&sections=${encodeURIComponent(first(searchParams?.sections) ?? '')}`
+                          : ''
                     }`
               }
             />
@@ -559,9 +589,9 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
                 </div>
               </Panel>
               <p className="vr-how">
-                <b>How to read it:</b> each page shows this month’s number in large type, the change from {was} (
-                <span className="good">▲ better</span> or <span className="bad">▼ worse</span>), and the last three months as small bars, the darkest bar
-                being {month.short || month.label}.
+                <b>How to read it:</b> each page shows this month’s number in large type and its change from {was}: ▲ went up, ▼ went down, in{' '}
+                <span className="good">green when that is better</span> and <span className="bad">red when it is worse</span> (a lower cost is better). The
+                small bars are the last three months, the darkest being {month.short || month.label}.
               </p>
               {sources && <p className="rpt-sourceline">Sources: {sources}</p>}
             </div>

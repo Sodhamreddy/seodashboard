@@ -43,6 +43,7 @@ export function CityRankingsView({
   count,
   ready,
   reason,
+  canCheck = true,
 }: {
   series: CityHistory | null;
   domain: string;
@@ -51,6 +52,8 @@ export function CityRankingsView({
   /** A check can run: a Serper key and keywords. */
   ready: boolean;
   reason?: string;
+  /** False on a client login: the figures only, with no check to run. */
+  canCheck?: boolean;
 }) {
   const latest = series ? series.scans.length - 1 : -1;
   const [picked, setPicked] = useState(latest);
@@ -59,7 +62,7 @@ export function CityRankingsView({
   const at = Math.min(picked, latest);
   const prev = at - 1;
 
-  const button = <CheckNowButton domain={domain} count={count} disabled={!ready} reason={reason} shownAt={series?.last?.at} />;
+  const button = canCheck && <CheckNowButton domain={domain} count={count} disabled={!ready} reason={reason} shownAt={series?.last?.at} />;
 
   const view = useMemo(() => {
     if (!series || at < 0) return null;
@@ -89,10 +92,14 @@ export function CityRankingsView({
   if (!series || !view) {
     return (
       <KzCard title="City keywords on Google" sub="Not checked yet">
+        {canCheck ? (
         <p className="lr-explain">
           “Check now” searches Google for each city keyword, as a customer types it (for example “home care in Birmingham, MI”), and shows where {domain} comes up.
           Add the keywords in Settings (Location | Keyword) or import the monthly workbook with its SERP tab.
         </p>
+        ) : (
+          <p className="lr-explain">Your city rankings on Google will appear here after the first check.</p>
+        )}
         {button}
       </KzCard>
     );
@@ -117,13 +124,14 @@ export function CityRankingsView({
               .reverse()
               .map(({ d, i }) => (
                 <option key={d} value={i}>
-                  {dayLabel(d)} · {source(i)}
+                  {dayLabel(d)}
+                  {canCheck ? ` · ${source(i)}` : ''}
                   {i === latest ? ' (latest)' : ''}
                 </option>
               ))}
           </select>
         </label>
-        <div className="cr-check">{button}</div>
+        {button && <div className="cr-check">{button}</div>}
       </div>
 
       <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
@@ -163,7 +171,8 @@ export function CityRankingsView({
                     <th key={i} className="num">
                       {monthName(i)}
                       <span className="pos-spot">
-                        {shortDay(series.scans[i])} · {series.origin[i] === 'google' ? 'Google check' : 'workbook'}
+                        {shortDay(series.scans[i])}
+                        {canCheck ? ` · ${series.origin[i] === 'google' ? 'Google check' : 'workbook'}` : ''}
                       </span>
                     </th>
                   ))}

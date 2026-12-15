@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzFor, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KZ_COLORS, KzBarChart, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
@@ -193,7 +193,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             AI insight
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>
@@ -222,7 +222,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         </aside>
       </div>
 
-      <KzCard title="Campaigns" sub={sourceLine}>
+      <KzCard title="Campaigns" sub={<KzFor admin={sourceLine} client={month.label} />}>
         {table ? <KzCampaignMonths tables={[table]} /> : noMonth}
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
           {totalLine}
@@ -238,7 +238,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
       <KzCard title="Clicks, conversions and calls by month" sub={listLabel([...tables].reverse().map((t) => t.month))}>
         <KzAdsMonthChart tables={tables} />
       </KzCard>
-      <KzCard title={month.months.length > 1 ? 'Campaigns · month by month' : 'Campaigns · last three months'} sub={sourceLine}>
+      <KzCard title={month.months.length > 1 ? 'Campaigns · month by month' : 'Campaigns · last three months'} sub={<KzFor admin={sourceLine} client="Month by month" />}>
         <KzCampaignMonths tables={tables} />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
           {totalLine}

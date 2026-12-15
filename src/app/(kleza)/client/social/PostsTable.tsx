@@ -139,6 +139,7 @@ function CategoryCell({
           type="button"
           style={iconButton}
           aria-label="Change category"
+          className="admin-only"
           title="Change category"
           onClick={() => {
             setValue(category?.name ?? '');
@@ -424,8 +425,10 @@ export function PostsTable({
         {isFb
           ? 'Reach is each post’s viewers (Meta’s measure for reach since it retired the old one). Engagements are reactions, comments, shares and clicks. E.Rate = engagements ÷ reach.'
           : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. E.Rate = engagements ÷ impressions.'}{' '}
-        Post categories are the imported workbook’s where it has the month, else picked by AI from the post’s text (marked AI); ✎ changes one. Hover a post for its
-        text.
+        <span className="admin-only">
+          Post categories are the imported workbook’s where it has the month, else picked by AI from the post’s text (marked AI); ✎ changes one.
+        </span>{' '}
+        Hover a post for its text.
       </p>
       <datalist id="post-category-options">
         {known.map((name) => (

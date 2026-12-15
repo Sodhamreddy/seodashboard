@@ -21,18 +21,22 @@ import { KzTourButton } from './KzTour';
 
 export function KzSidebar({
   username,
+  clientName,
   onNavigate,
   className,
   style,
 }: {
   username?: string;
+  /** Set for a client login: only the client screens, under the client's name. */
+  clientName?: string;
   /** Closes the mobile drawer when a link is followed. */
   onNavigate?: () => void;
   className?: string;
   style?: CSSProperties;
 }) {
   const pathname = usePathname();
-  const name = username ? username.charAt(0).toUpperCase() + username.slice(1) : 'User';
+  const name = clientName ?? (username ? username.charAt(0).toUpperCase() + username.slice(1) : 'User');
+  const groups = clientName ? KZ_NAV.filter((group) => group.label === 'Client reporting') : KZ_NAV;
 
   return (
     <nav className={className ? `side ${className}` : 'side'} style={style} aria-label="Main navigation">
@@ -47,7 +51,7 @@ export function KzSidebar({
         </div>
       </div>
 
-      {KZ_NAV.map((group) => (
+      {groups.map((group) => (
         <Fragment key={group.label}>
           <div className="nav-g">{group.label}</div>
           {group.items.map((item) => {
@@ -88,7 +92,7 @@ export function KzSidebar({
           <div className="av">{name.charAt(0)}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="who-n">{name}</div>
-            <div className="who-r">Admin · Kleza</div>
+            <div className="who-r">{clientName ? 'Your reports' : 'Admin · Kleza'}</div>
           </div>
           <form action="/api/auth/logout" method="post">
             <button

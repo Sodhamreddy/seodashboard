@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
+import { SESSION_COOKIE, clientOf, verifySessionToken } from '@/lib/auth';
 import { HOME_PATH } from '@/lib/home';
 import { publicUrl } from '@/lib/public-url';
 
@@ -23,6 +23,16 @@ const PUBLIC_PATHS = [
  */
 const RETIRED_PATHS = ['/client/ai-serp', '/workspace/analyst'];
 
+/**
+ * A client login sees its own dashboard and report, and nothing else: no
+ * Settings, Data Import, other clients, workspace or the older tools, and no
+ * API but signing out and its PDF. (Which client it sees is enforced where the
+ * data is loaded, in loadClientContext; this keeps it off everything else.)
+ */
+const CLIENT_PAGES = /^\/(client\/(overview|business-profile|analytics|google-ads|yelp|social|local-rankings|ai-visibility)|client-report)\/?$/;
+const CLIENT_APIS = ['/api/auth/logout', '/api/kleza/report-pdf'];
+const CLIENT_HOME = '/client/overview';
+
 export async function middleware(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
@@ -33,7 +43,13 @@ export async function middleware(request: NextRequest) {
   const session = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
   if (session && pathname === '/login') {
-    return NextResponse.redirect(publicUrl(request, HOME_PATH));
+    return NextResponse.redirect(publicUrl(request, clientOf(session) ? CLIENT_HOME : HOME_PATH));
+  }
+
+  if (session && clientOf(session)) {
+    if (CLIENT_PAGES.test(pathname) || CLIENT_APIS.includes(pathname)) return NextResponse.next();
+    if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'Not available on a client login.' }, { status: 403 });
+    return NextResponse.redirect(publicUrl(request, CLIENT_HOME));
   }
 
   if (session && RETIRED_PATHS.includes(pathname)) {

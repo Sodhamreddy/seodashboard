@@ -808,3 +808,9 @@
 .kz .set-key .foot-note {margin:10px 0 0}
 .kz .set-key .foot-note.bad {color:#B91C1C}
 .kz .set-key .foot-note.good {color:#047857}
+
+/* Client logins (data-viewer="client" on .kz): agency tools and setup prompts are not shown,
+   and the client's own wording is. The figures are the same ones the admin sees. */
+.kz[data-viewer="client"] .admin-only{display:none !important}
+.kz:not([data-viewer="client"]) .client-only{display:none !important}
+.kz .cl-msg{margin:0;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}

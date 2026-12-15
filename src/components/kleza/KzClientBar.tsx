@@ -170,7 +170,7 @@ export function KzClientBar({
         <div>
           <div className="c-row">
             <h1>{name}</h1>
-            {live ? <span className="pill green">Live data</span> : <span className="pill gray">No data connected</span>}
+            {live ? <span className="pill green">Live data</span> : <span className="pill gray admin-only">No data connected</span>}
           </div>
           <div className="c-meta">
             <span>{domain}</span>
@@ -189,6 +189,7 @@ export function KzClientBar({
         {clients.length > 0 && (
           <select
             aria-label="Client"
+            className="admin-only"
             value={listed ? domain : ''}
             onChange={(event) => switchClient(event.target.value)}
             style={{ maxWidth: 180 }}
@@ -261,8 +262,12 @@ export function KzClientBar({
 
       <div className="actions">
         <KzPdfButton href={`/api/kleza/report-pdf?client=${encodeURIComponent(domain)}&${current}`}>PDF</KzPdfButton>
-        <Link className="btn sm primary" href={`/workspace/reports?client=${encodeURIComponent(domain)}&${current}`}>
+        <Link className="btn sm primary admin-only" href={`/workspace/reports?client=${encodeURIComponent(domain)}&${current}`}>
           Generate report
+        </Link>
+        {/* A client login reads the report for the same period instead. */}
+        <Link className="btn sm primary client-only" href={`/client-report?client=${encodeURIComponent(domain)}&${current}`}>
+          View report
         </Link>
       </div>
     </header>

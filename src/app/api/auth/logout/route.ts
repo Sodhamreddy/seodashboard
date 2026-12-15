@@ -9,3 +9,8 @@ export async function POST(request: Request) {
   response.cookies.set(SESSION_COOKIE, '', { path: '/', maxAge: 0 });
   return response;
 }
+
+/** The same, as a link: where a client session ends up once its login was removed or given a new password. */
+export async function GET(request: Request) {
+  return POST(request);
+}

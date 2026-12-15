@@ -46,11 +46,12 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
           <span className="k-n" style={{ color: '#94A3B8' }}>
             —
           </span>
-          <span className="pill gray">Not connected</span>
+          <span className="pill gray admin-only">Not connected</span>
         </div>
         <div className="k-f">
           {/* What to do about it, when there is a note, rather than the source's name again. */}
-          <span style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{metric.note || metric.source}</span>
+          <span className="admin-only" style={{ overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{metric.note || metric.source}</span>
+          <span className="k-none client-only">No figures for this period yet</span>
         </div>
       </div>
     );
@@ -100,7 +101,7 @@ export function KzKpiStrip({ metrics, compareShort }: { metrics: Metric[]; compa
         </div>
       )}
       {missing.length > 0 && (
-        <p className="foot-note" style={{ margin: 0 }}>
+        <p className="foot-note admin-only" style={{ margin: 0 }}>
           <span className="pill gray" style={{ marginRight: 6 }}>
             Not connected
           </span>
@@ -146,9 +147,12 @@ export function KzMetricTable({
                 {metric.status === 'live' ? (
                   <span className="src">{metric.source}</span>
                 ) : (
-                  <span className="pill gray" title={metric.note}>
-                    {metric.source} · not connected
-                  </span>
+                  <>
+                    <span className="pill gray admin-only" title={metric.note}>
+                      {metric.source} · not connected
+                    </span>
+                    <span className="src client-only">{metric.source}</span>
+                  </>
                 )}
               </td>
               <td className="num">
@@ -190,19 +194,43 @@ export function KzNotConnected({
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="empty">
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M9 17H7A5 5 0 017 7h2M15 7h2a5 5 0 010 10h-2M8 12h8" />
-        <path d="M3 3l18 18" />
-      </svg>
-      <h3>{title}</h3>
-      <p>{children}</p>
-      {action && (
-        <Link className="btn sm primary" href={action.href} style={{ marginTop: 6 }}>
-          {action.label}
-        </Link>
-      )}
-    </div>
+    <>
+      <div className="empty admin-only">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M9 17H7A5 5 0 017 7h2M15 7h2a5 5 0 010 10h-2M8 12h8" />
+          <path d="M3 3l18 18" />
+        </svg>
+        <h3>{title}</h3>
+        <p>{children}</p>
+        {action && (
+          <Link className="btn sm primary" href={action.href} style={{ marginTop: 6 }}>
+            {action.label}
+          </Link>
+        )}
+      </div>
+      {/* A client login: no setup steps, just that the figures are not in yet. */}
+      <div className="empty client-only">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#64748B" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M12 8v4l3 2" />
+          <circle cx="12" cy="12" r="9" />
+        </svg>
+        <h3>No figures here yet</h3>
+        <p>This part of your dashboard fills in as soon as its figures are in. Your Kleza team keeps it up to date.</p>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Wording for the admin, and in its place for a client login (the
+ * .admin-only / .client-only rules in kleza.css pick one by data-viewer).
+ */
+export function KzFor({ admin, client }: { admin: ReactNode; client?: ReactNode }) {
+  return (
+    <>
+      <span className="admin-only">{admin}</span>
+      {client != null && <span className="client-only">{client}</span>}
+    </>
   );
 }
 

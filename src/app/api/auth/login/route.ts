@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { publicOrigin, publicUrl } from '@/lib/public-url';
 import { SESSION_COOKIE, createSessionToken, sessionCookieOptions } from '@/lib/auth';
+import { verifyClientLogin } from '@/lib/client-logins';
 import { authCredentials, authReadiness } from '@/lib/env';
 import { HOME_PATH } from '@/lib/home';
 
@@ -34,6 +35,9 @@ function safeRedirectUrl(next: string, request: Request) {
   }
   return candidate.origin === base.origin ? candidate : fallback;
 }
+
+/** Screens a client login may open (the same list the middleware keeps it to). */
+const CLIENT_PAGE = /^\/(client\/(overview|business-profile|analytics|google-ads|yelp|social|local-rankings|ai-visibility)|client-report)$/;
 
 /** Constant-time-ish compare so a wrong username and wrong password cost the same. */
 function matches(actual: string, expected: string) {
@@ -87,8 +91,10 @@ export async function POST(request: Request) {
 
   const ok =
     matches(username.trim(), expected.username) && matches(password, expected.password);
+  // Not the admin: perhaps a client's own login, which opens that client's dashboard only.
+  const client = ok ? null : await verifyClientLogin(username, password);
 
-  if (!ok) {
+  if (!ok && !client) {
     // Uniform delay blunts trivial credential-stuffing loops.
     await new Promise((resolve) => setTimeout(resolve, 450));
     return isJson
@@ -96,13 +102,15 @@ export async function POST(request: Request) {
       : NextResponse.redirect(publicUrl(request, '/login?error=1'), { status: 303 });
   }
 
+  // A client goes to its overview, or to the client screen it was sent back from.
+  const landing = client && !CLIENT_PAGE.test(destination.pathname) ? new URL('/client/overview', destination) : destination;
   const response = isJson
-    ? NextResponse.json({ ok: true, redirectTo: `${destination.pathname}${destination.search}` })
-    : NextResponse.redirect(destination, { status: 303 });
+    ? NextResponse.json({ ok: true, redirectTo: `${landing.pathname}${landing.search}` })
+    : NextResponse.redirect(landing, { status: 303 });
 
   response.cookies.set(
     SESSION_COOKIE,
-    await createSessionToken(expected.username),
+    client ? await createSessionToken(client.username, { domain: client.domain }) : await createSessionToken(expected.username),
     sessionCookieOptions(),
   );
   return response;

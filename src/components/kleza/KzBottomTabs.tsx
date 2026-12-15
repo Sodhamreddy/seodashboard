@@ -29,10 +29,12 @@ function Icon({ paths }: { paths: string[] }) {
   );
 }
 
-export function KzBottomTabs() {
+export function KzBottomTabs({ clientOnly = false }: { clientOnly?: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const all = KZ_NAV.flatMap((g) => g.items);
+  // A client login: only the client screens.
+  const groups = clientOnly ? KZ_NAV.filter((g) => g.label === 'Client reporting') : KZ_NAV;
+  const all = groups.flatMap((g) => g.items);
   const isOn = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const tabs = TABS.map((t) => ({ ...t, item: all.find((i) => i.href === t.href) })).filter((t): t is typeof t & { item: KzNavItem } => t.item != null);
   // "More" is lit when the screen open is one of its own.
@@ -53,7 +55,7 @@ export function KzBottomTabs() {
           <div className="btab-shade" onClick={() => setOpen(false)} aria-hidden="true" />
           <div className="btab-panel">
             <div className="btab-grip" aria-hidden="true" />
-            {KZ_NAV.map((group) => (
+            {groups.map((group) => (
               <div key={group.label} className="btab-group">
                 <div className="btab-gl">{group.label}</div>
                 <div className="btab-grid">

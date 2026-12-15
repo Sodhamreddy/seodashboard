@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzChange, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzChange, KzFor, KzMetricTable, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
@@ -151,7 +151,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const chartCard = (
     <KzChipCard
       title="Channels by month"
-      sub={`${threeMonthsLabel} · ${fromWorkbook ? 'workbook figures' : 'GA4, in the workbook’s channel rows'}`}
+      sub={
+        <>
+          {threeMonthsLabel}
+          <KzFor admin={` · ${fromWorkbook ? 'workbook figures' : 'GA4, in the workbook’s channel rows'}`} />
+        </>
+      }
       chips={['Users', 'Sessions', 'Engagement rate']}
       panels={[charts.users, charts.sessions, charts.engagement]}
     />
@@ -162,7 +167,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
       {chartCard}
 
       <div className="split">
-        <KzCard title="Default channel grouping" sub={`${monthSpan(month)} · ${sourceLine}`}>
+        <KzCard title="Default channel grouping" sub={<>{monthSpan(month)}<KzFor admin={` · ${sourceLine}`} /></>}>
           {monthGrid ? (
             <KzChannelGrid grid={monthGrid} />
           ) : isRange(month) ? (
@@ -184,7 +189,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
             AI insight
-            <span className="pill amber" style={{ marginLeft: 'auto' }}>
+            <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
           </div>
@@ -219,7 +224,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const totalsLabels = [...grid.months].reverse();
   const threeMonths = (
     <>
-      <KzCard title={isRange(month) ? 'Channels · month by month' : 'Channels · last three months'} sub={`${sourceLine} · users coloured against the month before`}>
+      <KzCard title={isRange(month) ? 'Channels · month by month' : 'Channels · last three months'} sub={<><KzFor admin={`${sourceLine} · `} />users coloured against the month before</>}>
         <KzChannelGrid grid={grid} />
         <KzToneLegend />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>

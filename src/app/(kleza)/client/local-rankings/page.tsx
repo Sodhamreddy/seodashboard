@@ -5,6 +5,7 @@ import { KzScreen, type DataNote } from '@/components/kleza/KzScreen';
 import { serperConfigured } from '@/lib/free-serp';
 import { cityKeywords, citySeries, loadCitySerp } from '@/lib/kleza/city-serp';
 import { clientPeriod, loadClientContext } from '@/lib/kleza/data';
+import { lockedClient } from '@/lib/viewer';
 import { provenance } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { periodQuery } from '@/lib/kleza/period';
@@ -23,6 +24,7 @@ type Search = { month?: string | string[]; compare?: string | string[] };
 export default async function LocalRankingsPage({ searchParams }: { searchParams?: Search }) {
   const period = await clientPeriod(searchParams);
   const ctx = await loadClientContext();
+  const locked = await lockedClient();
   const [imported, citySerp, list] = await Promise.all([loadImported(ctx.domain), loadCitySerp(ctx.domain), cityKeywords(ctx.domain)]);
   const series = citySeries(citySerp, imported.serp);
   const ready = serperConfigured() && list.keywords.length > 0;
@@ -53,7 +55,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         title="Local Rankings"
         subtitle={series ? `${series.rows.length} city searches on Google · ${new Set(series.rows.map((r) => r.location)).size} cities` : 'City keywords on Google search'}
         notes={notes}
-        panels={[<CityRankingsView key="city" series={series} domain={ctx.domain} count={list.keywords.length} ready={ready} reason={reason} />]}
+        panels={[<CityRankingsView key="city" series={series} domain={ctx.domain} count={list.keywords.length} ready={ready} reason={reason} canCheck={!locked} />]}
       />
       <KzAnalystDrawer tab="Local Rankings" query={query} />
     </>

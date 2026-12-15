@@ -16,7 +16,7 @@ export function KzChat({ V }: { V: any }) {
     <>
     {V.cClosed ? (
       <>
-        <button className="fab" onClick={V.cToggle} aria-label="Open the AI analyst">
+        <button className="fab admin-only" onClick={V.cToggle} aria-label="Open the AI analyst">
           <span className="fab-ic">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <rect x="9" y="3" width="6" height="11" rx="3" />

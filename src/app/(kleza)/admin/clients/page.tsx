@@ -7,6 +7,8 @@ import { loadClients } from '@/lib/clients';
 import { fmt, fmtPrev, isLive, type Metric } from '@/lib/kleza/metrics';
 import { periodQuery, resolvePeriod } from '@/lib/kleza/period';
 import { latestByDomain, listReports, reportUrl } from '@/lib/kleza/reports';
+import { listClientLogins } from '@/lib/client-logins';
+import { ClientLogins } from './ClientLogins';
 import { ClientsHeader } from './ClientsHeader';
 import { ClientsTable } from './ClientsTable';
 import { agencyTotal, loadClientRow, type AgencyTotal, type ClientRow, type Connection } from './load';
@@ -407,8 +409,13 @@ export default async function AllClientsPage({ searchParams }: { searchParams?: 
         title="All Clients"
         subtitle={`${month.label} vs ${compare.label} · totals include live data only`}
         notes={notes}
-        views={['Clients', 'Agency metrics', 'Operations']}
-        panels={[clientsPanel, agencyPanel, operationsPanel]}
+        views={['Clients', 'Agency metrics', 'Operations', 'Client logins']}
+        panels={[
+          clientsPanel,
+          agencyPanel,
+          operationsPanel,
+          <ClientLogins key="logins" clients={clients.map((c) => ({ name: c.name, domain: c.domain }))} logins={await listClientLogins()} />,
+        ]}
       />
     </>
   );

@@ -29,8 +29,10 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 function verdict(m: Fig) {
   const c = change(m);
   if (!c) return null;
+  if (c.direction === 'flat') return { ...c, amount: 'no change', arrow: '', word: null };
   const amount = m.of != null && m.value != null && m.prev != null ? String(Math.abs(m.value - m.prev)) : c.text.replace(/^[▲▼]\s*/, '');
-  const arrow = c.direction === 'up' ? '▲' : c.direction === 'down' ? '▼' : '■';
+  // The arrow change() chose: the number's direction, or for a Google position the climb (▲) or slip (▼).
+  const arrow = c.text.startsWith('▼') ? '▼' : '▲';
   const word = c.tone === 'good' ? 'better' : c.tone === 'bad' ? 'worse' : null;
   return { ...c, amount, arrow, word };
 }
@@ -93,7 +95,7 @@ export function Tile({ fig, prevLabel, bars = true, help = true }: { fig: Fig; p
         {v ? (
           <>
             <span className={`vr-chip ${v.tone}`}>
-              {v.arrow} {v.amount}
+              {v.arrow ? `${v.arrow} ${v.amount}` : v.amount}
             </span>
             {v.word && <span className={`vr-word ${v.tone}`}>{v.word}</span>}
           </>
@@ -160,7 +162,7 @@ export function BarList({
 }
 
 /** One plain sentence on what a figure did and whether that is good. */
-export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat' } | null {
+export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat'; arrow?: string } | null {
   const v = verdict(fig);
   if (!v || fig.prev == null) return null;
   const name = capital(inSentence(fig.label));
@@ -170,7 +172,7 @@ export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat
     // "On page 1: 84 of 120 searches, down from 86. Worth watching."
     const where = v.direction === 'flat' ? 'the same as before' : `${v.direction === 'up' ? 'up' : 'down'} from ${before}`;
     const note = v.tone === 'good' ? ' Good news.' : v.tone === 'bad' ? ' Worth watching.' : '';
-    return { text: `${fig.label}: ${now} of ${fig.of} searches, ${where}.${note}`, tone: v.direction === 'flat' ? 'flat' : v.tone };
+    return { text: `${fig.label}: ${now} of ${fig.of} searches, ${where}.${note}`, tone: v.direction === 'flat' ? 'flat' : v.tone, arrow: v.arrow || undefined };
   }
   if (v.direction === 'flat') return { text: `${name} stayed the same at ${now}.`, tone: 'flat' };
   const moved = v.direction === 'up' ? 'went up' : 'went down';
@@ -185,7 +187,7 @@ export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat
           : ' Worth watching.'
         : ' This follows the budget.';
   const amount = v.amount === 'new' ? '' : ` (${v.amount})`;
-  return { text: `${name} ${moved} from ${before} to ${now}${amount}.${tail}`, tone: v.tone };
+  return { text: `${name} ${moved} from ${before} to ${now}${amount}.${tail}`, tone: v.tone, arrow: v.arrow || undefined };
 }
 
 /** "What this means": the sentences for a page's figures, good news first. */
@@ -202,7 +204,7 @@ export function Means({ figs, extra = [], max = 5 }: { figs: Fig[]; extra?: stri
       {lines.map((s) => (
         <li key={s.text} className={s.tone}>
           <span className="vr-dot" aria-hidden="true">
-            {s.tone === 'good' ? '▲' : s.tone === 'bad' ? '▼' : '•'}
+            {s.arrow ?? '•'}
           </span>
           {s.text}
         </li>
@@ -236,7 +238,7 @@ export function MoreFigures({ figs, prevLabel }: { figs: Fig[]; prevLabel: strin
             <div className="vr-mc">
               {v ? (
                 <span className={`vr-chip ${v.tone}`}>
-                  {v.arrow} {v.amount}
+                  {v.arrow ? `${v.arrow} ${v.amount}` : v.amount}
                 </span>
               ) : null}
               {f.prev != null && (
@@ -273,7 +275,7 @@ export function MiniStat({ fig, prevLabel }: { fig: Fig; prevLabel: string }) {
         {formatValue(fig.value, fig.format)}
         {v && (
           <span className={`vr-chip ${v.tone}`}>
-            {v.arrow} {v.amount}
+            {v.arrow ? `${v.arrow} ${v.amount}` : v.amount}
           </span>
         )}
       </div>
@@ -295,7 +297,7 @@ const posTone = (p: number | null) => (p == null ? 'p-none' : p <= 3 ? 'p-top' :
 function posMove(now: number | null, before: number | null | undefined, format: 'int' | 'dec') {
   if (before === undefined || (now == null && before == null)) return null;
   if (before == null) return { text: 'new', tone: 'good' };
-  if (now == null) return { text: 'lost', tone: 'bad' };
+  if (now == null) return { text: '—', tone: 'bad' };
   const d = Math.round((now - before) * 10) / 10;
   if (d === 0) return null;
   const amount = format === 'int' ? String(Math.abs(d)) : Math.abs(d).toFixed(1);

@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { KzAnalystDrawer } from '@/components/kleza/KzAnalyst';
-import { KzCard, KzKpi, KzNotConnected } from '@/components/kleza/KzBlocks';
+import { KzCard, KzFor, KzKpi, KzNotConnected } from '@/components/kleza/KzBlocks';
 import { KzHBars, KzLineChart } from '@/components/kleza/KzCharts';
 import { KzClientBar } from '@/components/kleza/KzClientBar';
 import { KzAskButton, KzChipCard, KzScreen, type DataNote } from '@/components/kleza/KzScreen';
@@ -51,9 +51,9 @@ function PlatformStrip({ engines }: { engines: EngineState[] }) {
             ) : (
               <>
                 <span className="k-n" style={{ color: '#94A3B8', fontSize: 16 }}>
-                  {engine.state === 'no-run' ? 'No run yet' : 'Not connected'}
+                  {engine.state === 'no-run' ? 'No run yet' : <KzFor admin="Not connected" client="Not tracked" />}
                 </span>
-                <span className="pill gray">{engine.state === 'no-adapter' ? 'Coming later' : engine.state === 'no-run' ? 'Ready' : 'Setup needed'}</span>
+                <span className="pill gray admin-only">{engine.state === 'no-adapter' ? 'Coming later' : engine.state === 'no-run' ? 'Ready' : 'Setup needed'}</span>
               </>
             )}
           </div>
@@ -283,7 +283,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
           <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
         </svg>
         AI visibility in brief
-        <span className="pill amber" style={{ marginLeft: 'auto' }}>
+        <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
           Auto draft
         </span>
       </div>
@@ -311,7 +311,8 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
           <div className="ins-k">Next actions</div>
           <ul className="ins-l">
             {actions.map((line) => (
-              <li key={line}>
+              // Steps in the admin's own tools (re-running, connecting) are not shown to a client login.
+              <li key={line} className={/AI Checks|^Connect |^Run a ranking-keyword check/.test(line) ? 'admin-only' : undefined}>
                 <span className="dotb" />
                 <span>{line}</span>
               </li>
@@ -339,7 +340,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
   const latest = (
     <>
       {stale && (
-        <div className="dq" style={{ background: '#FEF2F2', borderColor: '#FCA5A5', padding: '10px 16px' }}>
+        <div className="dq admin-only" style={{ background: '#FEF2F2', borderColor: '#FCA5A5', padding: '10px 16px' }}>
           <div className="dq-h" style={{ color: '#7F1D1D' }}>
             Outdated · the latest check was {fmtDay(run.at)}, {age} days ago. Re-run it from <Link href="/ai-overview">AI Checks</Link> before
             reporting it as current.
@@ -360,7 +361,7 @@ export default async function AiVisibilityPage({ searchParams }: { searchParams?
         title={`${MODE_LABEL[mode]} · latest ${primary.label} answers`}
         sub={`${fmtDay(run.at)} · ${run.model} · answers use Google Search`}
         right={
-          <Link className="btn sm" href="/ai-overview">
+          <Link className="btn sm admin-only" href="/ai-overview">
             Run a new check
           </Link>
         }

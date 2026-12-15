@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { loadClientContext } from '@/lib/kleza/data';
 import { PdfUnavailable, renderPdf } from '@/lib/kleza/pdf';
 import { resolvePeriod } from '@/lib/kleza/period';
+import { clientSessionEnded } from '@/lib/viewer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,6 +15,7 @@ export const maxDuration = 300;
  * URL the way the browser's own "Save as PDF" does.
  */
 export async function GET(request: Request) {
+  if (await clientSessionEnded()) return NextResponse.json({ error: 'Please sign in again.' }, { status: 401 });
   const url = new URL(request.url);
   const params = new URLSearchParams();
   for (const key of ['client', 'month', 'compare', 'sections']) {
