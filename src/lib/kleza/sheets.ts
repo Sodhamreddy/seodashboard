@@ -27,7 +27,7 @@ export const newestFirst = (period: Period): Month[] => [...period.trail].revers
 /** The workbook's channel rows, in its order. */
 export const SHEET_CHANNELS = ['Direct', 'Social', 'Paid Traffic', 'Organic Search', 'AI Assistant'];
 /** GA4 channels the workbook has no row for (Referral, Email, Unassigned…). */
-export const OTHER_CHANNELS = 'Referral & other';
+export const OTHER_CHANNELS = 'Referral & Other';
 
 /** The workbook row a GA4 default channel belongs to. */
 export function sheetChannelOf(channel: string): string {

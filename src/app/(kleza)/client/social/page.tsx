@@ -134,12 +134,12 @@ export default async function SocialPage({
               : []),
           ]}
         />
-        <aside className="ins" aria-label={month.months.length > 1 ? 'The period on social' : 'This month on social'}>
+        <aside className="ins" aria-label={month.months.length > 1 ? 'The period in brief' : 'This month in brief'}>
           <div className="ins-h">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
-            {month.months.length > 1 ? 'The period on social' : 'This month on social'}
+            {month.months.length > 1 ? 'The period in brief' : 'This month in brief'}
             <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
@@ -255,7 +255,7 @@ export default async function SocialPage({
           { source: 'Social', text: `Read live from Facebook Page ${page.id}.` },
           {
             source: 'Metrics',
-            text: 'Facebook Page reach is no longer offered by Meta; views and engagements are. A post’s reach is its viewers, and E.Rate is engagements ÷ reach (÷ impressions, Meta’s views, on Instagram). Instagram reach is unique accounts for the month.',
+            text: 'Facebook Page reach is no longer offered by Meta; views and engagements are. A post’s reach is its viewers, and engagement rate is engagements ÷ reach (÷ impressions, Meta’s views, on Instagram). Instagram reach is unique accounts for the month.',
           },
           { source: 'Boosted posts', text: 'From Meta Ads: every ad account the Meta connection can read, ads that ran this client’s Page or Instagram posts in the month.' },
           ...(monthImported

@@ -160,8 +160,8 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
                     {label}
                   </th>
                 ))}
-                <th className="num">Calls MoM</th>
-                <th className="num">Visits MoM</th>
+                <th className="num">Calls change</th>
+                <th className="num">Visits change</th>
                 <th>Source</th>
               </tr>
             </thead>

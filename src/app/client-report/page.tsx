@@ -14,6 +14,7 @@ import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown
 import { citySeries, loadCitySerp, type CityHistory } from '@/lib/kleza/city-serp';
 import { isRange, periodQuery, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { clientSessionEnded, lockedClient } from '@/lib/viewer';
+import { keywordLabel } from '@/lib/kleza/position';
 import { redirect } from 'next/navigation';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
@@ -331,7 +332,7 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
               prevLabel={before >= 0 ? dayOf(before) : undefined}
               rows={keywords.map((k) => {
                 const rows = series.rows.filter((r) => r.keyword === k);
-                return { label: k, value: rows.filter((r) => pageOne(r.positions[at] ?? null)).length, prev: before >= 0 ? rows.filter((r) => pageOne(r.positions[before] ?? null)).length : null };
+                return { label: keywordLabel(k), value: rows.filter((r) => pageOne(r.positions[at] ?? null)).length, prev: before >= 0 ? rows.filter((r) => pageOne(r.positions[before] ?? null)).length : null };
               })}
             />
           ),
@@ -342,7 +343,7 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
             title="Every keyword, city by city"
             sub={`Google position in each city · ${dayOf(at)}, ${source(at)}${before >= 0 ? ` · ▲ ▼ change since ${dayOf(before)}` : ''}`}
             format="int"
-            rows={series.rows.map((r) => ({ location: r.location, keyword: r.keyword, now: r.positions[at] ?? null, before: before >= 0 ? r.positions[before] ?? null : undefined }))}
+            rows={series.rows.map((r) => ({ location: r.location, keyword: keywordLabel(r.keyword), now: r.positions[at] ?? null, before: before >= 0 ? r.positions[before] ?? null : undefined }))}
           />
         ),
       };

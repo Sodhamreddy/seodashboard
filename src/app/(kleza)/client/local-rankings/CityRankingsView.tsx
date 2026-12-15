@@ -12,7 +12,7 @@
 import { useMemo, useState } from 'react';
 import { KzCard, KzHelp } from '@/components/kleza/KzBlocks';
 import type { CityHistory } from '@/lib/kleza/city-serp';
-import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
+import { keywordLabel as kwLabel, pageSpot, pageSpotLong } from '@/lib/kleza/position';
 import { CheckNowButton } from './CheckNowButton';
 
 type Band = { key: string; label: string; test: (p: number | null) => boolean; explain: string };
@@ -255,7 +255,7 @@ export function CityRankingsView({
             <div className="chip-row" style={{ marginBottom: 12 }} role="group" aria-label="Keyword">
               {view.keywords.map((k) => (
                 <button key={k} type="button" className={`chip-b${k === keyword ? ' on' : ''}`} onClick={() => setKw(k)}>
-                  {k}
+                  {kwLabel(k)}
                 </button>
               ))}
             </div>
@@ -322,7 +322,7 @@ export function CityRankingsView({
                     <th>City</th>
                     {view.keywords.map((k) => (
                       <th key={k} className="num">
-                        {k}
+                        {kwLabel(k)}
                       </th>
                     ))}
                   </tr>
@@ -352,12 +352,16 @@ export function CityRankingsView({
           ))}
         </div>
         )}
-        <p className="sh-legend">
-          <span className="lr-pos p-top">1–3</span> top 3 <span className="lr-pos p-page1">4–10</span> rest of page 1 <span className="lr-pos p-far">11–30</span> pages 2–3{' '}
-          <span className="lr-pos p-none">—</span> not in the first 30 ·{' '}
+        <p className="sh-legend lr-key">
+          <span><span className="lr-pos p-top">1–3</span> Top 3</span>
+          <span><span className="lr-pos p-page1">4–10</span> Rest of page 1</span>
+          <span><span className="lr-pos p-far">11–30</span> Pages 2–3</span>
+          <span><span className="lr-pos p-none">—</span> Not in the first 30</span>
+        </p>
+        <p className="sh-legend" style={{ marginTop: 4 }}>
           {showMonths
-            ? `each column is that month’s Google position for “${keyword}” · ▲ climbed, ▼ slipped from ${firstMonth} to ${lastMonth}`
-            : 'hover a number for the page that ranks'}
+            ? `Each column is that month’s Google position for “${kwLabel(keyword)}”. ▲ climbed, ▼ slipped from ${firstMonth} to ${lastMonth}.`
+            : 'Hover a number for the page that ranks.'}
         </p>
       </KzCard>
 
@@ -376,7 +380,7 @@ export function CityRankingsView({
               {view.perKeyword.map((k) => (
                 <tr key={k.keyword}>
                   <td>
-                    <b>{k.keyword}</b>
+                    <b>{kwLabel(k.keyword)}</b>
                   </td>
                   <td className="num">
                     {k.top3} of {k.cities} cities

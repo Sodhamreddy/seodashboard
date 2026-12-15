@@ -9,6 +9,9 @@ export function ordinal(n: number) {
   return `${n}${suffix}`;
 }
 
+/** A keyword as the screens print it: a capital first letter only ("Senior In home care" → "Senior in home care"). */
+export const keywordLabel = (keyword: string) => keyword.charAt(0).toUpperCase() + keyword.slice(1).toLowerCase();
+
 export function pageSpot(position: number | null | undefined): string | null {
   if (position == null || !Number.isFinite(position) || position < 1) return null;
   const p = Math.round(position);

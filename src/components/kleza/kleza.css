@@ -890,3 +890,5 @@
 .kz .app .empty p {font-size:14px}
 .kz .app .fab {font-size:14px}
 .kz .app .lr-explain, .kz .app .muted {line-height:1.55}
+.kz .chart-cap {font-size:13px;font-weight:600;color:#334155;margin:0 0 8px}
+.kz .lr-key {display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}

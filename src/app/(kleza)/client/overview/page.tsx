@@ -30,15 +30,18 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   chips.push('Traffic');
   panels.push(
     data.trend ? (
+      <>
+        <div className="chart-cap">Website visitors: all of them, those from Google search and those from paid ads</div>
       <KzLineChart
-        label="Website users: all, from Google search and from paid ads"
+        label="Website visitors: all, from Google search and from paid ads"
         labels={data.trend.labels}
         series={[
-          { name: 'All website users', values: data.trend.users },
+          { name: 'All website visitors', values: data.trend.users },
           { name: 'From Google search', values: data.trend.organic },
           { name: 'From paid ads', values: data.trend.paid },
         ]}
       />
+      </>
     ) : (
       <KzNotConnected title="Google Analytics is not connected">{data.traffic.note}</KzNotConnected>
     ),
@@ -47,14 +50,18 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   chips.push('Channels');
   panels.push(
     data.channels.length ? (
+      <>
+        {/* What the bars count, said above them: website visitors (people), by where they came from. */}
+        <div className="chart-cap">Website visitors by channel: where the people who visited the website came from</div>
       <KzBarChart
-        label="Website users by channel"
+        label="Website visitors by channel"
         categories={data.channels.slice(0, 5).map((c) => c.channel)}
         series={[
           { name: compare.label, values: data.channels.slice(0, 5).map((c) => c.prev) },
           { name: month.label, values: data.channels.slice(0, 5).map((c) => c.cur) },
         ]}
       />
+      </>
     ) : (
       <KzNotConnected title="No channel data">{data.traffic.note || `Google Analytics has no sessions for ${month.label}.`}</KzNotConnected>
     ),
@@ -245,13 +252,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
         <div className="gl">
           <div className="gl-h" style={{ color: '#1E40AF' }}>
             <span className="dotb" />
-            Top channels by website users
+            Top channels by visitors
           </div>
           <ul className="ins-l">
             {data.channels.length ? (
               data.channels.slice(0, 4).map((c) => (
                 <li key={c.channel}>
-                  {c.channel} — {c.cur.toLocaleString('en-US')} users
+                  {c.channel} — {c.cur.toLocaleString('en-US')} visitors
                   {c.prev != null ? ` (was ${c.prev.toLocaleString('en-US')})` : ''}
                 </li>
               ))

@@ -283,7 +283,7 @@ export function PostsTable({
             <option value="date">Sort: Date of post</option>
             <option value="newest">Sort: Newest</option>
             <option value="engagement">Sort: Engagements</option>
-            <option value="rate">Sort: E.Rate</option>
+            <option value="rate">Sort: engagement rate</option>
           </select>
         </div>
       </div>
@@ -330,7 +330,7 @@ export function PostsTable({
                   <th>Month</th>
                   <th className="num">{measure}</th>
                   <th className="num">Engagements</th>
-                  <th className="num">E.Rate</th>
+                  <th className="num">Eng. rate</th>
                   <th className="num">Followers</th>
                 </tr>
               </thead>
@@ -375,7 +375,7 @@ export function PostsTable({
               {isFb && <th className="num">Shares</th>}
               {isFb && <th className="num">Clicks</th>}
               <th className="num">Engagements</th>
-              <th className="num">E.Rate</th>
+              <th className="num">Eng. rate</th>
             </tr>
           </thead>
           <tbody>
@@ -423,8 +423,8 @@ export function PostsTable({
       </div>
       <p className="foot-note" style={{ margin: '8px 0 0' }}>
         {isFb
-          ? 'Reach is each post’s viewers (Meta’s measure for reach since it retired the old one). Engagements are reactions, comments, shares and clicks. E.Rate = engagements ÷ reach.'
-          : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. E.Rate = engagements ÷ impressions.'}{' '}
+          ? 'Reach is each post’s viewers (Meta’s measure for reach since it retired the old one). Engagements are reactions, comments, shares and clicks. Eng. rate = engagements ÷ reach.'
+          : 'Impressions are each post’s views (Meta’s name for impressions now). Engagements are likes, comments, shares and saves. Eng. rate = engagements ÷ impressions.'}{' '}
         <span className="admin-only">
           Post categories are the imported workbook’s where it has the month, else picked by AI from the post’s text (marked AI); ✎ changes one.
         </span>{' '}

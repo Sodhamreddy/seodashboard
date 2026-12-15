@@ -183,12 +183,12 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
           </p>
         </KzCard>
 
-        <aside className="ins" aria-label="AI insight">
+        <aside className="ins" aria-label="This month in brief">
           <div className="ins-h">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />
             </svg>
-            AI insight
+            {month.months.length > 1 ? 'The period in brief' : 'This month in brief'}
             <span className="pill amber admin-only" style={{ marginLeft: 'auto' }}>
               Auto draft
             </span>
@@ -434,7 +434,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   } else {
     notes.push({
       source: 'Channels',
-      text: 'GA4’s default channels in the workbook’s rows: Social = Organic + Paid Social; Paid Traffic = Paid Search, Cross-network, Display and other paid; Organic Search = Organic Search, Video and Shopping; Referral, Email and Unassigned under “Referral & other”.',
+      text: 'GA4’s default channels in the workbook’s rows: Social = Organic + Paid Social; Paid Traffic = Paid Search, Cross-network, Display and other paid; Organic Search = Organic Search, Video and Shopping; Referral, Email and Unassigned under “Referral & Other”.',
     });
     if (imported.analytics[month.key]?.length) {
       notes.push({ source: 'Source', text: `GA4 live. The imported workbook also has ${month.label}; live figures come first, so it is not used.` });

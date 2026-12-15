@@ -203,7 +203,7 @@ export function KzCampaignMonths({ tables }: { tables: CampaignMonthTable[] }) {
                 ))
               )}
               <tr className="total">
-                <td colSpan={3}>Total: Campaigns</td>
+                <td colSpan={3}>Total</td>
                 <td className="num">{int(total.impressions)}</td>
                 <td className="num">{int(total.clicks)}</td>
                 <td className="num">{total.views ? int(total.views) : '—'}</td>
