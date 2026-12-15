@@ -95,7 +95,8 @@ class MetaError extends Error {}
 
 async function graph<T>(path: string, token: string): Promise<T> {
   const url = `${ROOT}${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`;
-  const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
+  // Never kept by Next's fetch cache: old figures would be served for a year.
+  const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(20_000) });
   const body = (await response.json().catch(() => ({}))) as { error?: { message?: string } } & T;
   if (!response.ok || body.error) throw new MetaError(body.error?.message ?? `Meta API ${response.status}`);
   return body;

@@ -15,6 +15,8 @@ export type Fig = Pick<Metric, 'key' | 'label' | 'value' | 'prev' | 'format' | '
   help?: string;
   /** A count with nothing to compare against (keywords that climbed). */
   noCompare?: boolean;
+  /** A count out of this many ("51 of 120"): its change is said in searches, not per cent. */
+  of?: number;
 };
 
 export const shown = (m: Fig | null | undefined): m is Fig => m != null && m.value != null;
@@ -27,7 +29,7 @@ const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 function verdict(m: Fig) {
   const c = change(m);
   if (!c) return null;
-  const amount = c.text.replace(/^[▲▼]\s*/, '');
+  const amount = m.of != null && m.value != null && m.prev != null ? String(Math.abs(m.value - m.prev)) : c.text.replace(/^[▲▼]\s*/, '');
   const arrow = c.direction === 'up' ? '▲' : c.direction === 'down' ? '▼' : '■';
   const word = c.tone === 'good' ? 'better' : c.tone === 'bad' ? 'worse' : null;
   return { ...c, amount, arrow, word };
@@ -83,7 +85,10 @@ export function Tile({ fig, prevLabel, bars = true, help = true }: { fig: Fig; p
   return (
     <div className={`vr-tile ${v ? `t-${v.tone}` : ''}`}>
       <div className="vr-tl">{fig.label}</div>
-      <div className="vr-tv">{formatValue(fig.value, fig.format)}</div>
+      <div className="vr-tv">
+        {formatValue(fig.value, fig.format)}
+        {fig.of != null && <span className="vr-of"> of {fig.of}</span>}
+      </div>
       <div className="vr-tc">
         {v ? (
           <>
@@ -161,6 +166,12 @@ export function sentence(fig: Fig): { text: string; tone: 'good' | 'bad' | 'flat
   const name = capital(inSentence(fig.label));
   const now = formatValue(fig.value, fig.format);
   const before = formatValue(fig.prev, fig.format);
+  if (fig.of != null) {
+    // "On page 1: 84 of 120 searches, down from 86. Worth watching."
+    const where = v.direction === 'flat' ? 'the same as before' : `${v.direction === 'up' ? 'up' : 'down'} from ${before}`;
+    const note = v.tone === 'good' ? ' Good news.' : v.tone === 'bad' ? ' Worth watching.' : '';
+    return { text: `${fig.label}: ${now} of ${fig.of} searches, ${where}.${note}`, tone: v.direction === 'flat' ? 'flat' : v.tone };
+  }
   if (v.direction === 'flat') return { text: `${name} stayed the same at ${now}.`, tone: 'flat' };
   const moved = v.direction === 'up' ? 'went up' : 'went down';
   const tail =

@@ -28,6 +28,8 @@ async function sendDue(id: string, origin: string) {
   try {
     const cookie = `${SESSION_COOKIE}=${await createSessionToken('report-scheduler')}`;
     const response = await fetch(`${base(origin)}/api/kleza/reports/${encodeURIComponent(id)}/schedule/run`, {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'POST',
       headers: { cookie },
       signal: AbortSignal.timeout(300_000),

@@ -144,6 +144,8 @@ export function classify(status: number, body: string): GmbFailure {
 
 export async function apiGet(url: string, accessToken: string) {
   const response = await fetch(url, {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(20_000),
   });
@@ -377,6 +379,8 @@ export async function replyToGmbReview(
 
   try {
     const response = await fetch(`${REVIEWS_ROOT}/${reviewName}/reply`, {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'PUT',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
       body: JSON.stringify({ comment: trimmed }),

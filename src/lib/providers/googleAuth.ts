@@ -170,6 +170,8 @@ export async function getGoogleAccessToken(): Promise<string | null> {
   if (!clientId || !clientSecret) return null;
 
   const response = await fetch('https://oauth2.googleapis.com/token', {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -206,6 +208,8 @@ export function resetTokenCache() {
 export async function fetchGoogleEmail(accessToken: string): Promise<string> {
   try {
     const response = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       headers: { authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(10_000),
     });

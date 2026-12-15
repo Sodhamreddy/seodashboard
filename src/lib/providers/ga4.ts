@@ -105,6 +105,8 @@ function classify(status: number, body: string): Ga4Failure {
 
 async function adminGet(path: string, accessToken: string) {
   const response = await fetch(`${ADMIN_ROOT}${path}`, {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(20_000),
   });
@@ -367,6 +369,8 @@ async function runReport(
   timeoutMs = 25_000,
 ): Promise<RunReportRow[]> {
   const response = await fetch(`${DATA_ROOT}/properties/${propertyId}:runReport`, {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     method: 'POST',
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
     body: JSON.stringify(body),

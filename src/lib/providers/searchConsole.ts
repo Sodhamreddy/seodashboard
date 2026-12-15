@@ -46,6 +46,8 @@ export async function listProperties(): Promise<{ siteUrl: string; permissionLev
 
   return cached('sites', async () => {
     const response = await fetch(`${API_ROOT}/sites`, {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       headers: { authorization: `Bearer ${accessToken}` },
       signal: AbortSignal.timeout(15_000),
     });
@@ -101,6 +103,8 @@ export async function searchAnalytics(
   const response = await fetch(
     `${API_ROOT}/sites/${encodeURIComponent(siteUrl)}/searchAnalytics/query`,
     {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),

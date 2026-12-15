@@ -43,6 +43,8 @@ async function getAccessToken(): Promise<string> {
   }
 
   const response = await fetch('https://oauth2.googleapis.com/token', {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
@@ -116,6 +118,8 @@ export async function runGaql(customerId: string, query: string): Promise<GaqlRo
   const response = await fetch(
     `https://googleads.googleapis.com/${GOOGLE_ADS_API_VERSION}/customers/${customerId}/googleAds:searchStream`,
     {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'POST',
       headers,
       body: JSON.stringify({ query }),

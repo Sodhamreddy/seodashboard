@@ -176,6 +176,8 @@ export type GeminiAnswer = {
  */
 export async function askGeminiGrounded(prompt: string, apiKey: string): Promise<GeminiAnswer> {
   const response = await fetch(`${API_ROOT}/${geminiModel()}:generateContent?key=${apiKey}`, {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     signal: AbortSignal.timeout(45_000),

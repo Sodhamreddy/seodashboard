@@ -51,6 +51,7 @@
 .kz .vr-tile.t-flat {border-top-color:#94A3B8}
 .kz .vr-tl {font-size:13px;font-weight:700;color:#475569}
 .kz .vr-tv {font-size:30px;font-weight:800;line-height:1.1;color:#061A31;letter-spacing:-.02em}
+.kz .vr-of {font-size:15px;font-weight:600;color:#64748B;letter-spacing:0}
 .kz .vr-tc {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .kz .vr-chip {display:inline-flex;align-items:center;gap:3px;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .kz .vr-chip.good {background:#DCFCE7;color:#15803D}

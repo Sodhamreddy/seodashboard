@@ -42,6 +42,8 @@ export async function GET(request: Request) {
 
   try {
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({

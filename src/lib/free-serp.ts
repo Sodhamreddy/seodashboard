@@ -97,6 +97,8 @@ export async function checkGoogleRank(
     if (options.location?.trim()) payload.location = options.location.trim();
 
     const response = await fetch(ENDPOINT, {
+      // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+      cache: 'no-store',
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'content-type': 'application/json' },
       signal: AbortSignal.timeout(TIMEOUT_MS),

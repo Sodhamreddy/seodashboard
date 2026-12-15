@@ -36,6 +36,8 @@ export class GeminiAnalystError extends Error {
 /** One generateContent call; also used to name post categories (post-category-ai.ts). */
 export async function generate(body: Record<string, unknown>): Promise<Content> {
   const response = await fetch(`${API_ROOT}/${geminiModel()}:generateContent`, {
+    // Never kept by Next's fetch cache: an old token or old figures would be served for a year.
+    cache: 'no-store',
     method: 'POST',
     // Header rather than ?key=, so the key never sits in a URL or a log line.
     headers: { 'content-type': 'application/json', 'x-goog-api-key': engineKey('gemini') },
