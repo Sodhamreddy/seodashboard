@@ -14,7 +14,7 @@ import { monthSpan } from '@/components/kleza/KzSheets';
 import { fromNote, gbpGap, gbpMetrics, gbpSum, monthKeys } from '@/lib/kleza/imported-metrics';
 import type { ImportedView } from '@/lib/kleza/imports';
 import { change } from '@/lib/kleza/metrics';
-import { lastMonthOf, listLabel, monthOf, spanLabel, type Period } from '@/lib/kleza/period';
+import { lastMonthOf, listLabel, monthOf, chartLabel, type Period } from '@/lib/kleza/period';
 import type { GbpMonth } from '@/lib/kleza/workbook';
 
 const n = (value: number | null | undefined) => (value == null ? '—' : Math.round(value).toLocaleString('en-US'));
@@ -76,7 +76,7 @@ export function ImportedGbp({ view, period, domain }: { view: ImportedView; peri
 
       <div className="split">
         {/* Every month of the period, so a range shows its empty months rather than looking shorter. */}
-        <KzCard title="Monthly trend" sub={ref?.partial ? `${spanLabel(period.trail)} · figures for ${ref.partial.months} only` : spanLabel(period.trail)}>
+        <KzCard title="Monthly trend" sub={ref?.partial ? `${chartLabel(period)} · figures for ${ref.partial.months} only` : chartLabel(period)}>
           <KzBarChart
             keep="column"
             label="Phone calls and website visits by month"

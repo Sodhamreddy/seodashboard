@@ -8,7 +8,7 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildAnalyst } from '@/lib/kleza/analyst';
 import { clientPeriod, loadOverview } from '@/lib/kleza/data';
 import { fmt, isLive, type Metric } from '@/lib/kleza/metrics';
-import { periodQuery, spanLabel } from '@/lib/kleza/period';
+import { periodQuery, chartLabel } from '@/lib/kleza/period';
 import { platformMonths, type PlatformFigures } from '@/lib/kleza/sheets';
 
 export const metadata: Metadata = { title: 'Overview · Kleza Reports' };
@@ -31,11 +31,12 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   panels.push(
     data.trend ? (
       <KzLineChart
-        label="Organic vs paid sessions"
+        label="Website users: all, from Google search and from paid ads"
         labels={data.trend.labels}
         series={[
-          { name: 'Organic Search sessions', values: data.trend.organic },
-          { name: 'Paid sessions', values: data.trend.paid },
+          { name: 'All website users', values: data.trend.users },
+          { name: 'From Google search', values: data.trend.organic },
+          { name: 'From paid ads', values: data.trend.paid },
         ]}
       />
     ) : (
@@ -47,7 +48,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
   panels.push(
     data.channels.length ? (
       <KzBarChart
-        label="Sessions by channel"
+        label="Website users by channel"
         categories={data.channels.slice(0, 5).map((c) => c.channel)}
         series={[
           { name: compare.label, values: data.channels.slice(0, 5).map((c) => c.prev) },
@@ -79,8 +80,27 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
 
   chips.push('Rankings');
   const runs = data.positions.trend.slice(-8);
+  const bands = data.cityBands?.now ? data.cityBands : null;
+  const scanDay = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   panels.push(
-    data.positions.status !== 'live' ? (
+    bands?.now ? (
+      <>
+        {/* The city keywords as counts: how many of the searches find the site, at each month's latest Google check. */}
+        <KzBarChart
+          label="City searches that find the website"
+          categories={['In the top 3', 'On page 1', 'In the first 30']}
+          series={[
+            ...(bands.before && bands.before.scan !== bands.now.scan
+              ? [{ name: `${scanDay(bands.before.scan)} check`, values: [bands.before.top3, bands.before.page1, bands.before.top30] }]
+              : []),
+            { name: `${scanDay(bands.now.scan)} check`, values: [bands.now.top3, bands.now.page1, bands.now.top30] },
+          ]}
+        />
+        <p className="foot-note" style={{ margin: '10px 0 0' }}>
+          Out of {bands.now.total} city searches on Google (keyword in each city). Higher is better. Every city is on Local Rankings.
+        </p>
+      </>
+    ) : data.positions.status !== 'live' ? (
       <KzNotConnected title="No rankings yet" action={{ href: '/client/local-rankings', label: 'Open rankings' }}>
         {data.positions.note}
       </KzNotConnected>
@@ -169,7 +189,7 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
       <KzKpiStrip metrics={data.kpis} compareShort={compare.short} />
 
       <div className="split">
-        <KzChipCard title="Performance trend" sub={spanLabel(period.trail)} chips={chips} panels={panels} />
+        <KzChipCard title="Performance trend" sub={chartLabel(period)} chips={chips} panels={panels} />
 
         <aside className="ins" aria-label={month.months.length > 1 ? 'The period in brief' : 'This month in brief'}>
           <div className="ins-h">
@@ -225,13 +245,13 @@ export default async function OverviewPage({ searchParams }: { searchParams?: Se
         <div className="gl">
           <div className="gl-h" style={{ color: '#1E40AF' }}>
             <span className="dotb" />
-            Top channels by sessions
+            Top channels by website users
           </div>
           <ul className="ins-l">
             {data.channels.length ? (
               data.channels.slice(0, 4).map((c) => (
                 <li key={c.channel}>
-                  {c.channel} — {c.cur.toLocaleString('en-US')} sessions
+                  {c.channel} — {c.cur.toLocaleString('en-US')} users
                   {c.prev != null ? ` (was ${c.prev.toLocaleString('en-US')})` : ''}
                 </li>
               ))

@@ -312,7 +312,7 @@ export function cityPageOneMetric(series: CityHistory | null, upTo?: string): Me
   const s = series ? citySerpSummary(series, upTo) : null;
   if (!series || !s) return null;
   const label = (i: number) =>
-    `${new Date(`${series.scans[i]}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}${series.origin[i] === 'workbook' ? ' (workbook)' : ''}`;
+    new Date(`${series.scans[i]}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const counts = series.scans.slice(0, s.latest + 1).map((_, i) => series.rows.filter((r) => r.positions[i] != null && r.positions[i]! <= 10).length);
   return {
     key: 'serpTop10',
@@ -327,6 +327,18 @@ export function cityPageOneMetric(series: CityHistory | null, upTo?: string): Me
     better: 'up',
     ...(s.prev >= 0 ? { prevLabel: label(s.prev) } : {}),
   };
+}
+
+/**
+ * The latest scan on or before `upTo`, as counts out of every city search:
+ * in the top 3, on page 1, in the first 30. Null when no scan is that old.
+ */
+export function cityBandsAt(series: CityHistory, upTo: string) {
+  const i = series.scans.reduce((found, day, j) => (day <= upTo ? j : found), -1);
+  if (i < 0) return null;
+  const at = series.rows.map((r) => r.positions[i] ?? null);
+  const count = (test: (p: number) => boolean) => at.filter((p) => p != null && test(p)).length;
+  return { scan: series.scans[i], total: series.rows.length, top3: count((p) => p <= 3), page1: count((p) => p <= 10), top30: count((p) => p <= 30) };
 }
 
 /** Positions in bands, for the summary: found at all, first page, top 3, number 1. */

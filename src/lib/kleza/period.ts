@@ -38,8 +38,9 @@ export type Period = {
   month: Month;
   compare: Month;
   /**
-   * The trend lines' points, oldest first: the three months ending at `month`,
-   * or every month of a range.
+   * The months the charts and month-by-month tables show, oldest first: the
+   * comparison month and the month (what the filter says), or every month of
+   * a range. A chart never shows a month the filter did not pick.
    */
   trail: Month[];
   /** Selectable months, most recent first. */
@@ -151,7 +152,7 @@ export function periodOf(month: Month, compare: Month, options: Month[] = monthO
   return {
     month,
     compare,
-    trail: isRange(month) ? month.months.map(single) : [2, 1, 0].map((offset) => single(shiftMonth(month.key, offset))),
+    trail: isRange(month) ? month.months.map(single) : compare.key < month.key ? [single(compare.key), single(month.key)] : [single(month.key)],
     options,
   };
 }
@@ -196,6 +197,11 @@ export function resolvePeriod(
 export function spanLabel(months: Pick<Month, 'months'>[]) {
   if (!months.length) return '';
   return rangeOf(months[0].months[0], lastMonthOf(months[months.length - 1])).label;
+}
+
+/** What a chart covers, as the filter picked it: "Oct · Nov 2026" for a month against another, "Sep – Nov 2026" for a range. */
+export function chartLabel(period: Pick<Period, 'month' | 'trail'>) {
+  return isRange(period.month) ? spanLabel(period.trail) : listLabel(period.trail);
 }
 
 /** "Aug · Sep · Oct 2026", or "Nov 2025 · Dec 2025 · Jan 2026" across a new year. */

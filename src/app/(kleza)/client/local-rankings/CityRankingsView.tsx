@@ -44,6 +44,8 @@ export function CityRankingsView({
   ready,
   reason,
   canCheck = true,
+  upTo,
+  compareTo,
 }: {
   series: CityHistory | null;
   domain: string;
@@ -54,13 +56,20 @@ export function CityRankingsView({
   reason?: string;
   /** False on a client login: the figures only, with no check to run. */
   canCheck?: boolean;
+  /** The filter's month and comparison (their last days): the checks shown first are the latest in each. */
+  upTo?: string;
+  compareTo?: string;
 }) {
   const latest = series ? series.scans.length - 1 : -1;
-  const [picked, setPicked] = useState(latest);
+  const lastBy = (day?: string) => (series && day ? series.scans.reduce((found, d, i) => (d <= day ? i : found), -1) : -1);
+  // Opens on the reporting month's latest check, compared with the comparison month's, as the period filter says.
+  const initial = upTo && lastBy(upTo) >= 0 ? lastBy(upTo) : latest;
+  const [picked, setPicked] = useState(initial);
   const [mode, setMode] = useState<'scan' | 'months'>('months');
   const [kw, setKw] = useState<string | null>(null);
   const at = Math.min(picked, latest);
-  const prev = at - 1;
+  const compareAt = lastBy(compareTo);
+  const prev = at === initial && compareAt >= 0 && compareAt < at ? compareAt : at - 1;
 
   const button = canCheck && <CheckNowButton domain={domain} count={count} disabled={!ready} reason={reason} shownAt={series?.last?.at} />;
 

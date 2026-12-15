@@ -21,7 +21,7 @@ export const dynamic = 'force-dynamic';
 type Search = { month?: string | string[]; compare?: string | string[] };
 
 /** The middle view lays out the trend's months: the last three, or every month of a range. */
-const viewsFor = (month: { months: string[] }) => ['Summary', month.months.length > 1 ? 'By month' : 'Last 3 months', 'GA4 detail'];
+const VIEWS = ['Summary', 'By month', 'GA4 detail'];
 
 /**
  * ga4.ts asks GA4 for up to 25 channels and the top 10 landing pages. A
@@ -101,7 +101,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
           title="Google Analytics"
           subtitle="Website traffic by channel"
           notes={[{ source: 'Google Analytics', text: traffic.note || `No figures for ${month.label}.` }]}
-          views={viewsFor(month)}
+          views={VIEWS}
           panels={[empty, empty, empty]}
         />
         {drawer}
@@ -224,7 +224,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
   const totalsLabels = [...grid.months].reverse();
   const threeMonths = (
     <>
-      <KzCard title={isRange(month) ? 'Channels · month by month' : 'Channels · last three months'} sub={<><KzFor admin={`${sourceLine} · `} />users coloured against the month before</>}>
+      <KzCard title="Channels · month by month" sub={<><KzFor admin={`${sourceLine} · `} />users coloured against the month before</>}>
         <KzChannelGrid grid={grid} />
         <KzToneLegend />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
@@ -471,7 +471,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams?: S
         title="Google Analytics"
         subtitle={`Website traffic by channel · ${month.label}`}
         notes={notes}
-        views={viewsFor(month)}
+        views={VIEWS}
         panels={[summary, threeMonths, detail]}
       />
       {drawer}

@@ -814,3 +814,79 @@
 .kz[data-viewer="client"] .admin-only{display:none !important}
 .kz:not([data-viewer="client"]) .client-only{display:none !important}
 .kz .cl-msg{margin:0;padding:10px 12px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.kz .k-spot {font-size:12px;color:#64748B;margin-top:2px}
+.kz .read-btn {margin-left:10px;vertical-align:middle;border:1px solid #CBD5E1;background:#fff;color:#1E40AF;font:600 12px/1 Mulish,system-ui,sans-serif;padding:5px 10px;border-radius:999px;cursor:pointer}
+.kz .read-btn:hover {background:#EFF6FF;border-color:#93C5FD}
+
+/* ── Calmer type and clearer spacing (Dec 2026) ───────────────────────────
+   One step smaller across the screens, with more room between sections and
+   inside cards, so each block reads on its own. Placed last, so it wins. */
+.kz .app .main {padding:18px 24px 88px;gap:16px}
+.kz .app .grid, .kz .app .split {gap:16px}
+.kz .app .glance, .kz .app .q5 {gap:14px}
+.kz .app .kstrip {gap:12px}
+.kz .app .side .nav {font-size:14px}
+.kz .app .side .brand-n {font-size:15px}
+.kz .app .side .who-n {font-size:13.5px}
+.kz .app .bar {padding:10px 16px}
+.kz .app .bar h1 {font-size:17px}
+.kz .app .bar .c-meta {font-size:13px}
+.kz .app .bar-ctrls select, .kz .app select, .kz .app input[type=text], .kz .app input[type=search] {font-size:14px}
+.kz .app .title-row h2 {font-size:21px}
+.kz .app .title-row p {font-size:13.5px;margin-top:4px}
+.kz .app .seg-b {font-size:13.5px;min-height:34px}
+.kz .app .chip-b {font-size:13px;min-height:30px}
+.kz .app .dq-btn {font-size:13px}
+.kz .app .card {padding:16px 18px}
+.kz .app .card-h {margin-bottom:14px}
+.kz .app .card > .card-h h3 {font-size:15.5px}
+.kz .app .card-sub {font-size:13px;margin-top:4px}
+.kz .app .k {padding:14px 16px;gap:6px}
+.kz .app .k-l {font-size:13px}
+.kz .app .k-n {font-size:26px}
+.kz .app .bd {font-size:12px}
+.kz .app .k-f, .kz .app .k-dir {font-size:12.5px}
+.kz .app .stat b {font-size:21px}
+.kz .app .stat span {font-size:13px}
+.kz .app .ins {padding:16px 18px;gap:10px}
+.kz .app .ins-h {font-size:14.5px}
+.kz .app .ins p {font-size:14px;line-height:1.6}
+.kz .app .ins-l {gap:7px}
+.kz .app .ins-l li {font-size:13.5px;line-height:1.5}
+.kz .app .ins-k {font-size:11.5px;margin-top:4px}
+.kz .app .ai-body p, .kz .app .ai-sec ul {font-size:14px}
+.kz .app .dq-h {font-size:14px}
+.kz .app .dq ul {font-size:13px}
+.kz .app .q, .kz .app .gl {padding:16px 18px}
+.kz .app .q-t {font-size:14.5px}
+.kz .app .q ul {font-size:13.5px}
+.kz .app .gl-h {font-size:13.5px}
+.kz .app .legend {font-size:12.5px}
+.kz .app .fc-y {font-size:12px}
+.kz .app .fc-x, .kz .app .fc-xl {font-size:12.5px}
+.kz .app .fc-v {font-size:11.5px}
+.kz .app .hb {font-size:13.5px}
+.kz .app .foot-note {font-size:12.5px;line-height:1.55}
+.kz .app .tbl {font-size:13.5px}
+.kz .app .tbl th {font-size:12px;padding:9px 12px}
+.kz .app .tbl td {padding:9px 12px}
+.kz .app .tbl th.sh-month {font-size:12.5px}
+.kz .app .chg, .kz .app .pos, .kz .app .sh-change td {font-size:13px}
+.kz .app .pill {font-size:11.5px}
+.kz .app .ct-client b {font-size:14px}
+.kz .app .ct-sub, .kz .app .ct-fig > span, .kz .app .ct-fig .chg {font-size:12.5px}
+.kz .app .sh-ads {font-size:13.5px}
+.kz .app .sh-legend {font-size:12.5px}
+.kz .app .sh-panel {padding:14px 16px}
+.kz .app .sh-panel-h {font-size:14px}
+.kz .app .sh-mini-l {font-size:12.5px}
+.kz .app .sh-mini-n {font-size:19px}
+.kz .app .sh-more > summary {font-size:14px}
+.kz .app .btn {font-size:14px;min-height:36px}
+.kz .app .btn.sm {font-size:13px;min-height:32px}
+.kz .app .fld {font-size:12.5px}
+.kz .app .empty {padding:28px 20px}
+.kz .app .empty h3 {font-size:16px}
+.kz .app .empty p {font-size:14px}
+.kz .app .fab {font-size:14px}
+.kz .app .lr-explain, .kz .app .muted {line-height:1.55}

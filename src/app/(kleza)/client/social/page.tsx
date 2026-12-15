@@ -8,7 +8,7 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext, loadSocial, periodMonths, socialFromWorkbook, socialMetrics, warmOtherClients } from '@/lib/kleza/data';
 import { provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { periodQuery, spanLabel } from '@/lib/kleza/period';
+import { periodQuery, chartLabel } from '@/lib/kleza/period';
 import { aiCategoriesReady, savedCategories } from '@/lib/kleza/post-category-ai';
 import { knownCategories, mergeCategories, postCategories } from '@/lib/kleza/post-categories';
 import { withRanges } from '@/lib/kleza/ranges';
@@ -44,6 +44,8 @@ export default async function SocialPage({
   const hasImport = Object.keys(imported.social).length > 0;
   // Live first: the workbook's platforms only for a month Meta has nothing for.
   const monthImported = socialFromWorkbook(social, imported, month);
+  // A client login is not offered an "All platforms" view with nothing in it for the month.
+  const showAll = hasImport && (!locked || Boolean(imported.social[month.key]?.platforms.length));
   const allPlatforms = <ImportedSocial view={imported} period={period} domain={ctx.domain} />;
   const query = `client=${encodeURIComponent(ctx.domain)}&${periodQuery(period)}`;
 
@@ -106,7 +108,7 @@ export default async function SocialPage({
       <div className="split">
         <KzChipCard
           title="Social trend"
-          sub={spanLabel(period.trail)}
+          sub={chartLabel(period)}
           chips={['Engagements', 'Views', ...(page.instagram ? ['Instagram reach'] : [])]}
           panels={[
             <KzLineChart
@@ -264,8 +266,8 @@ export default async function SocialPage({
             : []),
         ]}
         // The month's report uses the workbook when it covers the month, so open on it.
-        views={monthImported ? ['All platforms', 'Meta summary', 'Meta posts'] : hasImport ? ['Summary', 'Posts', 'All platforms'] : ['Summary', 'Posts']}
-        panels={monthImported ? [allPlatforms, summary, posts] : hasImport ? [summary, posts, allPlatforms] : [summary, posts]}
+        views={monthImported ? ['All platforms', 'Meta summary', 'Meta posts'] : showAll ? ['Summary', 'Posts', 'All platforms'] : ['Summary', 'Posts']}
+        panels={monthImported ? [allPlatforms, summary, posts] : showAll ? [summary, posts, allPlatforms] : [summary, posts]}
       />
       <KzAnalystDrawer tab="Social Media" query={query} />
     </>

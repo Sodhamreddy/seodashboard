@@ -118,6 +118,19 @@ export function KzLineChart({
   /** Overall height in pixels, axis labels included. */
   height?: number;
 }) {
+  // One month against another (what the period filter picks): side-by-side bars read
+  // more plainly than a two-point line, the comparison in grey and the month in blue.
+  if (labels.length <= 2 && !invert) {
+    return (
+      <KzBarChart
+        label={label}
+        format={format}
+        height={height}
+        categories={series.map((s) => s.name)}
+        series={labels.map((name, i) => ({ name, values: series.map((s) => s.values[i] ?? null) }))}
+      />
+    );
+  }
   const all = series.flatMap((s) => s.values).filter((v): v is number => v != null);
   const range = invert ? rankRange(all) : { lo: 0, hi: niceMax(Math.max(0, ...all)) };
   const { lo, hi: max } = range;

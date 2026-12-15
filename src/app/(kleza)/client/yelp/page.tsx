@@ -8,7 +8,7 @@ import { KzAskButton, KzChipCard, KzScreen } from '@/components/kleza/KzScreen';
 import { buildBrief, clientPeriod, loadClientContext } from '@/lib/kleza/data';
 import { fromNote, importGap, monthKeys, workbookChecks, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
-import { lastMonthOf, monthOf, periodQuery, spanLabel } from '@/lib/kleza/period';
+import { lastMonthOf, monthOf, periodQuery, chartLabel } from '@/lib/kleza/period';
 import { withRanges } from '@/lib/kleza/ranges';
 import { KzCallLog, KzYelpTable } from '@/components/kleza/KzSheets';
 
@@ -88,7 +88,7 @@ export default async function YelpPage({
       <div className="split">
         <KzChipCard
           title="Trend"
-          sub={spanLabel(trail)}
+          sub={chartLabel(period)}
           chips={['Leads & calls', 'Clicks', 'Impressions', 'CPC']}
           panels={[
             <KzLineChart key="l" label="Yelp leads and calls" labels={labels} series={[{ name: 'Leads', values: at((r) => r.leads) }, { name: 'Calls', values: at((r) => r.calls) }]} />,

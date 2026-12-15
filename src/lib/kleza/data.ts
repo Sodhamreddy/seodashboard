@@ -37,7 +37,7 @@ import {
   socialImportMetrics,
   yelpMetrics,
 } from './imported-metrics';
-import { cityPageOneMetric, citySeries, loadCitySerp } from './city-serp';
+import { cityBandsAt, cityPageOneMetric, citySeries, loadCitySerp } from './city-serp';
 import { loadImported, type ImportedView } from './imports';
 import { change, fmt, fmtPrev, isLive, missing, movement, type Metric, type MetricFormat } from './metrics';
 import { daysOf, isRange, monthOf, resolvePeriod, type Month, type Period } from './period';
@@ -555,10 +555,12 @@ export type OverviewData = {
   kpis: Metric[];
   /** Every metric, for the All metrics table and the report. */
   metrics: Metric[];
-  /** Sessions per channel row (the workbook's rows), largest first. */
+  /** Users per channel row (the workbook's rows), largest first. */
   channels: { channel: string; cur: number; prev: number | null }[];
-  /** Organic vs paid sessions per trail month. */
-  trend: { labels: string[]; organic: (number | null)[]; paid: (number | null)[] } | null;
+  /** Website users in all, from organic search and from paid traffic, per trail month. */
+  trend: { labels: string[]; users: (number | null)[]; organic: (number | null)[]; paid: (number | null)[] } | null;
+  /** City searches in the top 3, on page 1 and in the first 30: the month's latest scan and the comparison's. */
+  cityBands: { now: ReturnType<typeof cityBandsAt>; before: ReturnType<typeof cityBandsAt> } | null;
   notes: { source: string; text: string }[];
   brief: Brief;
   /** At least one provider returned live data. */
@@ -664,7 +666,9 @@ export async function loadOverview(period: Period, domain?: string | null, optio
 
   const t = trafficMetrics(traffic, period);
   // City searches on page 1 of Google (the month's latest scan) in place of an average position, when the client has city keywords.
-  const position = cityPageOneMetric(citySeries(citySerp, imported.serp), period.month.to) ?? positionMetric(positions);
+  const cities = citySeries(citySerp, imported.serp);
+  const position = cityPageOneMetric(cities, period.month.to) ?? positionMetric(positions);
+  const cityBands = cities ? { now: cityBandsAt(cities, period.month.to), before: cityBandsAt(cities, period.compare.to) } : null;
   // Google Ads, likewise: the workbook's campaign tab for a month it covers.
   const adsFrom = adsSource(ads, imported, period.month);
   const a = adsFrom === 'workbook' ? adsImportMetrics(imported, period) : adsMetrics(ads, period);
@@ -717,11 +721,11 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   const before = monthGrid ? channelMonth(traffic, imported, period.compare, monthGrid.source) : null;
   const channels = monthGrid?.cells[period.month.key]
     ? monthGrid.channels
-        .filter((channel) => channel !== OTHER_CHANNELS || (monthGrid.cells[period.month.key][channel].sessions ?? 0) > 0)
+        .filter((channel) => channel !== OTHER_CHANNELS || (monthGrid.cells[period.month.key][channel].users ?? 0) > 0)
         .map((channel) => ({
           channel,
-          cur: monthGrid.cells[period.month.key][channel].sessions ?? 0,
-          prev: before ? (before.rows.find((row) => row.channel === channel)?.sessions ?? 0) : null,
+          cur: monthGrid.cells[period.month.key][channel].users ?? 0,
+          prev: before ? (before.rows.find((row) => row.channel === channel)?.users ?? 0) : null,
         }))
         .sort((x, y) => y.cur - x.cur)
     : [];
@@ -729,8 +733,9 @@ export async function loadOverview(period: Period, domain?: string | null, optio
   const trend = grid
     ? {
         labels: period.trail.map((month) => month.short),
-        organic: period.trail.map((month) => grid.cells[month.key]?.['Organic Search']?.sessions ?? null),
-        paid: period.trail.map((month) => grid.cells[month.key]?.['Paid Traffic']?.sessions ?? null),
+        users: period.trail.map((month) => grid.totals[month.key]?.users ?? null),
+        organic: period.trail.map((month) => grid.cells[month.key]?.['Organic Search']?.users ?? null),
+        paid: period.trail.map((month) => grid.cells[month.key]?.['Paid Traffic']?.users ?? null),
       }
     : null;
 
@@ -796,6 +801,7 @@ export async function loadOverview(period: Period, domain?: string | null, optio
     metrics,
     channels,
     trend,
+    cityBands,
     notes,
     brief: buildBrief(metrics, period),
     live: gaSource != null || adsFrom != null || positions.status === 'live' || social.status === 'live' || yelpNow || gbpNow,

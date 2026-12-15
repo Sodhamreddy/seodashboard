@@ -591,7 +591,7 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
               <p className="vr-how">
                 <b>How to read it:</b> each page shows this month’s number in large type and its change from {was}: ▲ went up, ▼ went down, in{' '}
                 <span className="good">green when that is better</span> and <span className="bad">red when it is worse</span> (a lower cost is better). The
-                small bars are the last three months, the darkest being {month.short || month.label}.
+                small bars are the months compared, the darkest being {month.short || month.label}.
               </p>
               {sources && <p className="rpt-sourceline">Sources: {sources}</p>}
             </div>

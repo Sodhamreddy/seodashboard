@@ -107,7 +107,7 @@ export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: Channel
     users: (
       <Bars
         height={height}
-        label="Users by channel, last three months"
+        label="Users by channel, by month"
         categories={channels}
         series={oldestFirst.map((m, i) => ({ name: m.label, color: colors[i], values: channels.map((c) => grid.cells[m.key][c]?.users ?? null) }))}
       />
@@ -115,7 +115,7 @@ export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: Channel
     sessions: (
       <Bars
         height={height}
-        label="Sessions by channel, last three months"
+        label="Sessions by channel, by month"
         categories={channels}
         series={oldestFirst.map((m, i) => ({ name: m.label, color: colors[i], values: channels.map((c) => grid.cells[m.key][c]?.sessions ?? null) }))}
       />
@@ -123,7 +123,7 @@ export function KzChannelCharts({ grid, top = 6, height = 210 }: { grid: Channel
     engagement: (
       <Bars
         height={height}
-        label="Engagement rate by channel, last three months"
+        label="Engagement rate by channel, by month"
         categories={channels}
         format={(v) => `${Math.round(v)}%`}
         series={oldestFirst.map((m, i) => ({ name: m.label, color: colors[i], values: channels.map((c) => grid.cells[m.key][c]?.engagementRate ?? null) }))}

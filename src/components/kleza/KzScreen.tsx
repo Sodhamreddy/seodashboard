@@ -52,6 +52,9 @@ export function KzScreen({
           {/* What the screen shows sits behind the ⓘ, not in a paragraph over the figures. */}
           <h2>
             {title} <KzHelp text={SCREEN_HELP[title]} label={title} />
+            <button type="button" className="read-btn" onClick={() => window.dispatchEvent(new Event('kz:tour'))}>
+              How to read this page
+            </button>
           </h2>
           <p>{subtitle}</p>
         </div>

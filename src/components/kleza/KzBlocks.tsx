@@ -2,6 +2,7 @@
  * The canvas's KPI card, change badge, metric table and empty state, bound to
  * real Metrics. No hooks: server pages render them directly.
  */
+import { pageSpotLong } from '@/lib/kleza/position';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { metricHelp } from '@/lib/kleza/glossary';
@@ -63,9 +64,11 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
         <span title={`Source: ${metric.source}`}>{metric.label}</span> <KzHelp text={help} label={metric.label} />
       </div>
       <div className="k-v">
-        <span className="k-n">{fmt(metric)}</span>
+        {/* A Google position as a whole place, with its page and place in words below. */}
+        <span className="k-n">{metric.format === 'pos' ? Math.round(metric.value ?? 0) : fmt(metric)}</span>
         <KzBadge metric={metric} />
       </div>
+      {metric.format === 'pos' && <div className="k-spot">{pageSpotLong(metric.value)}</div>}
       <div className="k-f">
         {metric.prev == null ? (
           // Nothing on record to compare with: said in words, not a bare dash that reads as a fault.
@@ -75,7 +78,7 @@ export function KzKpi({ metric, compareShort }: { metric: Metric; compareShort: 
           </span>
         ) : (
           <span>
-            {metric.prevLabel ?? compareShort}: {fmtPrev(metric)}
+            {metric.prevLabel ?? compareShort}: {metric.format === 'pos' ? Math.round(metric.prev) : fmtPrev(metric)}
           </span>
         )}
       </div>

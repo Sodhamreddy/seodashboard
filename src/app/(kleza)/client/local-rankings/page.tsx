@@ -55,7 +55,7 @@ export default async function LocalRankingsPage({ searchParams }: { searchParams
         title="Local Rankings"
         subtitle={series ? `${series.rows.length} city searches on Google · ${new Set(series.rows.map((r) => r.location)).size} cities` : 'City keywords on Google search'}
         notes={notes}
-        panels={[<CityRankingsView key="city" series={series} domain={ctx.domain} count={list.keywords.length} ready={ready} reason={reason} canCheck={!locked} />]}
+        panels={[<CityRankingsView key={`city-${period.month.key}-${period.compare.key}`} upTo={period.month.to} compareTo={period.compare.to} series={series} domain={ctx.domain} count={list.keywords.length} ready={ready} reason={reason} canCheck={!locked} />]}
       />
       <KzAnalystDrawer tab="Local Rankings" query={query} />
     </>

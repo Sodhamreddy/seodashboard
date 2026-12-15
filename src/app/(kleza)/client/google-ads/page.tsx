@@ -10,7 +10,7 @@ import { adsMetrics, buildBrief, clientPeriod, loadAds, loadClientContext, perio
 import { adsImportMetrics, provenance, workbookChecks } from '@/lib/kleza/imported-metrics';
 import { loadImported } from '@/lib/kleza/imports';
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
-import { listLabel, periodQuery, spanLabel } from '@/lib/kleza/period';
+import { listLabel, periodQuery, chartLabel } from '@/lib/kleza/period';
 import { withRanges } from '@/lib/kleza/ranges';
 import { adsSource, campaignMonth, campaignMonths as campaignMonthTables, type CampaignLine } from '@/lib/kleza/sheets';
 import type { AdsReport } from '@/lib/providers/ads';
@@ -22,7 +22,7 @@ export const dynamic = 'force-dynamic';
 type Search = { month?: string | string[]; compare?: string | string[] };
 
 /** The middle view lays out the trend's months: the last three, or every month of a range. */
-const viewsFor = (month: { months: string[] }) => ['Summary', month.months.length > 1 ? 'By month' : 'Last 3 months', 'Live detail'];
+const VIEWS = ['Summary', 'By month', 'Live detail'];
 
 const int = (value: number | null) => formatValue(value, 'int');
 const money = (value: number | null) => formatValue(value, 'money2');
@@ -104,7 +104,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
           title="Google Ads"
           subtitle="Paid campaigns"
           notes={[{ source: 'Google Ads', text: ads.note || `No figures for ${month.label}.` }]}
-          views={viewsFor(month)}
+          views={VIEWS}
           panels={[empty, empty, ads.status === 'live' ? noMonth : notConnected]}
         />
         {drawer}
@@ -185,7 +185,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
   const summary = (
     <>
       <div className="split">
-        <KzChipCard title="Trend" sub={spanLabel(trail)} chips={chips} panels={panels} />
+        <KzChipCard title="Trend" sub={chartLabel(period)} chips={chips} panels={panels} />
 
         <aside className="ins" aria-label="AI insight">
           <div className="ins-h">
@@ -238,7 +238,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
       <KzCard title="Clicks, conversions and calls by month" sub={listLabel([...tables].reverse().map((t) => t.month))}>
         <KzAdsMonthChart tables={tables} />
       </KzCard>
-      <KzCard title={month.months.length > 1 ? 'Campaigns · month by month' : 'Campaigns · last three months'} sub={<KzFor admin={sourceLine} client="Month by month" />}>
+      <KzCard title="Campaigns · month by month" sub={<KzFor admin={sourceLine} />}>
         <KzCampaignMonths tables={tables} />
         <p className="foot-note" style={{ margin: '6px 0 0' }}>
           {totalLine}
@@ -372,7 +372,7 @@ export default async function GoogleAdsPage({ searchParams }: { searchParams?: S
         title="Google Ads"
         subtitle={`Paid campaigns · ${month.label}`}
         notes={notes}
-        views={viewsFor(month)}
+        views={VIEWS}
         panels={[summary, threeMonths, detail]}
       />
       {drawer}

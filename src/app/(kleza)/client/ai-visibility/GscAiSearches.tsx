@@ -12,10 +12,23 @@ import { KzChipCard } from '@/components/kleza/KzScreen';
 import { AI_SEARCH_KINDS, type AiSearchKind, type AiSearchMonth, type AiSearchView } from '@/lib/kleza/ai-search';
 import { formatValue, type Metric, type MetricFormat } from '@/lib/kleza/metrics';
 import { listLabel, type Period } from '@/lib/kleza/period';
+import { pageSpot, pageSpotLong } from '@/lib/kleza/position';
 
 const PILL: Record<AiSearchKind, string> = { assistant: 'pill violet', question: 'pill blue', long: 'pill gray' };
 const SHORT: Record<AiSearchKind, string> = { assistant: 'Assistant prompt', question: 'Question', long: 'Long search' };
 const SHOWN = 100;
+
+/** An average Google position as people read it: the whole place, then page and place ("42 · page 5, 2nd"). */
+const said = (p: number) => `position ${Math.round(p)} (${pageSpot(p)})`;
+function Spot({ p }: { p: number | null | undefined }) {
+  if (p == null) return <>—</>;
+  return (
+    <span title={pageSpotLong(p) ?? undefined}>
+      {Math.round(p)}
+      <span className="pos-spot">{pageSpot(p)}</span>
+    </span>
+  );
+}
 
 const n = (v: number | null | undefined) => formatValue(v, 'int');
 const plural = (count: number, one: string, many: string) => `${n(count)} ${count === 1 ? one : many}`;
@@ -74,16 +87,16 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
   const t = cur.total;
   const headline = `In ${month.label}, ${plural(t.queries, 'AI-style search', 'AI-style searches')} showed ${domain} in Google ${plural(t.impressions, 'time', 'times')}${
     t.share != null ? ` (${t.share}% of its search impressions)` : ''
-  }${t.position != null ? ` at an average position of ${t.position}` : ''}, for ${plural(t.clicks, 'click', 'clicks')}.${
+  }${t.position != null ? ` at an average ${said(t.position)}` : ''}, for ${plural(t.clicks, 'click', 'clicks')}.${
     prev ? ` ${compare.label}: ${plural(prev.total.queries, 'search', 'searches')}, ${n(prev.total.impressions)} impressions, ${plural(prev.total.clicks, 'click', 'clicks')}.` : ''
   }`;
   const clicked = cur.rows.filter((r) => r.clicks > 0).sort((a, b) => b.clicks - a.clicks || b.impressions - a.impressions);
-  const wins = (clicked.length ? clicked.map((r) => `“${r.query}” — ${plural(r.clicks, 'click', 'clicks')}, position ${r.position.toFixed(1)}`) : cur.rows.filter((r) => r.position <= 3).map((r) => `“${r.query}” — position ${r.position.toFixed(1)}`)).slice(0, 3);
+  const wins = (clicked.length ? clicked.map((r) => `“${r.query}” — ${plural(r.clicks, 'click', 'clicks')}, ${said(r.position)}`) : cur.rows.filter((r) => r.position <= 3).map((r) => `“${r.query}” — ${said(r.position)}`)).slice(0, 3);
   // Seen on the first two pages of results, yet never clicked.
   const watch = cur.rows
     .filter((r) => r.clicks === 0 && r.position <= 20)
     .slice(0, 3)
-    .map((r) => `“${r.query}” — ${n(r.impressions)} impressions, no clicks (position ${r.position.toFixed(1)})`);
+    .map((r) => `“${r.query}” — ${n(r.impressions)} impressions, no clicks, ${said(r.position)}`);
   const actions = [
     ...(cur.byKind.question.queries ? ['Answer the top questions in the table on the site, in plain question-and-answer form'] : []),
     ...(cur.byKind.assistant.queries ? [`Read the ${plural(cur.byKind.assistant.queries, 'assistant prompt', 'assistant prompts')} for what people ask an AI about this service`] : []),
@@ -145,7 +158,7 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
                 <th className="num">Impressions</th>
                 <th className="num">Clicks</th>
                 <th className="num">CTR</th>
-                <th className="num">Avg. position</th>
+                <th className="num">Google position</th>
                 <th className="num">{compare.short} impressions</th>
               </tr>
             </thead>
@@ -161,7 +174,9 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
                     <td className="num">{n(r.impressions)}</td>
                     <td className="num">{n(r.clicks)}</td>
                     <td className="num">{r.impressions ? formatValue((r.clicks / r.impressions) * 100, 'pct') : '—'}</td>
-                    <td className="num">{r.position.toFixed(1)}</td>
+                    <td className="num">
+                      <Spot p={r.position} />
+                    </td>
                     <td className="num muted">{was ? n(was.impressions) : '—'}</td>
                   </tr>
                 );
@@ -172,7 +187,9 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
                 <td className="num">{n(t.impressions)}</td>
                 <td className="num">{n(t.clicks)}</td>
                 <td className="num">{t.impressions ? formatValue((t.clicks / t.impressions) * 100, 'pct') : '—'}</td>
-                <td className="num">{t.position != null ? t.position.toFixed(1) : '—'}</td>
+                <td className="num">
+                  <Spot p={t.position} />
+                </td>
                 <td className="num muted">{prev ? n(prev.total.impressions) : '—'}</td>
               </tr>
             </tbody>
@@ -180,6 +197,7 @@ export function GscAiSearches({ view, error, period, domain }: { view: AiSearchV
         </div>
         <p className="foot-note" style={{ margin: '10px 0 0' }}>
           {t.queries > SHOWN ? `The ${SHOWN} with the most impressions of ${n(t.queries)}; the total row counts all of them. ` : ''}
+          Google position is the average place on Google: 1 is the top, with 10 results a page, so 42 is page 5, 2nd.{' '}
           {AI_SEARCH_KINDS.map((k) => `${k.label}: ${k.hint.charAt(0).toLowerCase()}${k.hint.slice(1)}`).join(' · ')}.
         </p>
       </KzCard>
