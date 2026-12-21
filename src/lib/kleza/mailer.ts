@@ -12,7 +12,7 @@
  *                    (defaults to "Kleza")
  *   REPORT_CC        optional: copied on every report, e.g. the agency inbox
  *   REPORT_SITE_URL  optional: this dashboard's address, for the email's logo,
- *                    badge and "View your dashboard" button
+ *                    badge and icons
  *                    (defaults to https://seodashboard.kleza.io)
  *
  * Server-only.
@@ -41,7 +41,7 @@ export function smtpSettings() {
     /** The name the email arrives from, and its sign-off. */
     senderName: name,
     alwaysCc: parseEmails(process.env.REPORT_CC),
-    /** Where the email's images and dashboard button point: images in mail need a full address. */
+    /** Where the email's images load from: images in mail need a full address. */
     site: (process.env.REPORT_SITE_URL?.trim() || 'https://seodashboard.kleza.io').replace(/\/+$/, ''),
     ready: missing.length === 0,
     /** Phrased as the fix. */

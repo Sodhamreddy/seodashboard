@@ -3,7 +3,7 @@
  * one line of introduction, a heading per channel with a few bullets, and the
  * agency's signature — set in a card: a dark band with Kleza's logo, the client
  * and month, the month's headline figures "at a glance" (as the PDF's cover)
- * with a button to the live dashboard, and under each channel its figures as
+ * across the card's full width, and under each channel its figures as
  * small graphs, two to a row, last month's bar in grey above this month's in blue.
  *
  * HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
@@ -129,13 +129,15 @@ function chart(bars: EmailBar[], draft: EmailDraft) {
 </td></tr></table>`;
 }
 
-/** The headline figures in a row of cells, as the PDF's cover: name, big number, change, last month. */
+/** The headline figures in a row of boxes across the full width, as the PDF's cover: name, big number, change, last month. */
 function glance(bars: EmailBar[], draft: EmailDraft) {
-  const cells = bars
-    .slice(0, 4)
+  const shown = bars.slice(0, 4);
+  const cells = shown
     .map(
-      (b) => `<td class="kz-stack kz-glance" width="${Math.floor(100 / Math.min(bars.length, 4))}%" valign="top" style="padding:0 5px">
-<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;border:1px solid ${LINE};border-radius:10px;background:#FFFFFF"><tr><td style="padding:12px 12px 11px">
+      (b, i) => `<td class="kz-stack kz-glance" width="${Math.floor(100 / shown.length)}%" valign="top" style="width:${Math.floor(100 / shown.length)}%;padding:0 ${
+        i === shown.length - 1 ? '0' : '5px'
+      } 0 ${i === 0 ? '0' : '5px'}">
+<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;border:1px solid ${LINE};border-radius:10px;background:#FFFFFF"><tr><td style="padding:12px 14px 11px">
 <div style="font-size:11px;color:${MUTED};font-weight:bold">${esc(b.label)}</div>
 <div style="font-size:22px;line-height:1.25;font-weight:bold;color:${NAVY};margin:4px 0 5px">${esc(b.nowText)}</div>
 <div>${pill(b.change)}</div>
@@ -144,19 +146,11 @@ ${b.beforeText != null ? `<div style="font-size:11px;color:${MUTED};margin-top:5
     )
     .join('');
   return `<div style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:${MUTED};margin:0 0 8px">At a glance</div>
-<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;margin:0 -5px"><tr>${cells}</tr></table>`;
+<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>${cells}</tr></table>`;
 }
 
 /** A full address for a file under public/, or the path itself for the in-app preview. */
 const at = (site: string, path: string) => `${site}${path}`;
-
-/** "View your live dashboard": a button made of a table cell, as Outlook needs. */
-function dashboardButton(site: string) {
-  return `<table ${TABLE} align="center" style="border-collapse:separate;margin:18px auto 2px"><tr><td align="center" bgcolor="${BLUE}" style="background:${BLUE};border-radius:8px">
-<a href="${esc(at(site, '/client/overview'))}" target="_blank" style="display:inline-block;padding:11px 24px;font-family:${FONT};font-size:14px;font-weight:bold;color:#FFFFFF;text-decoration:none;border-radius:8px">View your live dashboard &rarr;</a>
-</td></tr></table>
-<div style="text-align:center;font-size:12px;color:${MUTED};margin-top:6px">Sign in to see every figure, for any month</div>`;
-}
 
 /** The agency's signature, as its own email signature: sign-off and logo, website and address, badge. */
 function signature(site: string) {
@@ -183,7 +177,7 @@ function signature(site: string) {
 }
 
 /**
- * `site` is this dashboard's address for the images and the button
+ * `site` is this dashboard's address, for the logos, badge and icons
  * (https://seodashboard.kleza.io); the in-app preview leaves it empty, so the
  * paths load from whichever server shows it.
  */
@@ -202,7 +196,6 @@ export function renderEmail(draft: EmailDraft, { greeting, sender, site = '' }: 
     ]),
     '',
     CLOSING,
-    ...(site ? ['', `Your live dashboard: ${site}/client/overview`] : []),
     '',
     AGENCY.signOff,
     AGENCY.team,
@@ -238,7 +231,7 @@ ${draft.client ? `<div style="font-size:24px;line-height:1.3;font-weight:bold;co
 <table ${TABLE} width="640" style="border-collapse:separate;width:100%;max-width:640px;background:#FFFFFF;border:1px solid ${LINE};border-radius:12px;overflow:hidden;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
 ${band}
 ${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '24px 28px 6px')}
-${draft.glance?.length ? row(glance(draft.glance, draft) + dashboardButton(site), '14px 28px 6px') : row(dashboardButton(site), '6px 28px')}
+${draft.glance?.length ? row(glance(draft.glance, draft), '14px 28px 6px') : ''}
 ${sections}
 ${row(p(esc(CLOSING), '0'), '22px 28px 4px')}
 ${row(signature(site), `20px 28px 26px;border-top:1px solid ${LINE}`)}
