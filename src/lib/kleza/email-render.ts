@@ -6,7 +6,7 @@
  * across the card's full width, and under each channel its figures as
  * small graphs, two to a row, last month's bar in grey above this month's in blue.
  *
- * HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
+ * The card fills the reader's window, edge to edge. HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
  * the same; on a phone the two-to-a-row cells stack. The only images are the
  * logos, the badge and two icons, each with alt text for mail apps that hold
  * images back.
@@ -226,9 +226,9 @@ ${draft.client ? `<div style="font-size:24px;line-height:1.3;font-weight:bold;co
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>@media (max-width:560px){.kz-stack{display:block !important;width:100% !important;padding-left:0 !important;padding-right:0 !important}.kz-glance{padding:0 0 10px !important}.kz-fill{display:none !important}.kz-badge{text-align:left !important;padding-top:6px !important}.kz-rule{border-left:0 !important;border-top:2px solid ${AGENCY.rule} !important;padding-top:14px !important;margin-top:14px}}</style></head>
-<body style="margin:0;padding:0;background:#F1F5F9">
-<table ${TABLE} width="100%" bgcolor="#F1F5F9" style="border-collapse:collapse;width:100%;background:#F1F5F9"><tr><td align="center" style="padding:22px 10px">
-<table ${TABLE} width="640" style="border-collapse:separate;width:100%;max-width:640px;background:#FFFFFF;border:1px solid ${LINE};border-radius:12px;overflow:hidden;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
+<body style="margin:0;padding:0;background:#FFFFFF">
+<table ${TABLE} width="100%" bgcolor="#FFFFFF" style="border-collapse:collapse;width:100%;background:#FFFFFF"><tr><td style="padding:0">
+<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;background:#FFFFFF;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
 ${band}
 ${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '24px 28px 6px')}
 ${draft.glance?.length ? row(glance(draft.glance, draft), '14px 28px 6px') : ''}
@@ -236,7 +236,7 @@ ${sections}
 ${row(p(esc(CLOSING), '0'), '22px 28px 4px')}
 ${row(signature(site), `20px 28px 26px;border-top:1px solid ${LINE}`)}
 </table>
-<div style="font-family:${FONT};font-size:11px;color:#94A3B8;margin-top:12px">${esc(draft.client ? `${draft.client} · ${draft.month} report` : `${draft.month} report`)} · prepared by ${esc(sender || AGENCY.name)} · <a href="${AGENCY.webUrl}" style="color:#94A3B8">${esc(AGENCY.web)}</a></div>
+<div style="font-family:${FONT};font-size:11px;color:#94A3B8;padding:12px 28px 18px;border-top:1px solid ${LINE}">${esc(draft.client ? `${draft.client} · ${draft.month} report` : `${draft.month} report`)} · prepared by ${esc(sender || AGENCY.name)} · <a href="${AGENCY.webUrl}" style="color:#94A3B8">${esc(AGENCY.web)}</a></div>
 </td></tr></table>
 </body></html>`;
 
