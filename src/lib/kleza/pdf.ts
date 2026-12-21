@@ -38,9 +38,9 @@ export class PdfUnavailable extends Error {}
 let footerLogo: string | null | undefined;
 
 /**
- * Every page's footer: Kleza's logo, the report's title (client and month)
- * and the page number. Chrome draws it in the bottom margin, so the pages
- * themselves are unchanged. A footer cannot load URLs, so the logo is inlined.
+ * Every page's footer: Kleza's logo, the website and the page number. Chrome
+ * draws it in the bottom margin, so the pages themselves are unchanged. A
+ * footer cannot load URLs, so the logo is inlined.
  */
 function footerTemplate(): string {
   if (footerLogo === undefined) {
@@ -54,7 +54,23 @@ function footerTemplate(): string {
   const brand = footerLogo
     ? `<img src="${footerLogo}" alt="Kleza" style="display:block;height:10px;width:auto">`
     : '<b style="color:#08376B">Kleza</b>';
-  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:Mulish,Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span><span class="title"></span> · Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:Mulish,Arial,sans-serif;font-size:7.5px;color:#64748B">${brand}<span>kleza.io &middot; Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+}
+
+/** Escaped, with "·" written as an entity: a header template is safest in ASCII. */
+const escapeHtml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/·/g, '&middot;');
+
+/**
+ * Every page's header, in the top margin as the footer is in the bottom one:
+ * the client and month on the left ("AHNS · November 2026 report", from the
+ * page's title), so a page read on its own still says whose report it is.
+ */
+function headerTemplate(title: string): string {
+  const [client, ...rest] = title.replace(/\s*·\s*Kleza Reports\s*$/, '').split(' · ');
+  const label = rest.length
+    ? `<b style="color:#0B1B33">${escapeHtml(client)}</b> &middot; ${escapeHtml(rest.join(' · '))}`
+    : `<b style="color:#0B1B33">${escapeHtml(client || 'Marketing report')}</b>`;
+  return `<div style="box-sizing:border-box;width:100%;padding:0 10mm;display:flex;align-items:center;justify-content:space-between;gap:12px;font-family:Mulish,Arial,sans-serif;font-size:7.5px;color:#64748B"><span><span style="display:inline-block;width:5px;height:5px;border-radius:50%;background:#1D63D8;margin-right:6px;vertical-align:1px"></span>${label}</span><span>Digital marketing report</span></div>`;
 }
 
 /** Hosts only this machine can reach. */
@@ -123,7 +139,7 @@ export async function renderPdf(origin: string, path: string): Promise<Buffer> {
       landscape: true,
       printBackground: true,
       displayHeaderFooter: true,
-      headerTemplate: '<span></span>',
+      headerTemplate: headerTemplate(await page.title()),
       footerTemplate: footerTemplate(),
       margin: { top: '9mm', bottom: '11mm', left: '9mm', right: '9mm' },
     });

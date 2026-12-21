@@ -15,6 +15,8 @@ import { citySeries, loadCitySerp, type CityHistory } from '@/lib/kleza/city-ser
 import { isRange, periodQuery, reportPeriod, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { clientSessionEnded, lockedClient } from '@/lib/viewer';
 import { keywordLabel } from '@/lib/kleza/position';
+import { AGENCY } from '@/lib/kleza/brand';
+import { smtpSettings } from '@/lib/kleza/mailer';
 import { redirect } from 'next/navigation';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
@@ -365,14 +367,16 @@ function pagesFor(data: OverviewData, columns: Month[], citySerp: CityHistory | 
         tiles,
         chart: {
           title: 'On page 1, by keyword',
-          sub: `Cities where the website is on page 1, out of ${cities} · ${dayOf(at)}${before >= 0 ? `, with ${dayOf(before)} beside it` : ''}`,
+          sub: `Cities where the website is on page 1, out of ${cities} · each month’s latest check (${scans.map(dayOf).join(', ')})`,
           body: (
             <BarList
               format="int"
               prevLabel={before >= 0 ? dayOf(before) : undefined}
+              months={scans.length > 1 ? scans.map(monthOf) : undefined}
               rows={keywords.map((k) => {
                 const rows = series.rows.filter((r) => r.keyword === k);
-                return { label: keywordLabel(k), value: rows.filter((r) => pageOne(r.positions[at] ?? null)).length, prev: before >= 0 ? rows.filter((r) => pageOne(r.positions[before] ?? null)).length : null };
+                const onPageOne = (i: number) => rows.filter((r) => pageOne(r.positions[i] ?? null)).length;
+                return { label: keywordLabel(k), value: onPageOne(at), prev: before >= 0 ? onPageOne(before) : null, series: scans.map(onPageOne) };
               })}
             />
           ),
@@ -461,6 +465,62 @@ function SectionPage({ keyName, page, period }: { keyName: ReportSectionKey; pag
     </div>
     {page.after}
     </>
+  );
+}
+
+/**
+ * The closing page: who to ask about the report, signed as the agency's email
+ * is — sign-off and logo, website and address, badge — with the address of the
+ * client's live dashboard.
+ */
+function ContactPage({ client, month }: { client: string; month: string }) {
+  const site = smtpSettings().site;
+  return (
+    <div className="vr-page vr-contact" data-sec="contact">
+      <section className="vr-contact-band">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+        <img src={AGENCY.logoWhite} alt={AGENCY.name} width={150} height={34} />
+        <div className="vr-contact-lead">
+          <div className="vr-kicker">Thank you</div>
+          <h2>Questions about this report?</h2>
+          <p>
+            Reply to the report email, or get in touch with us below, and we will gladly walk you through any of {client}’s {month} figures.
+          </p>
+        </div>
+        <div className="vr-contact-live">
+          <span>Every figure, for any month, on your live dashboard</span>
+          <b>{site.replace(/^https?:\/\//, '')}</b>
+        </div>
+      </section>
+      <section className="vr-contact-sign">
+        <div className="vr-sign-who">
+          <div className="vr-sign-off">{AGENCY.signOff}</div>
+          <div className="vr-sign-team">{AGENCY.team}</div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+          <img src={AGENCY.logo} alt={AGENCY.name} width={196} height={44} />
+        </div>
+        <ul className="vr-sign-contact">
+          <li>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+            <img src={AGENCY.iconWeb} alt="" width={18} height={18} />
+            <span>{AGENCY.web}</span>
+          </li>
+          <li>
+            {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+            <img src={AGENCY.iconPin} alt="" width={18} height={18} />
+            <span>
+              {AGENCY.address.map((line) => (
+                <span key={line} className="vr-sign-line">
+                  {line}
+                </span>
+              ))}
+            </span>
+          </li>
+        </ul>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
+        <img className="vr-sign-badge" src={AGENCY.badge} alt={AGENCY.badgeAlt} width={120} height={120} />
+      </section>
+    </div>
   );
 }
 
@@ -680,6 +740,8 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
               : `${period.trail.map((m) => m.short).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${month.label.slice(-4)}, with each figure’s change from ${compare.short}`
           }
         />
+
+        <ContactPage client={data.ctx.name} month={month.label} />
 
         <p className="rpt-imprint">
           {data.ctx.name} · {month.label} · Prepared {prepared} by Kleza · kleza.io

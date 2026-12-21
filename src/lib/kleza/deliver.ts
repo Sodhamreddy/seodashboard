@@ -27,7 +27,7 @@ export async function deliverReport(
   }
   try {
     const [pdf, overview] = await Promise.all([renderPdf(options.origin, reportUrl(entry)), loadOverview(periodForEntry(entry), entry.domain)]);
-    const mail = reportEmail(overview, { greeting: options.greeting.trim().slice(0, 80), sender: smtp.senderName });
+    const mail = reportEmail(overview, { greeting: options.greeting.trim().slice(0, 80), sender: smtp.senderName, site: smtp.site });
     const result = await sendMail({
       to,
       cc,

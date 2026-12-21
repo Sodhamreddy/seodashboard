@@ -529,6 +529,10 @@ export function emailDraft(data: OverviewData): EmailDraft {
     month,
     monthShort: period.month.short,
     prevShort: period.compare.short,
+    client,
+    compareMonth: period.compare.label,
+    // The PDF cover's headline figures, from the same metrics.
+    glance: data.kpis.map((m) => barOf(m, m.label)).filter((b): b is EmailBar => b != null),
     kind: `Digital Marketing${hasSocial ? ' and Social Media' : ''} Report`,
     sections,
     skipped,
@@ -537,7 +541,7 @@ export function emailDraft(data: OverviewData): EmailDraft {
   };
 }
 
-export function reportEmail(data: OverviewData, options: { greeting: string; sender: string }) {
+export function reportEmail(data: OverviewData, options: { greeting: string; sender: string; site?: string }) {
   const draft = emailDraft(data);
   return { ...draft, ...renderEmail(draft, options) };
 }
