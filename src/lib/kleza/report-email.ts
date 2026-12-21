@@ -11,9 +11,9 @@
  * never filled with a placeholder figure.
  */
 import type { OverviewData } from './data';
-import { renderEmail, type EmailDraft, type EmailSection } from './email-render';
+import { renderEmail, type EmailBar, type EmailDraft, type EmailSection } from './email-render';
 import { cityRankingGroups, cityRankingSummary, costPerLead, gbpSum, OFF_META, platformBefore } from './imported-metrics';
-import { formatValue } from './metrics';
+import { change, formatValue, type Metric } from './metrics';
 import { campaignMonth, channelMonth, OTHER_CHANNELS, type ChannelMonth } from './sheets';
 import type { SocialFigures, SocialPlatform } from './workbook';
 import type { SocialPost } from '@/lib/providers/meta';
@@ -169,11 +169,11 @@ function topLine(top3: number, top10: number, of: string) {
 }
 
 function serpSection(data: OverviewData): EmailSection | null {
+  // The city searches when the client has them: the same counts as the report's rankings page and the Overview.
+  const city = cityBullets(data);
+  if (city.length) return { title: 'SERP Performance', bullets: city };
   const p = data.positions;
-  if (p.status !== 'live' || p.value == null) {
-    const city = cityBullets(data);
-    return city.length ? { title: 'SERP Performance', bullets: city } : null;
-  }
+  if (p.status !== 'live' || p.value == null) return null;
   const bullets: string[] = [];
 
   if (p.source === 'SERP Agent' && p.summary) {
@@ -221,33 +221,35 @@ function serpSection(data: OverviewData): EmailSection | null {
     );
     if (p.top3 != null && p.top10 != null) bullets.push(topLine(p.top3, p.top10, ''));
   }
-  bullets.push(...cityBullets(data));
   return { title: 'SERP Performance', bullets };
 }
 
-/** The imported city keyword scans: movement, average, strongest cities. */
+/**
+ * The city searches (each keyword searched in each city) as the report counts
+ * them: how many find the website on page 1 and in the top 3, out of all of
+ * them, at the month's latest check against the comparison month's.
+ */
 function cityBullets(data: OverviewData): string[] {
-  const serp = data.imported.serp;
-  const s = serp ? cityRankingSummary(serp, data.period) : null;
-  if (!serp || !s) return [];
+  const now = data.cityBands?.now;
+  if (!now) return [];
+  const before = data.cityBands?.before && data.cityBands.before.scan !== now.scan ? data.cityBands.before : null;
   const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const p1 = (v: number) => `${v.toFixed(1)} (page ${Math.ceil(Math.round(v) / 10) || 1})`;
-  const page1 = serp.rows.filter((r) => r.positions[s.latest] != null && r.positions[s.latest]! <= 10).length;
-  const out: string[] = [];
-  const moved = s.prev >= 0 ? `: ${plural(s.improved, 'keyword')} improved, ${int(s.declined)} declined and ${int(s.unchanged)} held` : '';
-  out.push(`Local rankings were checked for ${plural(s.tracked, 'keyword')} across ${int(s.locations)} cities on ${day(serp.scans[s.latest])}${moved}.`);
-  if (s.average != null) {
-    out.push(
-      s.prevAverage != null
-        ? `The average Google position ${s.average < s.prevAverage ? 'improved' : s.average > s.prevAverage ? 'slipped' : 'held'} ${
-            s.average === s.prevAverage ? `at ${p1(s.average)}` : `from ${p1(s.prevAverage)} to ${p1(s.average)}`
-          } (1 is the first result, 10 results a page), with ${plural(page1, 'keyword')} on page 1.`
-        : `The average Google position is ${p1(s.average)} (1 is the first result, 10 results a page), with ${plural(page1, 'keyword')} on page 1.`,
-    );
+  const serp = data.imported.serp;
+  const keywords = serp ? new Set(serp.rows.map((r) => r.keyword)).size : 0;
+  const cities = serp ? new Set(serp.rows.map((r) => r.location)).size : 0;
+  const what = keywords && cities && keywords * cities === now.total ? ` (${plural(keywords, 'keyword')} in ${plural(cities, 'city', 'cities')})` : '';
+  const was = (n: number, p: number | undefined) => (p == null ? '' : n === p ? `, the same as on ${day(before!.scan)}` : `, ${n > p ? 'up' : 'down'} from ${int(p)} on ${day(before!.scan)}`);
+  const out = [
+    `Google was checked for ${plural(now.total, 'city search', 'city searches')}${what} on ${day(now.scan)}.`,
+    `The website is on page 1 of Google for ${int(now.page1)} of the ${int(now.total)}${was(now.page1, before?.page1)}, and in the top 3 for ${int(now.top3)}${was(now.top3, before?.top3)}.`,
+  ];
+  if (now.top30 < now.total) out.push(`It appears in the first 30 results for ${int(now.top30)} of them.`);
+  // The strongest cities, from the same check: the lowest average position across the keywords.
+  const s = serp ? cityRankingSummary(serp, data.period) : null;
+  if (serp && s && serp.scans[s.latest] === now.scan) {
+    const best = cityRankingGroups(serp, s.latest, s.prev).cities.filter((c) => c.now != null).slice(0, 3);
+    if (best.length) out.push(`Strongest cities: ${list(best.map((c) => `${c.name.replace(/, MI$/, '')} (average position ${c.now!.toFixed(1)})`))}.`);
   }
-  const { cities } = cityRankingGroups(serp, s.latest, s.prev);
-  const best = cities.filter((c) => c.now != null).slice(0, 3);
-  if (best.length) out.push(`Strongest cities: ${list(best.map((c) => `${c.name.replace(/, MI$/, '')} (${p1(c.now!)})`))}.`);
   return out;
 }
 
@@ -417,6 +419,80 @@ function socialSection(data: OverviewData, prevName: string): EmailSection | nul
   return { title: 'Social Media', bullets };
 }
 
+/* ── Graphs: each section's main figures, last month beside this month ── */
+
+/** The figures each section graphs, by metric key, with the name the graph gives them. */
+const CHARTS: Record<string, [string, string][]> = {
+  'SEO / Organic Performance': [
+    ['users', 'Website users'],
+    ['sessions', 'Sessions'],
+    ['organic', 'Organic search sessions'],
+  ],
+  'Google My Business (GMB)': [
+    ['gbpCalls', 'Phone calls'],
+    ['gbpVisits', 'Website visits'],
+  ],
+  'Google Ads': [
+    ['clicks', 'Clicks'],
+    ['conversions', 'Conversions'],
+    ['spend', 'Spend'],
+  ],
+  'Yelp Ads': [
+    ['yelpLeads', 'Leads'],
+    ['yelpCalls', 'Calls'],
+    ['yelpClicks', 'Ad clicks'],
+  ],
+  // Rankings graph only city searches (above): a longer bar for a position would read as worse being more.
+  'SERP Performance': [],
+  'Social Media': [
+    ['socialEng', 'Engagements'],
+    ['socialViews', 'Views'],
+    ['igReach', 'Instagram reach'],
+  ],
+};
+
+/** The same Metric the report prints, as a pair of bars; nothing when the figure is not live. */
+function barOf(metric: Metric | undefined, label: string): EmailBar | null {
+  if (!metric || metric.status !== 'live' || metric.value == null) return null;
+  const c = change(metric);
+  return {
+    label,
+    now: metric.value,
+    before: metric.prev,
+    nowText: formatValue(metric.value, metric.format),
+    beforeText: metric.prev == null ? null : formatValue(metric.prev, metric.format),
+    change: c && c.direction !== 'flat' ? { text: c.text, tone: c.tone } : null,
+  };
+}
+
+function chartFor(data: OverviewData, section: EmailSection): EmailBar[] {
+  // City searches: on page 1 and in the top 3, out of all of them, as the report's rankings page counts them.
+  const now = data.cityBands?.now;
+  if (section.title === 'SERP Performance' && now) {
+    const before = data.cityBands?.before && data.cityBands.before.scan !== now.scan ? data.cityBands.before : null;
+    const pair = (label: string, n: number, p: number | null): EmailBar => ({
+      label: `${label} (of ${int(now.total)})`,
+      now: n,
+      before: p,
+      nowText: int(n),
+      beforeText: p == null ? null : int(p),
+      change: p == null || p === n ? null : { text: `${n > p ? '▲' : '▼'} ${int(Math.abs(n - p))}`, tone: n > p ? 'good' : 'bad' },
+    });
+    return [pair('On page 1', now.page1, before?.page1 ?? null), pair('In the top 3', now.top3, before?.top3 ?? null)];
+  }
+  const byKey = new Map(data.metrics.map((m) => [m.key, m]));
+  const bars = (CHARTS[section.title] ?? []).map(([key, label]) => barOf(byKey.get(key), label)).filter((b): b is EmailBar => b != null);
+  // Social figures from the monthly workbook carry a key per platform ("fbReach"): the first three that are live.
+  if (section.title === 'Social Media' && !bars.length) {
+    return data.metrics
+      .filter((m) => /Reach$|Eng$/.test(m.key) && m.status === 'live')
+      .slice(0, 3)
+      .map((m) => barOf(m, m.label))
+      .filter((b): b is EmailBar => b != null);
+  }
+  return bars;
+}
+
 /* ── The email ───────────────────────────────────────────────────────── */
 
 export function emailDraft(data: OverviewData): EmailDraft {
@@ -437,7 +513,13 @@ export function emailDraft(data: OverviewData): EmailDraft {
     ['AI visibility', aiSection(data)],
     ['Social media', socialSection(data, prevName)],
   ];
-  const sections = parts.map(([, section]) => section).filter((section): section is EmailSection => Boolean(section?.bullets.length));
+  const sections = parts
+    .map(([, section]) => section)
+    .filter((section): section is EmailSection => Boolean(section?.bullets.length))
+    .map((section) => {
+      const chart = chartFor(data, section);
+      return chart.length ? { ...section, chart } : section;
+    });
   const skipped = parts.filter(([, section]) => !section?.bullets.length).map(([name]) => name);
   const hasSocial = sections.some((section) => section.title === 'Social Media');
 
@@ -445,6 +527,8 @@ export function emailDraft(data: OverviewData): EmailDraft {
     // As the agency titles it: "Right At Home East Bay – Digital Marketing & Social Media Report | October 2026".
     subject: `${client} – Digital Marketing${hasSocial ? ' & Social Media' : ''} Report | ${month}`,
     month,
+    monthShort: period.month.short,
+    prevShort: period.compare.short,
     kind: `Digital Marketing${hasSocial ? ' and Social Media' : ''} Report`,
     sections,
     skipped,

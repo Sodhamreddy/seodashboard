@@ -452,3 +452,103 @@ export function KeywordPages({
     </>
   );
 }
+
+/** One section's figures for the closing tables: its name and every figure its page shows. */
+export type FigureGroup = { title: string; figs: Fig[] };
+
+/**
+ * The report's last pages: every figure of every section, month by month
+ * (Sep, Oct, Nov), with its change from the month before, two sections side
+ * by side on as many pages as it takes. The detail behind the big numbers.
+ */
+export function AllFigures({ groups, months, subtitle }: { groups: FigureGroup[]; months: string[]; subtitle: string }) {
+  // Fill two columns a page, a section at a time, in rows of about 25px (a section's heading and header row count as 2.5).
+  const BUDGET = 22;
+  const cost = (g: FigureGroup) => g.figs.length + 2.5;
+  const pages: FigureGroup[][][] = [];
+  let column: FigureGroup[] = [];
+  let used = 0;
+  const columns: FigureGroup[][] = [];
+  for (const group of groups.filter((g) => g.figs.length)) {
+    if (column.length && used + cost(group) > BUDGET) {
+      columns.push(column);
+      column = [];
+      used = 0;
+    }
+    column.push(group);
+    used += cost(group);
+  }
+  if (column.length) columns.push(column);
+  for (let i = 0; i < columns.length; i += 2) pages.push(columns.slice(i, i + 2));
+  if (!pages.length) return null;
+
+  const at = (f: Fig, label: string, i: number) => {
+    const j = f.seriesLabels?.indexOf(label) ?? -1;
+    if (j >= 0) return f.series?.[j] ?? null;
+    // A figure without a month-by-month series: its value and the month before, in the last two columns.
+    if (i === months.length - 1) return f.value;
+    if (i === months.length - 2) return f.prev;
+    return null;
+  };
+  return (
+    <>
+      {pages.map((cols, p) => (
+        <div key={p} className="vr-page vr-all" data-sec="all">
+          <header className="vr-head">
+            <span className="vr-mark" aria-hidden="true" />
+            <div>
+              <h2>
+                All the figures{pages.length > 1 ? <span className="vr-pg"> · {p + 1} of {pages.length}</span> : null}
+              </h2>
+              <div className="vr-period">{subtitle}</div>
+            </div>
+          </header>
+          <div className="vr-all-grid">
+            {cols.map((col, c) => (
+              <div key={c} className="vr-all-col">
+                {col.map((g) => (
+                  <table key={g.title} className="vr-alltbl">
+                    <thead>
+                      <tr>
+                        <th className="vr-all-t" colSpan={months.length + 2}>
+                          {g.title}
+                        </th>
+                      </tr>
+                      <tr>
+                        <th>Figure</th>
+                        {months.map((m, i) => (
+                          <th key={m} className={i === months.length - 1 ? 'num now' : 'num'}>
+                            {m}
+                          </th>
+                        ))}
+                        <th className="num">Change</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {g.figs.map((f) => {
+                        const v = verdict(f);
+                        return (
+                          <tr key={f.key}>
+                            <td>{f.label}</td>
+                            {months.map((m, i) => (
+                              <td key={m} className={i === months.length - 1 ? 'num now' : 'num'}>
+                                {formatValue(at(f, m, i), f.format)}
+                              </td>
+                            ))}
+                            <td className="num">
+                              {v ? <span className={`vr-chip ${v.tone}`}>{v.arrow ? `${v.arrow} ${v.amount}` : v.amount}</span> : <span className="vr-none">—</span>}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}

@@ -10,7 +10,7 @@ import { gbpMetrics, yelpMetrics } from '@/lib/kleza/imported-metrics';
 import { formatValue, type Metric } from '@/lib/kleza/metrics';
 import type { ImportRef } from '@/lib/kleza/imports';
 import { campaignMonth, platformMonths } from '@/lib/kleza/sheets';
-import { BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
+import { AllFigures, BarList, KeywordPages, Means, MiniStat, MoreFigures, Panel, Tile, shown, type Fig } from './visual';
 import { citySeries, loadCitySerp, type CityHistory } from '@/lib/kleza/city-serp';
 import { isRange, periodQuery, reportPeriod, resolvePeriod, type Month, type Period } from '@/lib/kleza/period';
 import { clientSessionEnded, lockedClient } from '@/lib/viewer';
@@ -404,7 +404,7 @@ function rankingMonths(series: CityHistory, upTo: string): number[] {
   return picked;
 }
 
-function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportSectionKey; page: Page; period: Period }) {
+function SectionPage({ keyName, page, period }: { keyName: ReportSectionKey; page: Page; period: Period }) {
   const { title, help } = SECTION_TITLE[keyName];
   const was = prevName(period);
   const hasSide = Boolean(page.chart || page.more?.length);
@@ -412,7 +412,8 @@ function SectionPage({ n, keyName, page, period }: { n: number; keyName: ReportS
     <>
     <div className="vr-page" data-sec={keyName}>
       <header className="vr-head">
-        <span className="vr-num">{String(n).padStart(2, '0')}</span>
+        {/* A blue mark in place of a section number: the title carries the page. */}
+        <span className="vr-mark" aria-hidden="true" />
         <div>
           <h2>{title}</h2>
           <div className="vr-period">
@@ -641,24 +642,44 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
             </div>
             <Panel title="In this report">
               <ol className="vr-toc">
-                {pages.map(({ key }, i) => (
+                {pages.map(({ key }) => (
                   <li key={key}>
-                    <span className="vr-num sm">{String(i + 1).padStart(2, '0')}</span>
+                    <span className="vr-tocmark" aria-hidden="true" />
                     <div>
                       <b>{SECTION_TITLE[key].title}</b>
                       <span>{SECTION_TITLE[key].short}</span>
                     </div>
                   </li>
                 ))}
+                {pages.length > 0 && (
+                  <li>
+                    <span className="vr-tocmark" aria-hidden="true" />
+                    <div>
+                      <b>All the figures</b>
+                      <span>Every figure in this report, month by month, with its change</span>
+                    </div>
+                  </li>
+                )}
               </ol>
 
             </Panel>
           </div>
         </div>
 
-        {pages.map(({ key, page }, i) => (
-          <SectionPage key={key} n={i + 1} keyName={key} page={page} period={period} />
+        {pages.map(({ key, page }) => (
+          <SectionPage key={key} keyName={key} page={page} period={period} />
         ))}
+
+        {/* The detail behind the pages: every figure, month by month. */}
+        <AllFigures
+          groups={pages.map(({ key, page }) => ({ title: SECTION_TITLE[key].title, figs: [...page.tiles, ...(page.more ?? [])] }))}
+          months={isRange(month) ? [compare.short || compare.label, month.short || month.label] : period.trail.map((m) => m.short)}
+          subtitle={
+            isRange(month)
+              ? `${month.label} beside ${compare.label}, with the change`
+              : `${period.trail.map((m) => m.short).join(', ').replace(/, ([^,]*)$/, ' and $1')} ${month.label.slice(-4)}, with each figure’s change from ${compare.short}`
+          }
+        />
 
         <p className="rpt-imprint">
           {data.ctx.name} · {month.label} · Prepared {prepared} by Kleza · kleza.io
