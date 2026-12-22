@@ -1,15 +1,16 @@
 /**
  * The report email's layout: a letter from the account manager — "Hi Nikhil,",
  * one line of introduction, a heading per channel with a few bullets, and the
- * agency's signature — set in a card: a dark band with Kleza's logo, the client
- * and month, the month's headline figures "at a glance" (as the PDF's cover)
- * across the card's full width, and under each channel its figures as
- * small graphs, two to a row, last month's bar in grey above this month's in blue.
+ * agency's signature — in a centred column on a white page: Kleza's logo and
+ * the month over a thin blue rule, the client's name, the month's headline
+ * figures in one strip (as the PDF's cover), and under each channel a compact
+ * scorecard: each figure's name over a small two-bar graph (last month grey,
+ * this month blue), then both months' values and the change.
  *
- * The card fills the reader's window, edge to edge. HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
- * the same; on a phone the two-to-a-row cells stack. The only images are the
- * logos, the badge and two icons, each with alt text for mail apps that hold
- * images back.
+ * HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
+ * the same; on a phone the headline strip and the signature stack. The only
+ * images are the logos, the badge and two icons, each with alt text for mail
+ * apps that hold images back.
  *
  * Pure (its one import is constants), so the Reports screen's Email preview and
  * the email that is actually sent are the same HTML.
@@ -86,67 +87,59 @@ const pill = (change: EmailBar['change']) =>
       }">${esc(change.text)}</span>`
     : '';
 
-/** A bar with its value just past its end; bars stop at 78% so the value always has room. */
-function bar(value: number, top: number, color: string, text: string, strong: boolean) {
-  const width = value > 0 ? Math.max(2, Math.round((value / (top || 1)) * 78)) : 0;
-  const cell = width
-    ? `<td width="${width}%" height="10" bgcolor="${color}" style="width:${width}%;height:10px;background:${color};font-size:0;line-height:0;border-radius:0 3px 3px 0">&nbsp;</td>`
-    : '';
-  return `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%"><tr>${cell}<td style="padding-left:8px;font-size:12px;white-space:nowrap;color:${
-    strong ? NAVY : MUTED
-  };${strong ? 'font-weight:bold' : ''}">${esc(text)}</td></tr></table>`;
+/** A thin bar, its length this value's share of the larger month. */
+function thinBar(value: number, top: number, color: string, height: number) {
+  const width = value > 0 ? Math.max(2, Math.round((value / (top || 1)) * 100)) : 0;
+  if (!width) return `<div style="height:${height}px;font-size:0;line-height:0">&nbsp;</div>`;
+  return `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%"><tr><td width="${width}%" height="${height}" bgcolor="${color}" style="width:${width}%;height:${height}px;background:${color};font-size:0;line-height:0;border-radius:0 2px 2px 0">&nbsp;</td>${
+    width < 100 ? '<td style="font-size:0;line-height:0">&nbsp;</td>' : ''
+  }</tr></table>`;
 }
 
-/** One figure: its name and change, then last month's bar above this month's. */
-function figure(b: EmailBar, draft: EmailDraft) {
-  const top = Math.max(b.now, b.before ?? 0);
-  const line = (name: string, value: number, color: string, text: string, strong: boolean) =>
-    `<tr><td width="34" style="width:34px;padding:2px 0;font-size:11px;color:${MUTED}">${name}</td><td style="padding:2px 0">${bar(value, top, color, text, strong)}</td></tr>`;
-  return `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%">
-<tr><td colspan="2" style="padding:0 0 5px;font-size:13px;font-weight:bold;color:${NAVY}">${esc(b.label)}&nbsp; ${pill(b.change)}</td></tr>${
-    b.before != null && b.beforeText != null ? line(esc(draft.prevShort ?? 'Before'), b.before, GREY, b.beforeText, false) : ''
-  }${line(esc(draft.monthShort ?? 'Now'), b.now, BLUE, b.nowText, true)}</table>`;
+/**
+ * A channel's figures as a scorecard: one row a figure, its name over a small
+ * graph (last month's bar above this month's), then each month's value and the change.
+ */
+function scorecard(bars: EmailBar[], draft: EmailDraft) {
+  const now = esc(draft.monthShort ?? 'This month');
+  const before = esc(draft.prevShort ?? 'Last month');
+  const head = (text: string, align: string, width: number) =>
+    `<td align="${align}" width="${width}%" style="width:${width}%;padding:8px 12px;font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:${MUTED};border-bottom:1px solid ${LINE}">${text}</td>`;
+  const rows = bars
+    .map((b, i) => {
+      const top = Math.max(b.now, b.before ?? 0);
+      const edge = i === bars.length - 1 ? '' : `border-bottom:1px solid ${LINE};`;
+      return `<tr>
+<td style="${edge}padding:10px 12px">
+<div style="font-size:13px;font-weight:bold;color:${NAVY};margin:0 0 6px">${esc(b.label)}</div>
+<div style="max-width:220px">${b.before != null ? thinBar(b.before, top, GREY, 5) + '<div style="height:3px;font-size:0;line-height:0">&nbsp;</div>' : ''}${thinBar(b.now, top, BLUE, 7)}</div>
+</td>
+<td align="right" style="${edge}padding:10px 12px;font-size:13px;color:${MUTED};white-space:nowrap">${b.beforeText != null ? esc(b.beforeText) : '–'}</td>
+<td align="right" style="${edge}padding:10px 12px;font-size:14px;font-weight:bold;color:${NAVY};white-space:nowrap">${esc(b.nowText)}</td>
+<td align="right" style="${edge}padding:10px 12px;white-space:nowrap">${pill(b.change) || `<span style="color:${MUTED}">–</span>`}</td>
+</tr>`;
+    })
+    .join('');
+  return `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;table-layout:fixed;margin:12px 0 0;border:1px solid ${LINE};border-radius:10px">
+<tr>${head('Figure', 'left', 46)}${head(before, 'right', 17)}${head(now, 'right', 17)}${head('Change', 'right', 20)}</tr>${rows}</table>`;
 }
 
-/** A channel's figures in a light box, two to a row (one under the other on a phone). */
-function chart(bars: EmailBar[], draft: EmailDraft) {
-  const swatch = (color: string) => `<span style="display:inline-block;width:9px;height:9px;background:${color};border-radius:2px"></span>`;
-  const rows: string[] = [];
-  for (let i = 0; i < bars.length; i += 2) {
-    const pair = bars.slice(i, i + 2);
-    rows.push(
-      `<tr>${pair
-        .map(
-          (b, j) =>
-            `<td class="kz-stack" width="50%" valign="top" style="width:50%;padding:12px ${j === 0 ? '14px' : '0'} 0 ${j === 0 ? '0' : '14px'}">${figure(b, draft)}</td>`,
-        )
-        .join('')}${pair.length === 1 ? '<td class="kz-stack kz-fill" width="50%" style="width:50%">&nbsp;</td>' : ''}</tr>`,
-    );
-  }
-  return `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;margin:12px 0 0;background:#F8FAFC;border:1px solid ${LINE};border-radius:10px"><tr><td style="padding:12px 16px 14px">
-<div style="font-size:11px;color:${MUTED}">${swatch(GREY)}&nbsp;${esc(draft.prevShort ?? 'Last month')} &nbsp;&nbsp;${swatch(BLUE)}&nbsp;${esc(draft.monthShort ?? 'This month')}</div>
-<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%">${rows.join('')}</table>
-</td></tr></table>`;
-}
-
-/** The headline figures in a row of boxes across the full width, as the PDF's cover: name, big number, change, last month. */
+/** The headline figures in one strip, divided like the PDF cover's tiles: name, big number, change, last month. */
 function glance(bars: EmailBar[], draft: EmailDraft) {
   const shown = bars.slice(0, 4);
+  const width = Math.floor(100 / shown.length);
   const cells = shown
     .map(
-      (b, i) => `<td class="kz-stack kz-glance" width="${Math.floor(100 / shown.length)}%" valign="top" style="width:${Math.floor(100 / shown.length)}%;padding:0 ${
-        i === shown.length - 1 ? '0' : '5px'
-      } 0 ${i === 0 ? '0' : '5px'}">
-<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;border:1px solid ${LINE};border-radius:10px;background:#FFFFFF"><tr><td style="padding:12px 14px 11px">
-<div style="font-size:11px;color:${MUTED};font-weight:bold">${esc(b.label)}</div>
-<div style="font-size:22px;line-height:1.25;font-weight:bold;color:${NAVY};margin:4px 0 5px">${esc(b.nowText)}</div>
-<div>${pill(b.change)}</div>
-${b.beforeText != null ? `<div style="font-size:11px;color:${MUTED};margin-top:5px">${esc(draft.prevShort ?? 'Before')}: ${esc(b.beforeText)}</div>` : ''}
-</td></tr></table></td>`,
+      (b, i) => `<td class="kz-stack kz-glance" width="${width}%" valign="top" style="width:${width}%;padding:14px 16px;${
+        i ? `border-left:1px solid ${LINE};` : ''
+      }">
+<div style="font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:${MUTED}">${esc(b.label)}</div>
+<div style="font-size:24px;line-height:1.2;font-weight:bold;color:${NAVY};margin:6px 0 6px">${esc(b.nowText)}</div>
+<div>${pill(b.change)}${b.beforeText != null ? `<span style="font-size:11px;color:${MUTED}">&nbsp; ${esc(draft.prevShort ?? 'Before')}: ${esc(b.beforeText)}</span>` : ''}</div>
+</td>`,
     )
     .join('');
-  return `<div style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:${MUTED};margin:0 0 8px">At a glance</div>
-<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>${cells}</tr></table>`;
+  return `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;table-layout:fixed;background:#F8FAFC;border:1px solid ${LINE};border-radius:10px"><tr>${cells}</tr></table>`;
 }
 
 /** A full address for a file under public/, or the path itself for the in-app preview. */
@@ -208,35 +201,40 @@ export function renderEmail(draft: EmailDraft, { greeting, sender, site = '' }: 
   const sections = draft.sections
     .map((section) =>
       row(
-        `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%"><tr><td style="border-left:4px solid ${BLUE};padding:1px 0 1px 10px;font-size:16px;font-weight:bold;color:${NAVY}">${esc(section.title)}</td></tr></table>` +
-          `<ul style="margin:10px 0 0;padding-left:22px">${section.bullets.map((bullet) => `<li style="margin:0 0 5px">${esc(bullet)}</li>`).join('')}</ul>` +
-          (section.chart?.length ? chart(section.chart, draft) : ''),
-        '20px 28px 4px',
+        `<div style="font-size:17px;font-weight:bold;color:${NAVY};padding:0 0 0 10px;border-left:3px solid ${BLUE};line-height:1.3">${esc(section.title)}</div>` +
+          `<ul style="margin:10px 0 0;padding-left:22px">${section.bullets.map((bullet) => `<li style="margin:0 0 4px">${esc(bullet)}</li>`).join('')}</ul>` +
+          (section.chart?.length ? scorecard(section.chart, draft) : ''),
+        '22px 0 0',
       ),
     )
     .join('');
-  const band = row(
-    `<img src="${esc(at(site, AGENCY.logoWhite))}" width="124" height="28" alt="${AGENCY.name}" style="display:block;width:124px;height:28px;border:0;font-size:20px;font-weight:bold;color:#FFFFFF">
-<div style="height:1px;background:rgba(255,255,255,.14);margin:16px 0 14px;font-size:0;line-height:0">&nbsp;</div>
-<div style="font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:#7DB2FF">Monthly marketing report</div>
-${draft.client ? `<div style="font-size:24px;line-height:1.3;font-weight:bold;color:#FFFFFF;margin-top:4px">${esc(draft.client)}</div>` : ''}
-<div style="font-size:13px;color:#CBD5E1;margin-top:2px">${esc(draft.month)}${draft.compareMonth ? ` · compared with ${esc(draft.compareMonth)}` : ''}</div>`,
-    `22px 28px;background:${NAVY}`,
-  ).replace('<td style="', `<td bgcolor="${NAVY}" style="`);
+  const header = row(
+    `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%"><tr>
+<td valign="middle"><img src="${esc(at(site, AGENCY.logo))}" width="132" height="30" alt="${AGENCY.name}" style="display:block;width:132px;height:30px;border:0;font-size:20px;font-weight:bold;color:${AGENCY.ink}"></td>
+<td valign="middle" align="right" style="font-size:12px;color:${MUTED};line-height:1.4"><span style="font-size:11px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:${BLUE}">Monthly marketing report</span><br>${esc(draft.month)}</td>
+</tr></table>`,
+    `0 0 16px;border-bottom:3px solid ${BLUE}`,
+  );
+  const title = row(
+    `${draft.client ? `<div style="font-size:26px;line-height:1.25;font-weight:bold;color:${NAVY}">${esc(draft.client)}</div>` : ''}
+<div style="font-size:14px;color:${MUTED};margin-top:2px">${esc(draft.month)}${draft.compareMonth ? ` compared with ${esc(draft.compareMonth)}` : ''}</div>`,
+    '20px 0 4px',
+  );
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>@media (max-width:560px){.kz-stack{display:block !important;width:100% !important;padding-left:0 !important;padding-right:0 !important}.kz-glance{padding:0 0 10px !important}.kz-fill{display:none !important}.kz-badge{text-align:left !important;padding-top:6px !important}.kz-rule{border-left:0 !important;border-top:2px solid ${AGENCY.rule} !important;padding-top:14px !important;margin-top:14px}}</style></head>
+<style>@media (max-width:560px){.kz-stack{display:block !important;width:100% !important;box-sizing:border-box !important;padding-left:0 !important;padding-right:0 !important}.kz-glance{padding:12px 14px !important;border-left:0 !important}.kz-glance + .kz-glance{border-top:1px solid ${LINE} !important}.kz-badge{text-align:left !important;padding-top:6px !important}.kz-rule{border-left:0 !important;border-top:2px solid ${AGENCY.rule} !important;padding-top:14px !important;margin-top:14px}}</style></head>
 <body style="margin:0;padding:0;background:#FFFFFF">
-<table ${TABLE} width="100%" bgcolor="#FFFFFF" style="border-collapse:collapse;width:100%;background:#FFFFFF"><tr><td style="padding:0">
-<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;background:#FFFFFF;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
-${band}
-${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '24px 28px 6px')}
-${draft.glance?.length ? row(glance(draft.glance, draft), '14px 28px 6px') : ''}
+<table ${TABLE} width="100%" bgcolor="#FFFFFF" style="border-collapse:collapse;width:100%;background:#FFFFFF"><tr><td align="center" style="padding:24px 16px">
+<table ${TABLE} width="720" style="border-collapse:collapse;width:100%;max-width:720px;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
+${header}
+${title}
+${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '14px 0 4px')}
+${draft.glance?.length ? row(glance(draft.glance, draft), '14px 0 0') : ''}
 ${sections}
-${row(p(esc(CLOSING), '0'), '22px 28px 4px')}
-${row(signature(site), `20px 28px 26px;border-top:1px solid ${LINE}`)}
+${row(p(esc(CLOSING), '0'), '26px 0 0')}
+${row(signature(site), `24px 0 0`)}
+${row(`<div style="font-size:11px;color:#94A3B8;border-top:1px solid ${LINE};padding-top:12px">${esc(draft.client ? `${draft.client} · ${draft.month} report` : `${draft.month} report`)} · prepared by ${esc(sender || AGENCY.name)} · <a href="${AGENCY.webUrl}" style="color:#94A3B8">${esc(AGENCY.web)}</a></div>`, '24px 0 0')}
 </table>
-<div style="font-family:${FONT};font-size:11px;color:#94A3B8;padding:12px 28px 18px;border-top:1px solid ${LINE}">${esc(draft.client ? `${draft.client} · ${draft.month} report` : `${draft.month} report`)} · prepared by ${esc(sender || AGENCY.name)} · <a href="${AGENCY.webUrl}" style="color:#94A3B8">${esc(AGENCY.web)}</a></div>
 </td></tr></table>
 </body></html>`;
 
