@@ -16,7 +16,6 @@ import { isRange, periodQuery, reportPeriod, resolvePeriod, type Month, type Per
 import { clientSessionEnded, lockedClient } from '@/lib/viewer';
 import { keywordLabel } from '@/lib/kleza/position';
 import { AGENCY } from '@/lib/kleza/brand';
-import { smtpSettings } from '@/lib/kleza/mailer';
 import { redirect } from 'next/navigation';
 import { getReport, parseSections, periodForEntry, type ReportEntry, type ReportSectionKey } from '@/lib/kleza/reports';
 import type { GbpLocation } from '@/lib/kleza/workbook';
@@ -469,29 +468,12 @@ function SectionPage({ keyName, page, period }: { keyName: ReportSectionKey; pag
 }
 
 /**
- * The closing page: who to ask about the report, signed as the agency's email
- * is — sign-off and logo, website and address, badge — with the address of the
- * client's live dashboard.
+ * The closing page: the agency's signature, as its email is signed — sign-off
+ * and logo, website and address, badge.
  */
-function ContactPage({ client, month }: { client: string; month: string }) {
-  const site = smtpSettings().site;
+function ContactPage() {
   return (
     <div className="vr-page vr-contact" data-sec="contact">
-      <section className="vr-contact-band">
-        {/* eslint-disable-next-line @next/next/no-img-element -- a static brand file, printed */}
-        <img src={AGENCY.logoWhite} alt={AGENCY.name} width={150} height={34} />
-        <div className="vr-contact-lead">
-          <div className="vr-kicker">Thank you</div>
-          <h2>Questions about this report?</h2>
-          <p>
-            Reply to the report email, or get in touch with us below, and we will gladly walk you through any of {client}’s {month} figures.
-          </p>
-        </div>
-        <div className="vr-contact-live">
-          <span>Every figure, for any month, on your live dashboard</span>
-          <b>{site.replace(/^https?:\/\//, '')}</b>
-        </div>
-      </section>
       <section className="vr-contact-sign">
         <div className="vr-sign-who">
           <div className="vr-sign-off">{AGENCY.signOff}</div>
@@ -741,7 +723,7 @@ export default async function ClientReportPage({ searchParams }: { searchParams?
           }
         />
 
-        <ContactPage client={data.ctx.name} month={month.label} />
+        <ContactPage />
 
         <p className="rpt-imprint">
           {data.ctx.name} · {month.label} · Prepared {prepared} by Kleza · kleza.io

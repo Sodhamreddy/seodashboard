@@ -242,16 +242,9 @@
 .kz .vr-alltbl .vr-none {color:#94A3B8}
 .kz .vr-head h2 .vr-pg {font-size:14px;font-weight:600;color:#64748B}
 
-/* The closing page: a dark panel asking for questions, then the agency's signature. */
-.kz .vr-contact {justify-content:space-between;gap:22px}
-.kz .vr-contact-band {flex:1;background:linear-gradient(120deg,#061A31,#0E3762);color:#fff;border-radius:14px;padding:30px 36px;display:flex;flex-direction:column;justify-content:space-between;gap:22px}
-.kz .vr-contact-band img {display:block;width:150px;height:auto}
-.kz .vr-contact-lead {max-width:640px}
-.kz .vr-contact-lead h2 {margin:8px 0 10px;font-size:34px;line-height:1.15;font-weight:800;letter-spacing:-.02em;color:#fff}
-.kz .vr-contact-lead p {margin:0;font-size:16px;line-height:1.55;color:#CBD5E1}
-.kz .vr-contact-live {display:flex;flex-direction:column;gap:3px;border-top:1px solid rgba(255,255,255,.16);padding-top:16px;font-size:13px;color:#94A3B8}
-.kz .vr-contact-live b {font-size:17px;color:#fff;font-weight:700}
-.kz .vr-contact-sign {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto;align-items:center;gap:30px;padding:8px 14px 10px}
+/* The closing page: the agency's signature, in the middle of the page between two light rules. */
+.kz .vr-contact {justify-content:center}
+.kz .vr-contact-sign {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto;align-items:center;gap:30px;padding:34px 24px;border-top:1px solid #E3E9F2;border-bottom:1px solid #E3E9F2}
 .kz .vr-sign-off {font-size:19px;color:#30387B}
 .kz .vr-sign-team {margin:4px 0 14px;font-size:28px;font-weight:800;color:#30387B}
 .kz .vr-sign-who img {display:block;width:196px;height:auto}

@@ -1,11 +1,12 @@
 /**
  * The report email's layout: a letter from the account manager — "Hi Nikhil,",
  * one line of introduction, a heading per channel with a few bullets, and the
- * agency's signature — in a centred column on a white page: Kleza's logo and
- * the month over a thin blue rule, the client's name, the month's headline
- * figures in one strip (as the PDF's cover), and under each channel a compact
- * scorecard: each figure's name over a small two-bar graph (last month grey,
- * this month blue), then both months' values and the change.
+ * agency's signature — in a centred column on a white page: a dark band with
+ * Kleza's logo, the client and the month (as the PDF's cover), the month's
+ * headline figures as cards edged green or red, and under each channel, below
+ * a tinted heading, a compact scorecard: each figure's name over a small
+ * two-bar graph (last month grey, this month blue), both months' values and
+ * the change.
  *
  * HTML tables with inline styles, so Gmail, Outlook and phone mail apps draw it
  * the same; on a phone the headline strip and the signature stack. The only
@@ -104,11 +105,11 @@ function scorecard(bars: EmailBar[], draft: EmailDraft) {
   const now = esc(draft.monthShort ?? 'This month');
   const before = esc(draft.prevShort ?? 'Last month');
   const head = (text: string, align: string, width: number) =>
-    `<td align="${align}" width="${width}%" style="width:${width}%;padding:8px 12px;font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:${MUTED};border-bottom:1px solid ${LINE}">${text}</td>`;
+    `<td align="${align}" width="${width}%" bgcolor="#F1F5F9" style="width:${width}%;padding:9px 12px;background:#F1F5F9;font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:#475569;border-bottom:1px solid ${LINE}">${text}</td>`;
   const rows = bars
     .map((b, i) => {
       const top = Math.max(b.now, b.before ?? 0);
-      const edge = i === bars.length - 1 ? '' : `border-bottom:1px solid ${LINE};`;
+      const edge = (i === bars.length - 1 ? '' : `border-bottom:1px solid ${LINE};`) + (i % 2 ? 'background:#FAFBFD;' : '');
       return `<tr>
 <td style="${edge}padding:10px 12px">
 <div style="font-size:13px;font-weight:bold;color:${NAVY};margin:0 0 6px">${esc(b.label)}</div>
@@ -120,26 +121,29 @@ function scorecard(bars: EmailBar[], draft: EmailDraft) {
 </tr>`;
     })
     .join('');
-  return `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;table-layout:fixed;margin:12px 0 0;border:1px solid ${LINE};border-radius:10px">
+  return `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;table-layout:fixed;margin:14px 0 0;border:1px solid ${LINE};border-radius:10px;overflow:hidden">
 <tr>${head('Figure', 'left', 46)}${head(before, 'right', 17)}${head(now, 'right', 17)}${head('Change', 'right', 20)}</tr>${rows}</table>`;
 }
 
-/** The headline figures in one strip, divided like the PDF cover's tiles: name, big number, change, last month. */
+const EDGE: Record<'good' | 'bad' | 'flat', string> = { good: '#16A34A', bad: '#DC2626', flat: '#94A3B8' };
+
+/** The headline figures as cards across the column, each edged green or red as the PDF cover's tiles: name, big number, change, last month. */
 function glance(bars: EmailBar[], draft: EmailDraft) {
   const shown = bars.slice(0, 4);
   const width = Math.floor(100 / shown.length);
   const cells = shown
-    .map(
-      (b, i) => `<td class="kz-stack kz-glance" width="${width}%" valign="top" style="width:${width}%;padding:14px 16px;${
-        i ? `border-left:1px solid ${LINE};` : ''
-      }">
+    .map((b, i) => {
+      const edge = EDGE[b.change?.tone ?? 'flat'];
+      return `<td class="kz-stack kz-glance" width="${width}%" valign="top" style="width:${width}%;padding:0 ${i === shown.length - 1 ? '0' : '6px'} 0 ${i === 0 ? '0' : '6px'}">
+<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;background:#FFFFFF;border:1px solid ${LINE};border-top:3px solid ${edge};border-radius:10px"><tr><td style="padding:13px 15px 12px">
 <div style="font-size:11px;font-weight:bold;letter-spacing:.04em;text-transform:uppercase;color:${MUTED}">${esc(b.label)}</div>
-<div style="font-size:24px;line-height:1.2;font-weight:bold;color:${NAVY};margin:6px 0 6px">${esc(b.nowText)}</div>
+<div style="font-size:26px;line-height:1.2;font-weight:bold;color:${NAVY};margin:6px 0 7px">${esc(b.nowText)}</div>
 <div>${pill(b.change)}${b.beforeText != null ? `<span style="font-size:11px;color:${MUTED}">&nbsp; ${esc(draft.prevShort ?? 'Before')}: ${esc(b.beforeText)}</span>` : ''}</div>
-</td>`,
-    )
+</td></tr></table></td>`;
+    })
     .join('');
-  return `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%;table-layout:fixed;background:#F8FAFC;border:1px solid ${LINE};border-radius:10px"><tr>${cells}</tr></table>`;
+  return `<div style="font-size:12px;font-weight:bold;letter-spacing:.08em;text-transform:uppercase;color:${MUTED};margin:0 0 9px">The month at a glance</div>
+<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>${cells}</tr></table>`;
 }
 
 /** A full address for a file under public/, or the path itself for the in-app preview. */
@@ -201,35 +205,32 @@ export function renderEmail(draft: EmailDraft, { greeting, sender, site = '' }: 
   const sections = draft.sections
     .map((section) =>
       row(
-        `<div style="font-size:17px;font-weight:bold;color:${NAVY};padding:0 0 0 10px;border-left:3px solid ${BLUE};line-height:1.3">${esc(section.title)}</div>` +
+        `<table ${TABLE} width="100%" style="border-collapse:separate;width:100%"><tr><td bgcolor="#EFF5FF" style="background:#EFF5FF;border-left:4px solid ${BLUE};border-radius:0 8px 8px 0;padding:9px 14px;font-size:16px;font-weight:bold;color:${NAVY}">${esc(section.title)}</td></tr></table>` +
           `<ul style="margin:10px 0 0;padding-left:22px">${section.bullets.map((bullet) => `<li style="margin:0 0 4px">${esc(bullet)}</li>`).join('')}</ul>` +
           (section.chart?.length ? scorecard(section.chart, draft) : ''),
-        '22px 0 0',
+        '26px 0 0',
       ),
     )
     .join('');
   const header = row(
     `<table ${TABLE} width="100%" style="border-collapse:collapse;width:100%"><tr>
-<td valign="middle"><img src="${esc(at(site, AGENCY.logo))}" width="132" height="30" alt="${AGENCY.name}" style="display:block;width:132px;height:30px;border:0;font-size:20px;font-weight:bold;color:${AGENCY.ink}"></td>
-<td valign="middle" align="right" style="font-size:12px;color:${MUTED};line-height:1.4"><span style="font-size:11px;font-weight:bold;letter-spacing:.1em;text-transform:uppercase;color:${BLUE}">Monthly marketing report</span><br>${esc(draft.month)}</td>
-</tr></table>`,
-    `0 0 16px;border-bottom:3px solid ${BLUE}`,
-  );
-  const title = row(
-    `${draft.client ? `<div style="font-size:26px;line-height:1.25;font-weight:bold;color:${NAVY}">${esc(draft.client)}</div>` : ''}
-<div style="font-size:14px;color:${MUTED};margin-top:2px">${esc(draft.month)}${draft.compareMonth ? ` compared with ${esc(draft.compareMonth)}` : ''}</div>`,
-    '20px 0 4px',
-  );
+<td valign="middle"><img src="${esc(at(site, AGENCY.logoWhite))}" width="124" height="28" alt="${AGENCY.name}" style="display:block;width:124px;height:28px;border:0;font-size:20px;font-weight:bold;color:#FFFFFF"></td>
+<td valign="middle" align="right" style="font-size:12px;color:#94A3B8;line-height:1.4"><span style="font-size:11px;font-weight:bold;letter-spacing:.12em;text-transform:uppercase;color:#7DB2FF">Monthly marketing report</span><br>${esc(draft.month)}</td>
+</tr></table>
+<div style="height:1px;background:rgba(255,255,255,.14);margin:18px 0 16px;font-size:0;line-height:0">&nbsp;</div>
+${draft.client ? `<div style="font-size:28px;line-height:1.2;font-weight:bold;color:#FFFFFF">${esc(draft.client)}</div>` : ''}
+<div style="font-size:14px;color:#CBD5E1;margin-top:4px">${esc(draft.month)}${draft.compareMonth ? ` compared with ${esc(draft.compareMonth)}` : ''}</div>`,
+    `24px 28px 24px;background:${NAVY};background-image:linear-gradient(120deg,#061A31,#0E3762);border-radius:12px`,
+  ).replace('<td style="', `<td bgcolor="${NAVY}" style="`);
 
   const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>@media (max-width:560px){.kz-stack{display:block !important;width:100% !important;box-sizing:border-box !important;padding-left:0 !important;padding-right:0 !important}.kz-glance{padding:12px 14px !important;border-left:0 !important}.kz-glance + .kz-glance{border-top:1px solid ${LINE} !important}.kz-badge{text-align:left !important;padding-top:6px !important}.kz-rule{border-left:0 !important;border-top:2px solid ${AGENCY.rule} !important;padding-top:14px !important;margin-top:14px}}</style></head>
+<style>@media (max-width:560px){.kz-stack{display:block !important;width:100% !important;box-sizing:border-box !important;padding-left:0 !important;padding-right:0 !important}.kz-glance{padding:0 0 10px !important}.kz-badge{text-align:left !important;padding-top:6px !important}.kz-rule{border-left:0 !important;border-top:2px solid ${AGENCY.rule} !important;padding-top:14px !important;margin-top:14px}}</style></head>
 <body style="margin:0;padding:0;background:#FFFFFF">
 <table ${TABLE} width="100%" bgcolor="#FFFFFF" style="border-collapse:collapse;width:100%;background:#FFFFFF"><tr><td align="center" style="padding:24px 16px">
 <table ${TABLE} width="720" style="border-collapse:collapse;width:100%;max-width:720px;font-family:${FONT};font-size:15px;line-height:1.55;color:#1F2937;text-align:left">
 ${header}
-${title}
-${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '14px 0 4px')}
-${draft.glance?.length ? row(glance(draft.glance, draft), '14px 0 0') : ''}
+${row(p(esc(greetingLine(greeting))) + p(esc(intro(draft)), '0'), '24px 0 4px')}
+${draft.glance?.length ? row(glance(draft.glance, draft), '18px 0 0') : ''}
 ${sections}
 ${row(p(esc(CLOSING), '0'), '26px 0 0')}
 ${row(signature(site), `24px 0 0`)}
