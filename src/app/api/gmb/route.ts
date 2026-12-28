@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { getGmbReviews, isGmbFailure, replyToGmbReview } from '@/lib/providers/gmb';
 import { loadGmbRules, saveGmbRules, type GmbRules } from '@/lib/providers/gmb-automation';
 
@@ -12,7 +12,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'A rules object with templates is required.' }, { status: 400 });
   }
 
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   await saveGmbRules(domain, body.rules);
   return NextResponse.json({ ok: true, rules: await loadGmbRules(domain, body.rules.businessName) });
 }
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 
   // Guard against replying to a review that already has one: the API would
   // silently overwrite the published text.
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   const report = await getGmbReviews(domain);
   if (!isGmbFailure(report)) {
     const target = report.reviews.find((review) => review.name === body.reviewName);

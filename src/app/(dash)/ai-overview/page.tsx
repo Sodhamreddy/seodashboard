@@ -3,7 +3,7 @@ import { AiOverviewPanel } from '@/components/panels/AiOverviewPanel';
 import { AiQuestionsPanel } from '@/components/panels/AiQuestionsPanel';
 import { loadQuestions } from '@/lib/providers/aiQuestions';
 import { Note } from '@/components/ui/primitives';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { engineConfigured, loadAiVisibility } from '@/lib/providers/aiVisibility';
 import { getKeywordReport } from '@/lib/providers/keywords';
 import { MAX_KEYWORDS } from '@/lib/ai-visibility';
@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
  * there is its own measurement with its own cadence.
  */
 export default async function AiOverviewPage() {
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   const [runs, keywords, questionSet] = await Promise.all([
     loadAiVisibility(domain),
     getKeywordReport(domain),

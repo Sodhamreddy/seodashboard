@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { GmbReviewsTool } from '@/components/tools/GmbReviewsTool';
 import { Button, Card, CardHeader, EmptyState, Note } from '@/components/ui/primitives';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { getGmbReviews, gmbFailureReason, isGmbFailure } from '@/lib/providers/gmb';
 import { buildDrafts, loadGmbRules } from '@/lib/providers/gmb-automation';
 import { getConnection, hasBusinessScope } from '@/lib/providers/googleAuth';
@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
  * so the page explains the whole sequence rather than saying "not connected".
  */
 export default async function GmbReviewsPage() {
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   const google = await getConnection();
   const scopeGranted = google.connected && hasBusinessScope(google.scopes);
 

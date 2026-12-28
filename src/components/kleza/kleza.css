@@ -892,6 +892,10 @@
 .kz .app .lr-explain, .kz .app .muted {line-height:1.55}
 .kz .chart-cap {font-size:13px;font-weight:600;color:#334155;margin:0 0 8px}
 .kz .lr-key {display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+/* The key's labels and badges are not the legend's small swatches: full width, with their text. */
+.kz .sh-legend.lr-key span {width:auto;height:auto;margin:0;border-radius:0}
+.kz .sh-legend.lr-key > span {display:inline-flex;align-items:center;gap:6px}
+.kz .sh-legend.lr-key .lr-pos {border-radius:7px;margin:0;padding:1px 7px;font-size:11px}
 
 
 /* Overview · Social media: three charts side by side, each with a bold heading. */

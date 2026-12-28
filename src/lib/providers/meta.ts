@@ -191,7 +191,17 @@ export async function resolveMetaPage(domain: string): Promise<PageResolution> {
   try {
     pages = await listMetaPages();
   } catch (error) {
-    return { ok: false, note: `Facebook refused the connection: ${error instanceof Error ? error.message : 'unknown error'}`, pages: [] };
+    const message = error instanceof Error ? error.message : '';
+    // Graph's "Error validating access token" (password changed, session ended
+    // or the token ran out) is said plainly, with what fixes it.
+    const expired = /access token|session has been invalidated|session has expired|code 190|OAuthException/i.test(message);
+    return {
+      ok: false,
+      note: expired
+        ? 'The Facebook connection has expired (its password changed or the session ended). Renew the Facebook access token on the server to bring social figures back.'
+        : `Facebook refused the connection: ${message || 'unknown error'}`,
+      pages: [],
+    };
   }
   const bare = domain.replace(/^www\./, '').toLowerCase();
   const client = (await loadClients()).find((entry) => entry.domain === bare);

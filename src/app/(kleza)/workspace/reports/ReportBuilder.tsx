@@ -443,9 +443,7 @@ export function ReportBuilder({
                         />
                       </td>
                       <td>
-                        <b>
-                          {index + 1}. {section.label}
-                        </b>
+                        <b>{section.label}</b>
                         <div className="muted" style={{ fontSize: 12 }}>
                           {section.hint}
                         </div>
@@ -677,7 +675,7 @@ export function ReportBuilder({
                 className={tab.extra ? 'rp-tab rp-gap' : 'rp-tab'}
                 onClick={(event) => showSection(tab.key, event.currentTarget)}
               >
-                <span>{index < tabs.length - 2 ? `${index + 1}. ${tab.label}` : tab.label}</span>
+                <span>{tab.label}</span>
                 {!tab.ready && (
                   <span className="rp-nc" title="Not connected: the report prints a short note here">
                     No data

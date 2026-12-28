@@ -79,7 +79,19 @@ export default async function SocialPage({
           ]}
           views={hasImport && !locked ? ['All platforms', 'Connect Facebook'] : undefined}
           panels={[
-            ...(hasImport ? [allPlatforms] : []),
+            ...(hasImport
+              ? [
+                  <div key="all" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Why the live figures are missing, said where the admin looks first rather than only in the notes. */}
+                    {!locked && (
+                      <div className="set-notice warn admin-only" role="status">
+                        <b>Facebook and Instagram figures are not coming through.</b> {social.note}
+                      </div>
+                    )}
+                    {allPlatforms}
+                  </div>,
+                ]
+              : []),
             <div key="nc" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <KzNotConnected title="Social media is not connected for this client">{social.note}</KzNotConnected>
               {social.pages.length > 0 && !locked && <PagePicker clientId={ctx.client?.id ?? null} clientName={ctx.name} pages={social.pages} />}

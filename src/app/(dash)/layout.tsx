@@ -5,11 +5,11 @@ import { Topbar } from '@/components/shell/Topbar';
 import '@/components/kleza/kleza.css';
 import { Icon } from '@/components/ui/Icon';
 import { SESSION_COOKIE, verifySessionToken } from '@/lib/auth';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const session = await verifySessionToken(cookies().get(SESSION_COOKIE)?.value);
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
 
   return (
     <div className="flex min-h-screen">

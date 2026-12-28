@@ -6,7 +6,7 @@ import {
   renameClient,
   updateClientProviders,
 } from '@/lib/clients';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { parseKeywordLines } from '@/lib/keywords-list';
 import { invalidateCache } from '@/lib/providers/cache';
 
@@ -16,7 +16,7 @@ export async function GET() {
   const clients = await loadClients();
   // The active domain travels with the roster so a client-side consumer (the
   // report builder) does not have to parse the cookie itself.
-  return NextResponse.json({ clients, activeDomain: getActiveDomain() });
+  return NextResponse.json({ clients, activeDomain: await activeDomain() });
 }
 
 export async function POST(request: Request) {

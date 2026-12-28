@@ -8,7 +8,7 @@ import { loadClients } from '@/lib/clients';
 import { serperConfigured } from '@/lib/free-serp';
 import { Badge, Card, Note, cx } from '@/components/ui/primitives';
 import { SERIES } from '@/lib/chart-palette';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { number, relativeTime } from '@/lib/format';
 import { loadSerp } from '@/lib/providers/serp';
 import { compareSnapshots, serpTrend } from '@/lib/serp';
@@ -27,7 +27,7 @@ export const dynamic = 'force-dynamic';
  * rather than a column bolted onto the other.
  */
 export default async function SerpPage() {
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   const store = await loadSerp(domain);
   const client = (await loadClients()).find((entry) => entry.domain === domain);
   const savedKeywords = client?.keywords ?? [];

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { MAX_KEYWORDS, type AiEngine, type AiRunMode } from '@/lib/ai-visibility';
 import { loadClients } from '@/lib/clients';
-import { getActiveDomain } from '@/lib/domain';
+import { activeDomain } from '@/lib/domain';
 import { loadQuestions } from '@/lib/providers/aiQuestions';
 import { getJob, startJob } from '@/lib/providers/aiJobs';
 import {
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => ({}))) as { engine?: AiEngine; mode?: AiRunMode };
   const engine = body.engine ?? 'gemini';
   const mode: AiRunMode = body.mode === 'questions' ? 'questions' : 'keywords';
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
 
   const client = (await loadClients()).find((entry) => entry.domain === domain);
   const questionSet = mode === 'questions' ? await loadQuestions(domain) : null;
@@ -86,6 +86,6 @@ export async function GET(request: Request) {
       ? NextResponse.json({ job })
       : NextResponse.json({ error: 'No such check — it may have finished over an hour ago.' }, { status: 404 });
   }
-  const domain = getActiveDomain();
+  const domain = await activeDomain();
   return NextResponse.json({ domain, runs: await loadAiVisibility(domain) });
 }
