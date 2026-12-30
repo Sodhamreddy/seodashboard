@@ -327,7 +327,8 @@ export async function getSocialMonth(page: MetaPage, from: string, to: string): 
           return null;
         }
       }
-      return sumValue;
+      // Meta nets some counts (saves less unsaves), which can dip below zero; a month's count cannot.
+      return Math.max(0, sumValue);
     };
     const [values, followersEnd] = await Promise.all([
       Promise.all(['reach', 'views', 'accounts_engaged', 'total_interactions', 'likes', 'comments', 'shares', 'saves', 'profile_views'].map(total)),

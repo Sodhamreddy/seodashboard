@@ -165,7 +165,13 @@ export default async function SocialPage({
                   <span className="dotb" />
                   <span>
                     {cur.posts[0].platform} · {cur.posts[0].date.slice(5).replace('-', '/')} · {n(cur.posts[0].engagement)} engagements —{' '}
-                    {cur.posts[0].text.slice(0, 80) || cur.posts[0].type}
+                    {(() => {
+                      // Cut at a word, not mid-word, with an ellipsis when shortened.
+                      const text = cur.posts[0].text.trim();
+                      if (!text) return cur.posts[0].type;
+                      if (text.length <= 110) return text;
+                      return `${text.slice(0, 110).replace(/\s+\S*$/, '')}…`;
+                    })()}
                   </span>
                 </li>
               </ul>
