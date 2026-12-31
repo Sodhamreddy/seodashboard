@@ -12,9 +12,10 @@ import { readJson, writeJson } from './store';
  * saved, how long it is and when it changed.
  */
 
-export type ServiceKeyName = 'serper';
+export type ServiceKeyName = 'serper' | 'meta';
 
-type Stored = { key: string; at: string; by?: string };
+/** `label` and `expires` describe the key (whose it is, when it runs out) without revealing it. */
+type Stored = { key: string; at: string; by?: string; label?: string; expires?: string | null };
 type KeyFile = Partial<Record<ServiceKeyName, Stored>>;
 
 const PATH = join('settings', 'keys.json');
@@ -33,14 +34,16 @@ export function savedKey(name: ServiceKeyName): string {
   return readSync()[name]?.key?.trim() ?? '';
 }
 
-export function savedKeyInfo(name: ServiceKeyName): { length: number; at: string; by?: string } | null {
+export type SavedKeyInfo = { length: number; at: string; by?: string; label?: string; expires?: string | null };
+
+export function savedKeyInfo(name: ServiceKeyName): SavedKeyInfo | null {
   const entry = readSync()[name];
-  return entry?.key ? { length: entry.key.length, at: entry.at, by: entry.by } : null;
+  return entry?.key ? { length: entry.key.length, at: entry.at, by: entry.by, label: entry.label, expires: entry.expires } : null;
 }
 
-export async function saveKey(name: ServiceKeyName, key: string | null, by?: string) {
+export async function saveKey(name: ServiceKeyName, key: string | null, by?: string, about?: { label?: string; expires?: string | null }) {
   const file = await readJson<KeyFile>(PATH, {});
-  if (key) file[name] = { key, at: new Date().toISOString(), by };
+  if (key) file[name] = { key, at: new Date().toISOString(), by, ...about };
   else delete file[name];
   await writeJson(PATH, file);
 }

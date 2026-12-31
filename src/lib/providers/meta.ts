@@ -3,7 +3,8 @@
  *
  *   META_ACCESS_TOKEN    a user (or system-user) token with pages_show_list,
  *                        pages_read_engagement, read_insights, instagram_basic
- *                        and instagram_manage_insights
+ *                        and instagram_manage_insights. A token pasted in
+ *                        Settings (.data/settings/keys.json) is used instead.
  *   META_GRAPH_VERSION   optional, default v27.0 (newest served on 2026-12-01)
  *
  * The token lists the Pages it can read; a client's Page is the one whose id
@@ -24,11 +25,65 @@
  * Server-only.
  */
 import { loadClients } from '../clients';
+import { savedKey } from '../service-keys';
 
 const VERSION = process.env.META_GRAPH_VERSION?.trim() || 'v27.0';
 const ROOT = `https://graph.facebook.com/${VERSION}`;
 
-export const metaToken = () => process.env.META_ACCESS_TOKEN?.trim() ?? '';
+/**
+ * The token in use: the one pasted in Settings, else the server's env value.
+ * A change of token drops the Pages and Page tokens the old one listed.
+ */
+let lastToken = '';
+export function metaToken(): string {
+  const token = savedKey('meta') || process.env.META_ACCESS_TOKEN?.trim() || '';
+  if (token !== lastToken) {
+    lastToken = token;
+    pagesCache = null;
+    pageTokens.clear();
+    directPages.clear();
+  }
+  return token;
+}
+
+export type MetaTokenCheck =
+  | { ok: true; name: string; expires: string | null; missing: string[] }
+  | { ok: false; error: string };
+
+/** What Social Media needs the token to allow. */
+const NEEDED_SCOPES = ['pages_show_list', 'pages_read_engagement', 'read_insights', 'instagram_basic', 'instagram_manage_insights'];
+
+/** Asks Facebook whose token this is, whether it still works and when it runs out. */
+export async function checkMetaToken(token: string): Promise<MetaTokenCheck> {
+  if (!token) return { ok: false, error: 'No token.' };
+  try {
+    const me = await graph<{ id?: string; name?: string }>('/me?fields=id,name', token);
+    const debug = await graph<{ data?: { expires_at?: number; data_access_expires_at?: number; scopes?: string[] } }>(
+      `/debug_token?input_token=${encodeURIComponent(token)}`,
+      token,
+    ).catch(() => ({ data: undefined }));
+    // The token's own end (0 = never) and the end of its data access, which a
+    // never-ending user token still has: whichever comes first stops the figures.
+    const ends = [debug.data?.expires_at, debug.data?.data_access_expires_at].filter((at): at is number => !!at && at > 0);
+    const at = ends.length ? Math.min(...ends) : 0;
+    const scopes = debug.data?.scopes;
+    return {
+      ok: true,
+      name: me.name ?? me.id ?? 'Facebook account',
+      expires: at > 0 ? new Date(at * 1000).toISOString() : null,
+      missing: scopes ? NEEDED_SCOPES.filter((scope) => !scopes.includes(scope)) : [],
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    const expired = /session has been invalidated|session has expired|expired/i.test(message);
+    return {
+      ok: false,
+      error: expired
+        ? 'Facebook says this token has expired (its password changed or the session ended). Generate a new one.'
+        : `Facebook did not accept this token: ${message || 'unknown error'}`,
+    };
+  }
+}
 
 export type MetaPage = {
   id: string;
@@ -185,7 +240,7 @@ export type PageResolution =
 /** The client's Page: the saved id, else a Page whose website names the domain. */
 export async function resolveMetaPage(domain: string): Promise<PageResolution> {
   if (!metaToken()) {
-    return { ok: false, note: 'Facebook and Instagram are not set up on the server yet.', pages: [] };
+    return { ok: false, note: 'Facebook and Instagram are not set up yet. Paste a Facebook access token in Settings.', pages: [] };
   }
   let pages: MetaPage[];
   try {
@@ -198,7 +253,7 @@ export async function resolveMetaPage(domain: string): Promise<PageResolution> {
     return {
       ok: false,
       note: expired
-        ? 'The Facebook connection has expired (its password changed or the session ended). Renew the Facebook access token on the server to bring social figures back.'
+        ? 'The Facebook connection has expired (its password changed or the session ended). Paste a new Facebook access token in Settings to bring social figures back.'
         : `Facebook refused the connection: ${message || 'unknown error'}`,
       pages: [],
     };
@@ -516,7 +571,7 @@ export function getBoostedAds(from: string, to: string): Promise<BoostScan> {
 
 async function scanAds(from: string, to: string): Promise<BoostScan> {
   const token = metaToken();
-  if (!token) return { ads: [], accounts: 0, failed: 0, error: 'Facebook and Instagram are not set up on the server yet.' };
+  if (!token) return { ads: [], accounts: 0, failed: 0, error: 'Facebook and Instagram are not set up yet. Paste a Facebook access token in Settings.' };
   type Account = { account_id: string; name: string; currency: string };
   const accounts: Account[] = [];
   try {

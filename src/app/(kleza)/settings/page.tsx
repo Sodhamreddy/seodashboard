@@ -10,9 +10,10 @@ import { claudeReady } from '@/lib/kleza/agent';
 import { smtpSettings } from '@/lib/kleza/mailer';
 import { engineConfigured } from '@/lib/providers/aiVisibility';
 import { getConnection, googleRedirectUri, hasAnalyticsScope, hasBusinessScope } from '@/lib/providers/googleAuth';
-import { metaToken } from '@/lib/providers/meta';
+import { checkMetaToken, metaToken } from '@/lib/providers/meta';
 import { savedKeyInfo } from '@/lib/service-keys';
 import { ClientSetup } from './ClientSetup';
+import { MetaToken } from './MetaToken';
 import { SerperKey } from './SerperKey';
 
 export const metadata: Metadata = { title: 'Settings · Kleza Reports' };
@@ -48,10 +49,13 @@ function Check({ on }: { on: boolean }) {
 }
 
 export default async function SettingsPage({ searchParams }: { searchParams?: Search }) {
-  const [session, clients, google] = await Promise.all([
+  const token = metaToken();
+  const [session, clients, google, metaLive] = await Promise.all([
     verifySessionToken(cookies().get(SESSION_COOKIE)?.value),
     loadClients(),
     getConnection(),
+    // Whether the Facebook token in use still works, asked as Settings opens.
+    token ? checkMetaToken(token) : Promise.resolve(null),
   ]);
   const credentials = authCredentials();
   const result = searchParams?.google ? GOOGLE_RESULT[searchParams.google] : undefined;
@@ -86,7 +90,7 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
       ready: (process.env.ADS_PROVIDER ?? '').toLowerCase() === 'google' && !!ads.developerToken && !!ads.clientId && !!ads.clientSecret,
       note: 'Campaign figures on Google Ads and Overview',
     },
-    { label: 'Facebook & Instagram', ready: !!metaToken(), note: 'Social Media' },
+    { label: 'Facebook & Instagram', ready: !!metaLive?.ok, note: 'Social Media (token below)' },
     { label: 'Google rank checks', ready: serperConfigured(), note: 'Rank Checks and Local Rankings' },
     { label: 'SERP Agent connection', ready: !!process.env.AUTOMATION_INGEST_TOKEN?.trim(), note: 'City rankings posted by the SERP Agent' },
     { label: 'AI checks (Gemini)', ready: engineConfigured('gemini'), note: 'AI Checks and AI Visibility' },
@@ -216,6 +220,13 @@ export default async function SettingsPage({ searchParams }: { searchParams?: Se
           </ul>
         </KzCard>
       </div>
+
+      <KzCard
+        title="Facebook access token"
+        sub="Social Media, the Overview social charts and the report read Facebook and Instagram with this token, for every client."
+      >
+        <MetaToken saved={savedKeyInfo('meta')} fromEnv={!!process.env.META_ACCESS_TOKEN?.trim()} live={metaLive} />
+      </KzCard>
 
       <KzCard title="Serper API key" sub="Google rank checks on Local Rankings and Rank Checks search Google through Serper.">
         <SerperKey saved={serperSaved} fromEnv={!!process.env.SERPER_API_KEY?.trim()} />
